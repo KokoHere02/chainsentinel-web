@@ -1,0 +1,258 @@
+import type { AlertSeverity, AlertRuleType, EventStatus, TokenType } from './enums'
+
+export type AlertRuleSeverity = AlertSeverity
+export type AlertRuleEnableState = boolean
+
+export interface HealthStatus {
+  name: string
+  status: string
+  time: string
+}
+
+export interface ChainConfig {
+  id: number
+  chain: string
+  network: string
+  rpcUrl: string
+  confirmRequired: number
+  enabled: boolean
+}
+
+export interface ChainConfigCreatePayload {
+  chain: string
+  network: string
+  rpcUrl: string
+  confirmRequired: number
+  enabled: boolean
+}
+
+export interface MonitorAddress {
+  id: number
+  chain: string
+  address: string
+  tag: string
+  enabled: boolean
+}
+
+export interface MonitorAddressCreatePayload {
+  chain: string
+  address: string
+  tag: string
+  enabled: boolean
+}
+
+export interface MonitorToken {
+  id: number
+  chain: string
+  tokenContract: string
+  symbol: string
+  enabled: boolean
+}
+
+export interface MonitorTokenCreatePayload {
+  chain: string
+  tokenContract: string
+  symbol: string
+  enabled: boolean
+}
+
+export interface AlertRuleConditionPayload {
+  version: number
+  type: string
+  condition: Record<string, unknown>
+}
+
+export interface AlertRule {
+  id: number
+  name: string
+  type: AlertRuleType
+  conditionJson: string
+  severity: AlertRuleSeverity
+  enabled: boolean
+}
+
+export interface AlertRuleCreatePayload {
+  name: string
+  type: AlertRuleType
+  condition: AlertRuleConditionPayload
+  severity: AlertRuleSeverity
+  enabled: boolean
+}
+
+export interface AlertRuleListParams {
+  type?: AlertRuleType
+  enabled?: boolean
+  keyword?: string
+}
+
+export interface AlertRuleTemplate {
+  key: string
+  name: string
+  description: string
+  type: AlertRuleType
+  condition: Record<string, unknown>
+  severity: AlertRuleSeverity
+  enabled: boolean
+}
+
+export interface CreateRuleFromTemplatePayload {
+  templateKey: string
+  name: string
+  severity: AlertRuleSeverity
+  enabled: boolean
+  conditionOverrides?: Record<string, unknown>
+}
+
+export interface AlertRuleTestSample {
+  currentPrice?: string
+  chain?: string
+  network?: string
+  fromAddress?: string
+  toAddress?: string
+  amount?: string
+}
+
+export interface AlertRuleTestPayload {
+  sample: AlertRuleTestSample
+}
+
+export interface AlertRuleTestBatchPayload {
+  samples: AlertRuleTestSample[]
+  onlyFailed?: boolean
+}
+
+export interface AlertRuleTestResult {
+  matched: boolean
+  reason?: string
+  reasonDetail?: string
+  passedConditions?: string[]
+  failedCondition?: string
+}
+
+export interface AlertRuleTestBatchResult {
+  results: AlertRuleTestResult[]
+}
+
+export interface AlertItem {
+  id: number
+  severity?: AlertSeverity
+  ruleId?: number
+  sendStatus?: string
+  sentAt?: string
+  [key: string]: unknown
+}
+
+export interface AlertListParams {
+  sendStatus?: string
+  severity?: AlertSeverity
+  ruleId?: number
+  sentAtFrom?: string
+  sentAtTo?: string
+  page?: number
+  size?: number
+}
+
+export interface RetryAlertResponse {
+  success: boolean
+}
+
+export interface EventItem {
+  id: number
+  chain: string
+  network: string
+  blockNumber: number
+  txHash: string
+  logIndex: number
+  fromAddress: string
+  toAddress: string
+  tokenType: TokenType
+  symbol: string
+  amount: string
+  status: EventStatus
+  confirmations: number
+  occurredAt: string
+}
+
+export interface EventListParams {
+  chain?: string
+  address?: string
+  status?: EventStatus
+  startTime?: string
+  endTime?: string
+  page?: number
+  size?: number
+}
+
+export interface PriceTick {
+  id: number
+  providerName: string
+  instType: string
+  instId: string
+  baseSymbol: string
+  quoteSymbol: string
+  price: string
+  quoteTs: number
+  ingestedAt: string
+}
+
+export interface PriceTickQueryParams {
+  provider?: string
+  instId?: string
+  from?: number
+  to?: number
+  limit?: number
+}
+
+export interface PriceTickAggregateItem {
+  bucketStartTs: number
+  last: string
+  min: string
+  max: string
+  count: number
+}
+
+export interface PriceTickAggregateParams {
+  provider?: string
+  instId: string
+  from?: number
+  to?: number
+  bucketMs?: number
+  limit?: number
+}
+
+export interface AlertFailureSummary {
+  [key: string]: unknown
+}
+
+export interface LastFailedAlert {
+  [key: string]: unknown
+}
+
+export interface RefreshRuntimeConfigResult {
+  refreshed: boolean
+  refreshedAt: string
+}
+
+export interface BatchRetryAlertsResult {
+  total: number
+  success: number
+  failed: number
+  skipped: number
+  failedAlertIds: Array<number | string>
+  retriedAt: string
+}
+
+export interface RuleHitStatItem {
+  [key: string]: unknown
+}
+
+export interface RunScannerParams {
+  times?: number
+  full?: boolean
+}
+
+export interface RunScannerResult {
+  insertedCount?: number
+  createdCount?: number
+  executedAt: string
+}
