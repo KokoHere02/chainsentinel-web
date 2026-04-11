@@ -1,0 +1,287 @@
+import { computed, inject, onMounted, provide, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { useRoute, useRouter } from 'vue-router'
+
+import { getRuleById, getRules, setRuleEnabled } from '../api'
+import { useEnumLabels } from './useEnumLabels'
+
+import type { InjectionKey } from 'vue'
+import type { AlertRule, AlertRuleListParams, AlertRuleType } from '../types'
+
+type RulesPageContext = ReturnType<typeof useRulesPage>
+
+const rulesPageContextKey: InjectionKey<RulesPageContext> = Symbol('rules-page-context')
+
+function parseRuleId(value: unknown) {
+  const normalized = Array.isArray(value) ? value[0] : value
+  const id = Number(normalized)
+
+  return Number.isInteger(id) && id > 0 ? id : null
+}
+
+export function provideRulesPageContext(context: RulesPageContext) {
+  provide(rulesPageContextKey, context)
+}
+
+export function useRulesPageContext() {
+  const context = inject(rulesPageContextKey)
+
+  if (!context) {
+    throw new Error('Rules page context is not available')
+  }
+
+  return context
+}
+
+export function useRulesPage() {
+  const route = useRoute()
+  const router = useRouter()
+  const { t } = useI18n()
+  const { alertRuleTypeLabels, alertSeverityLabels } = useEnumLabels()
+
+  const loading = ref(false)
+  const detailLoading = ref(false)
+  const actionRuleId = ref<number | null>(null)
+  const errorMessage = ref('')
+  const rules = ref<AlertRule[]>([])
+  const selectedRule = ref<AlertRule | null>(null)
+
+  const filters = ref<AlertRuleListParams>({
+    keyword: '',
+  })
+
+  const stats = computed(() => {
+    const total = rules.value.length
+    const enabled = rules.value.filter((item) => item.enabled).length
+    const disabled = total - enabled
+    const critical = rules.value.filter((item) => item.severity === 'CRITICAL').length
+
+    return [
+      { label: t('rules.totalRules'), value: String(total) },
+      { label: t('rules.enabledRules'), value: String(enabled) },
+      { label: t('rules.disabledRules'), value: String(disabled) },
+      { label: t('rules.criticalRules'), value: String(critical) },
+    ]
+  })
+
+  const prettyConditionJson = computed(() => {
+    if (!selectedRule.value?.conditionJson) {
+      return ''
+    }
+
+    try {
+      return JSON.stringify(JSON.parse(selectedRule.value.conditionJson), null, 2)
+    } catch {
+      return selectedRule.value.conditionJson
+    }
+  })
+
+  const parsedConditionEntries = computed(() => {
+    if (!selectedRule.value?.conditionJson) {
+      return []
+    }
+
+    try {
+      const parsed = JSON.parse(selectedRule.value.conditionJson) as Record<string, unknown>
+
+      return Object.entries(parsed).map(([key, value]) => ({
+        key,
+        value,
+        isObject: typeof value === 'object' && value !== null,
+      }))
+    } catch {
+      return []
+    }
+  })
+
+  const typeOptions = computed<Array<{ label: string; value: AlertRuleType | '' }>>(() => [
+    { label: t('rules.allTypes'), value: '' },
+    { label: alertRuleTypeLabels.value.ADDRESS, value: 'ADDRESS' },
+    { label: alertRuleTypeLabels.value.AMOUNT, value: 'AMOUNT' },
+    { label: alertRuleTypeLabels.value.PRICE_THRESHOLD, value: 'PRICE_THRESHOLD' },
+    { label: alertRuleTypeLabels.value.FREQUENCY, value: 'FREQUENCY' },
+  ])
+
+  const enabledOptions = computed(() => [
+    { label: t('rules.allStatus'), value: '' },
+    { label: t('common.enabled'), value: 'true' },
+    { label: t('common.disabled'), value: 'false' },
+  ])
+
+  function isCreateRoute() {
+    return route.name === 'monitor-rule-create'
+  }
+
+  function isRuleBoundRoute() {
+    return route.name === 'monitor-rule-detail' || route.name === 'monitor-rule-edit'
+  }
+
+  async function openRuleDetail(id: number, replace = false) {
+    const navigationMethod = replace ? router.replace : router.push
+    await navigationMethod({
+      name: 'monitor-rule-detail',
+      params: { id: String(id) },
+    })
+  }
+
+  async function fetchRuleDetail(id: number) {
+    if (selectedRule.value?.id === id) {
+      return
+    }
+
+    detailLoading.value = true
+
+    try {
+      selectedRule.value = await getRuleById(id)
+    } catch (error) {
+      errorMessage.value =
+        error instanceof Error ? error.message : t('rules.loadingRuleDetail')
+    } finally {
+      detailLoading.value = false
+    }
+  }
+
+  async function syncSelectedRuleFromRoute() {
+    if (isCreateRoute()) {
+      selectedRule.value = null
+      return
+    }
+
+    const routeRuleId = parseRuleId(route.params.id)
+
+    if (routeRuleId === null) {
+      if (!isRuleBoundRoute()) {
+        selectedRule.value = null
+      }
+
+      if (!loading.value && rules.value.length > 0 && route.name === 'monitor-rules-index') {
+        await openRuleDetail(rules.value[0].id, true)
+      }
+
+      return
+    }
+
+    await fetchRuleDetail(routeRuleId)
+  }
+
+  async function fetchRules() {
+    loading.value = true
+    errorMessage.value = ''
+
+    try {
+      const data = await getRules({
+        keyword: filters.value.keyword?.trim() || undefined,
+        type: filters.value.type,
+        enabled: filters.value.enabled,
+      })
+
+      rules.value = data
+
+      if (data.length === 0) {
+        selectedRule.value = null
+
+        if (isRuleBoundRoute()) {
+          await router.replace({ name: 'monitor-rules-index' })
+        }
+
+        return
+      }
+
+      if (isCreateRoute()) {
+        return
+      }
+
+      const routeRuleId = parseRuleId(route.params.id)
+
+      if (routeRuleId === null) {
+        if (route.name === 'monitor-rules-index') {
+          await openRuleDetail(data[0].id, true)
+        }
+
+        return
+      }
+
+      await fetchRuleDetail(routeRuleId)
+    } catch (error) {
+      errorMessage.value =
+        error instanceof Error ? error.message : t('rules.loadingRules')
+    } finally {
+      loading.value = false
+    }
+  }
+
+  function selectRule(rule: AlertRule) {
+    if (selectedRule.value?.id === rule.id && route.name === 'monitor-rule-detail') {
+      return
+    }
+
+    void openRuleDetail(rule.id)
+  }
+
+  async function toggleRule(rule: AlertRule) {
+    actionRuleId.value = rule.id
+    errorMessage.value = ''
+
+    try {
+      const updatedRule = await setRuleEnabled(rule.id, !rule.enabled)
+      rules.value = rules.value.map((item) => (item.id === updatedRule.id ? updatedRule : item))
+
+      if (selectedRule.value?.id === updatedRule.id) {
+        selectedRule.value = updatedRule
+      }
+    } catch (error) {
+      errorMessage.value =
+        error instanceof Error ? error.message : t('common.updating')
+    } finally {
+      actionRuleId.value = null
+    }
+  }
+
+  function onTypeModelChange(value: string) {
+    filters.value.type = (value as AlertRuleType) || undefined
+  }
+
+  function onEnabledModelChange(value: string) {
+    if (value === '') {
+      filters.value.enabled = undefined
+      return
+    }
+
+    filters.value.enabled = value === 'true'
+  }
+
+  watch(
+    () => route.params.id,
+    () => {
+      void syncSelectedRuleFromRoute()
+    },
+  )
+
+  onMounted(() => {
+    void fetchRules()
+  })
+
+  return {
+    t,
+    loading,
+    detailLoading,
+    actionRuleId,
+    errorMessage,
+    rules,
+    selectedRule,
+    filters,
+    stats,
+    prettyConditionJson,
+    parsedConditionEntries,
+    typeOptions,
+    enabledOptions,
+    fetchRules,
+    fetchRuleDetail,
+    selectRule,
+    toggleRule,
+    onTypeModelChange,
+    onEnabledModelChange,
+    alertRuleTypeLabels,
+    alertSeverityLabels,
+  }
+}

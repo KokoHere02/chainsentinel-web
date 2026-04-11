@@ -69,7 +69,7 @@ export async function getRuleTemplates() {
 }
 
 export async function createRuleFromTemplate(payload: CreateRuleFromTemplatePayload) {
-  const { data } = await http.post<AlertRuleTemplate>(
+  const { data } = await http.post<AlertRule>(
     '/api/rule-templates/from-template',
     payload,
   )
