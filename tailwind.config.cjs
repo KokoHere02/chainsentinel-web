@@ -1,9 +1,22 @@
 /** @type {import('tailwindcss').Config} */
 module.exports = {
+  darkMode: 'class',
   content: ['./index.html', './src/**/*.{vue,js,ts,jsx,tsx}'],
   theme: {
     extend: {
       colors: {
+        background: 'hsl(var(--background) / <alpha-value>)',
+        surface: 'hsl(var(--surface) / <alpha-value>)',
+        'surface-muted': 'hsl(var(--surface-muted) / <alpha-value>)',
+        border: 'hsl(var(--border) / <alpha-value>)',
+        text: 'hsl(var(--text) / <alpha-value>)',
+        muted: 'hsl(var(--muted) / <alpha-value>)',
+        primary: 'hsl(var(--primary) / <alpha-value>)',
+        'primary-foreground': 'hsl(var(--primary-foreground) / <alpha-value>)',
+        accent: 'hsl(var(--accent) / <alpha-value>)',
+        success: 'hsl(var(--success) / <alpha-value>)',
+        warning: 'hsl(var(--warning) / <alpha-value>)',
+        danger: 'hsl(var(--danger) / <alpha-value>)',
         brand: {
           50: '#eff6ff',
           100: '#dbeafe',
@@ -22,7 +35,7 @@ module.exports = {
         '2xl': '1.25rem',
       },
       boxShadow: {
-        soft: '0 8px 30px rgba(15, 23, 42, 0.06)',
+        soft: 'var(--shadow-soft)',
       },
     },
   },
