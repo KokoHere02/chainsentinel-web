@@ -1,0 +1,151 @@
+import { computed, onMounted, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
+
+import { getAlerts, retryAlert } from '../api'
+import { useEnumLabels } from './useEnumLabels'
+
+import type { AlertItem, AlertSeverity, AlertListParams, TablePageResult } from '../types'
+
+export function useAlertsPage() {
+  const { t } = useI18n()
+  const { alertSeverityLabels } = useEnumLabels()
+
+  const loading = ref(false)
+  const retryingAlertId = ref<number | null>(null)
+  const errorMessage = ref('')
+  const alertPage = ref<TablePageResult<AlertItem>>({
+    list: [],
+    page: 0,
+    size: 20,
+    total: 0,
+    totalPages: 0,
+  })
+
+  const filters = ref<AlertListParams>({
+    page: 0,
+    size: 10,
+  })
+
+  const severityOptions = computed<Array<{ label: string; value: AlertSeverity | '' }>>(() => [
+    { label: t('alerts.allSeverity'), value: '' },
+    { label: alertSeverityLabels.value.LOW, value: 'LOW' },
+    { label: alertSeverityLabels.value.MEDIUM, value: 'MEDIUM' },
+    { label: alertSeverityLabels.value.HIGH, value: 'HIGH' },
+    { label: alertSeverityLabels.value.CRITICAL, value: 'CRITICAL' },
+  ])
+
+  const rows = computed(() => alertPage.value.list)
+  const currentPage = computed(() => alertPage.value.page + 1)
+  const totalPages = computed(() => Math.max(alertPage.value.totalPages, 1))
+  const canGoPrevious = computed(() => !loading.value && alertPage.value.page > 0)
+  const canGoNext = computed(() => !loading.value && currentPage.value < totalPages.value)
+
+  async function fetchAlerts() {
+    loading.value = true
+    errorMessage.value = ''
+
+    try {
+      alertPage.value = await getAlerts(filters.value)
+    } catch (error) {
+      errorMessage.value =
+        error instanceof Error ? error.message : t('alerts.loadFailed')
+    } finally {
+      loading.value = false
+    }
+  }
+
+  async function onRetry(item: AlertItem) {
+    retryingAlertId.value = item.id
+    errorMessage.value = ''
+
+    try {
+      await retryAlert(item.id)
+    } catch (error) {
+      errorMessage.value =
+        error instanceof Error ? error.message : t('alerts.retryFailed')
+    } finally {
+      retryingAlertId.value = null
+    }
+  }
+
+  function onSeverityModelChange(value: string) {
+    filters.value.severity = (value as AlertSeverity) || undefined
+  }
+
+  function previousPage() {
+    if (!canGoPrevious.value) {
+      return
+    }
+
+    filters.value.page = Math.max((filters.value.page ?? 0) - 1, 0)
+    void fetchAlerts()
+  }
+
+  function nextPage() {
+    if (!canGoNext.value) {
+      return
+    }
+
+    filters.value.page = (filters.value.page ?? 0) + 1
+    void fetchAlerts()
+  }
+
+  function getSeverityText(item: AlertItem) {
+    const severity = item.severity
+    return severity ? alertSeverityLabels.value[severity] : '--'
+  }
+
+  function getSeverityClass(item: AlertItem) {
+    switch (item.severity) {
+      case 'CRITICAL':
+        return 'text-rose-600'
+      case 'HIGH':
+        return 'text-orange-600'
+      case 'MEDIUM':
+        return 'text-amber-600'
+      case 'LOW':
+        return 'text-emerald-600'
+      default:
+        return 'text-slate-500'
+    }
+  }
+
+  function formatFallbackValue(value: unknown) {
+    if (value === null || value === undefined || value === '') {
+      return '--'
+    }
+
+    if (typeof value === 'object') {
+      return JSON.stringify(value)
+    }
+
+    return String(value)
+  }
+
+  onMounted(() => {
+    void fetchAlerts()
+  })
+
+  return {
+    t,
+    loading,
+    retryingAlertId,
+    errorMessage,
+    alertPage,
+    filters,
+    severityOptions,
+    rows,
+    currentPage,
+    totalPages,
+    canGoPrevious,
+    canGoNext,
+    fetchAlerts,
+    onRetry,
+    onSeverityModelChange,
+    previousPage,
+    nextPage,
+    getSeverityText,
+    getSeverityClass,
+    formatFallbackValue,
+  }
+}

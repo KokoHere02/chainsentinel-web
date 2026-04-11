@@ -5,6 +5,7 @@ import type { AlertItem, AlertListParams, RetryAlertResponse } from '../types/do
 
 export async function getAlerts(params?: AlertListParams) {
   const { data } = await http.get('/api/alerts', { params })
+  console.log('getAlerts', data)
   return adaptSpringPage<AlertItem>(data)
 }
 

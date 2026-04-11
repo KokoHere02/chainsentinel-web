@@ -10,12 +10,12 @@ export interface ApiErrorResponse {
 
 export interface PageResponse<T> {
   content: T[]
-  totalElements: number
-  totalPages: number
-  size: number
-  number: number
-  first: boolean
-  last: boolean
+  page: {
+    number: number
+    size: number
+    totalElements: number
+    totalPages: number
+  }
 }
 
 export interface TablePageResult<T> {
@@ -24,6 +24,4 @@ export interface TablePageResult<T> {
   size: number
   total: number
   totalPages: number
-  first: boolean
-  last: boolean
 }
