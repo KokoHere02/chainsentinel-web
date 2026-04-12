@@ -17,6 +17,14 @@ function handleChangeLocale(value: string) {
 <template>
   <div class="h-screen overflow-hidden bg-background text-text transition-colors">
     <div class="flex h-screen">
+      <button
+        v-if="appStore.sidebarOpen"
+        type="button"
+        aria-label="Close sidebar overlay"
+        class="fixed inset-0 z-20 bg-slate-900/28 backdrop-blur-[1px] lg:hidden"
+        @click="appStore.closeSidebar"
+      ></button>
+
       <AppSidebar
         :open="appStore.sidebarOpen"
         :collapsed="appStore.sidebarCollapsed"
