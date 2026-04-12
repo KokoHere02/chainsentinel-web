@@ -5,6 +5,8 @@ import { useRoute } from 'vue-router'
 import { consoleRoutes } from '../router/routes'
 import { useAppStore } from '../stores/app'
 
+import type { AppLocale } from '../stores/app'
+
 export function useConsoleLayout() {
   const route = useRoute()
   const appStore = useAppStore()
@@ -12,27 +14,34 @@ export function useConsoleLayout() {
 
   const navigationItems = computed(() =>
     consoleRoutes
-      .filter((item) => item.meta.navLabelKey)
-      .map((item) => ({
-        to: item.path ? `/${item.path}` : '/',
-        label: t(item.meta.navLabelKey!),
-        match: String(item.name),
-      })),
+      .filter((item) => {
+        const meta = item.meta as { navLabelKey?: string } | undefined
+        return Boolean(meta?.navLabelKey)
+      })
+      .map((item) => {
+        const meta = item.meta as { navLabelKey?: string } | undefined
+
+        return {
+          to: item.path ? `/${item.path}` : '/',
+          label: t(meta?.navLabelKey || ''),
+          match: String(item.name),
+        }
+      }),
   )
 
   const pageTitle = computed(() => {
-    const titleKey = route.meta.titleKey
-    return typeof titleKey === 'string' ? t(titleKey) : 'ChainSentinel'
+    const meta = route.meta as { titleKey?: string }
+    return typeof meta.titleKey === 'string' ? t(meta.titleKey) : 'ChainSentinel'
   })
 
   const themeLabel = computed(() =>
     appStore.theme === 'light' ? t('common.lightMode') : t('common.darkMode'),
   )
 
-  const languageOptions = [
+  const languageOptions: Array<{ label: string; value: AppLocale }> = [
     { label: '中文', value: 'zh-CN' },
     { label: 'EN', value: 'en-US' },
-  ] as const
+  ]
 
   function syncSidebarState() {
     if (window.innerWidth < 1024) {

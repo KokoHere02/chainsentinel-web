@@ -15,7 +15,7 @@ const emit = defineEmits<{
 <template>
   <select
     :value="modelValue ?? ''"
-    class="rounded-xl border border-border bg-surface-muted px-4 py-3 text-sm text-text outline-none transition-colors focus:border-primary/40"
+    class="rounded-[1rem] border border-border/80 bg-surface-muted/72 px-4 py-3 text-sm text-text shadow-[inset_0_1px_0_rgba(255,255,255,0.16)] transition-[border-color,background-color,box-shadow] focus:border-primary/35 focus:bg-surface focus:shadow-[0_0_0_4px_hsl(var(--primary)/0.10)] focus-visible:outline-none"
     @change="emit('update:modelValue', ($event.target as HTMLSelectElement).value)"
   >
     <option v-for="item in options" :key="item.label" :value="item.value">

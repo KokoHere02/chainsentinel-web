@@ -6,6 +6,12 @@ import { useConsoleLayout } from '../composables/useConsoleLayout'
 
 const { appStore, navigationItems, pageTitle, themeLabel, languageOptions, t } =
   useConsoleLayout()
+
+function handleChangeLocale(value: string) {
+  if (value === 'zh-CN' || value === 'en-US') {
+    appStore.setLocale(value)
+  }
+}
 </script>
 
 <template>
@@ -30,7 +36,7 @@ const { appStore, navigationItems, pageTitle, themeLabel, languageOptions, t } =
           @toggle-sidebar="appStore.toggleSidebar"
           @toggle-sidebar-collapsed="appStore.toggleSidebarCollapsed"
           @toggle-theme="appStore.toggleTheme"
-          @change-locale="appStore.setLocale"
+          @change-locale="handleChangeLocale"
         />
 
         <RouterView />

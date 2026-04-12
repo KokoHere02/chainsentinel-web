@@ -19,6 +19,26 @@ const router = useRouter()
 const showSavedMessage = computed(() => route.query.saved === '1')
 const deleteLoading = ref(false)
 const actionError = ref('')
+const statusToneClass = computed(() =>
+  selectedRule.value?.enabled
+    ? 'border-success/20 bg-success/10 text-success'
+    : 'border-danger/20 bg-danger/10 text-danger',
+)
+const detailSummaryItems = computed(() => {
+  if (!selectedRule.value) {
+    return []
+  }
+
+  return [
+    { label: t('rules.type'), value: alertRuleTypeLabels.value[selectedRule.value.type] },
+    { label: t('rules.severity'), value: alertSeverityLabels.value[selectedRule.value.severity] },
+    {
+      label: t('rules.status'),
+      value: selectedRule.value.enabled ? t('common.enabled') : t('common.disabled'),
+    },
+    { label: t('rules.detailEntries'), value: String(parsedConditionEntries.value.length || 1) },
+  ]
+})
 const {
   t,
   detailLoading,
@@ -86,7 +106,7 @@ async function handleDelete() {
 
   <PageHeader :title="t('rules.ruleDetail')" :description="t('rules.ruleDetailLoadedFrom')">
     <template #actions>
-      <div class="flex items-center gap-3">
+      <div class="flex flex-wrap items-center gap-3">
         <span v-if="detailLoading && selectedRule" class="text-xs text-muted">
           {{ t('rules.loadingRuleDetail') }}
         </span>
@@ -133,6 +153,34 @@ async function handleDelete() {
   />
 
   <div v-else-if="selectedRule" class="mt-6 space-y-6">
+    <div class="rounded-[1.35rem] border border-border/80 bg-surface-muted/60 p-4">
+      <div class="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+        <div class="min-w-0">
+          <p class="text-[11px] font-semibold uppercase tracking-[0.2em] text-primary/80">{{ t('rules.detailInspector') }}</p>
+          <h3 class="mt-2 truncate text-xl font-semibold tracking-[-0.02em] text-text">{{ selectedRule.name }}</h3>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="rounded-full border border-border/80 bg-surface px-3 py-1 text-xs font-medium text-muted">
+            ID {{ selectedRule.id }}
+          </span>
+          <span class="rounded-full border px-3 py-1 text-xs font-medium" :class="statusToneClass">
+            {{ selectedRule.enabled ? t('common.enabled') : t('common.disabled') }}
+          </span>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+      <div
+        v-for="item in detailSummaryItems"
+        :key="item.label"
+        class="rounded-[1.1rem] border border-border/80 bg-surface/82 px-4 py-3"
+      >
+        <p class="text-[11px] uppercase tracking-[0.16em] text-muted">{{ item.label }}</p>
+        <p class="mt-2 text-sm font-semibold text-text">{{ item.value }}</p>
+      </div>
+    </div>
+
     <DetailFieldGrid>
       <DetailFieldItem :label="t('rules.name')" :value="selectedRule.name" break-mode="all" />
       <DetailFieldItem :label="t('rules.type')" :value="alertRuleTypeLabels[selectedRule.type]" />
@@ -143,10 +191,16 @@ async function handleDelete() {
       />
     </DetailFieldGrid>
 
-    <div class="rounded-2xl border border-border bg-surface-muted p-4">
-      <p class="text-xs font-medium uppercase tracking-[0.12em] text-muted">
-        {{ t('rules.conditionJson') }}
-      </p>
+    <div class="rounded-[1.45rem] border border-border/80 bg-surface-muted/72 p-5">
+      <div class="flex items-start justify-between gap-4">
+        <div>
+          <p class="text-[11px] font-semibold uppercase tracking-[0.18em] text-primary/80">{{ t('rules.detailParsedView') }}</p>
+          <p class="mt-2 text-sm leading-6 text-muted">{{ t('rules.detailParsedDescription') }}</p>
+        </div>
+        <span class="rounded-full border border-border/80 bg-surface px-3 py-1 text-xs font-medium text-muted">
+          {{ parsedConditionEntries.length || 1 }} {{ t('rules.detailEntries') }}
+        </span>
+      </div>
 
       <div
         v-if="parsedConditionEntries.length > 0"
@@ -155,17 +209,17 @@ async function handleDelete() {
         <div
           v-for="entry in parsedConditionEntries"
           :key="entry.key"
-          class="rounded-xl border border-border bg-surface p-4"
+          class="rounded-[1.25rem] border border-border/80 bg-surface/82 p-4"
         >
-          <p class="text-xs font-medium uppercase tracking-[0.12em] text-muted">
+          <p class="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted">
             {{ entry.key }}
           </p>
 
           <pre
             v-if="entry.isObject"
-            class="mt-2 overflow-auto rounded-lg bg-slate-900 p-3 text-xs leading-6 text-slate-100"
+            class="mt-3 overflow-auto rounded-xl border border-slate-800 bg-slate-950 p-5 text-xs leading-6 text-slate-100"
           >{{ JSON.stringify(entry.value, null, 2) }}</pre>
-          <p v-else class="mt-2 break-all text-sm font-medium text-text">
+          <p v-else class="mt-3 break-all text-sm font-medium leading-6 text-text">
             {{ String(entry.value) }}
           </p>
         </div>
@@ -173,7 +227,17 @@ async function handleDelete() {
 
       <pre
         v-else
-        class="mt-3 overflow-auto rounded-xl bg-slate-900 p-4 text-xs leading-6 text-slate-100"
+        class="mt-4 overflow-auto rounded-xl border border-slate-800 bg-slate-950 p-5 text-xs leading-6 text-slate-100"
+      >{{ prettyConditionJson }}</pre>
+    </div>
+
+    <div class="rounded-[1.45rem] border border-border/80 bg-surface/82 p-5 shadow-soft">
+      <p class="text-[11px] font-semibold uppercase tracking-[0.18em] text-primary/80">{{ t('rules.detailRawJson') }}</p>
+      <p class="mt-2 text-sm leading-6 text-muted">
+        {{ t('rules.detailRawDescription') }}
+      </p>
+      <pre
+        class="mt-4 overflow-auto rounded-xl border border-slate-800 bg-slate-950 p-5 text-xs leading-6 text-slate-100"
       >{{ prettyConditionJson }}</pre>
     </div>
   </div>

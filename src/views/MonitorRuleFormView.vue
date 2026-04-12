@@ -3,7 +3,7 @@ import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 
 import { createRule, createRuleFromTemplate, getRuleTemplates, updateRule } from '../api'
-import { AppAlert, AppButton, AppCard, AppInput, PageHeader } from '../components/ui'
+import { AppAlert, AppButton, AppCard, AppInput, AppSelect, PageHeader } from '../components/ui'
 import { useRulesPageContext } from '../composables/useRulesPage'
 import { useEnumLabels } from '../composables/useEnumLabels'
 
@@ -149,6 +149,14 @@ const enabledOptions = computed(() => [
   { label: t('common.disabled'), value: 'false' },
 ])
 
+function handleSeverityModelChange(value: string) {
+  form.severity = value as AlertRuleSeverity
+}
+
+function handleEnabledModelChange(value: string) {
+  form.enabled = value === 'true'
+}
+
 const typeHints: Record<AlertRuleType, string> = {
   ADDRESS: 'rules.typeHintAddress',
   AMOUNT: 'rules.typeHintAmount',
@@ -193,9 +201,6 @@ const currentModeLabel = computed(() =>
 )
 const currentTypeLabel = computed(() => alertRuleTypeLabels.value[form.type])
 const currentSeverityLabel = computed(() => alertSeverityLabels.value[form.severity])
-const currentStatusLabel = computed(() =>
-  form.enabled ? t('common.enabled') : t('common.disabled'),
-)
 const currentTypeHint = computed(() => t(typeHints[form.type]))
 const summaryTitle = computed(() => form.name.trim() || t('rules.untitledRule'))
 const summaryStateLabel = computed(() => {
@@ -255,6 +260,13 @@ const updatePayloadPreview = computed<AlertRuleUpdatePayload | null>(() => {
 const payloadPreview = computed(() =>
   isEditMode.value ? updatePayloadPreview.value : createPayloadPreview.value,
 )
+const normalizedConditionJson = computed(() => {
+  if (!parsedConditionPayload.value) {
+    return ''
+  }
+
+  return JSON.stringify(parsedConditionPayload.value, null, 2)
+})
 const payloadPreviewHint = computed(() =>
   isEditMode.value ? t('rules.updatePayloadPreviewHint') : t('rules.createPayloadPreviewHint'),
 )
@@ -678,18 +690,7 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="space-y-6">
-    <PageHeader :title="helperTitle" :description="helperDescription">
-      <template #actions>
-        <div class="flex flex-wrap items-center justify-end gap-3">
-          <AppButton variant="secondary" @click="handleCancel">
-            {{ t('common.cancel') }}
-          </AppButton>
-          <AppButton :disabled="isSaveDisabled" @click="handleSave">
-            {{ saveLoading ? t('common.saving') : t('common.save') }}
-          </AppButton>
-        </div>
-      </template>
-    </PageHeader>
+    <PageHeader :title="helperTitle" :description="helperDescription" />
 
     <AppAlert class="border-border/80 bg-surface/88 shadow-[0_10px_24px_rgba(15,23,42,0.04)]">
       {{ t('rules.formReady') }}
@@ -705,21 +706,40 @@ onBeforeUnmount(() => {
       </p>
     </div>
 
-    <div class="grid gap-6 2xl:grid-cols-[minmax(0,1fr)_320px]">
-      <div class="space-y-6">
-        <AppCard class="space-y-6 rounded-[1.75rem] border-border/80 bg-surface/96 shadow-[0_18px_48px_rgba(15,23,42,0.06)]">
-          <div class="flex items-start justify-between gap-4">
+    <AppCard class="sticky top-4 z-[5] overflow-hidden border-border/80 bg-surface/92 shadow-[0_18px_40px_rgba(15,23,42,0.08)] backdrop-blur">
+      <div class="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+        <div class="min-w-0">
+          <p class="text-[11px] font-semibold uppercase tracking-[0.22em] text-primary/80">{{ t('rules.composerEyebrow') }}</p>
+          <h2 class="mt-2 truncate text-2xl font-semibold tracking-[-0.03em] text-text">{{ summaryTitle }}</h2>
+          <div class="mt-3 flex flex-wrap items-center gap-2">
+            <span class="rounded-full border border-border/80 bg-surface-muted/70 px-3 py-1 text-xs font-medium text-muted">{{ currentModeLabel }}</span>
+            <span class="rounded-full border border-border/80 bg-surface-muted/70 px-3 py-1 text-xs font-medium text-muted">{{ currentTypeLabel }}</span>
+            <span class="rounded-full border border-border/80 bg-surface-muted/70 px-3 py-1 text-xs font-medium text-muted">{{ currentSeverityLabel }}</span>
+            <span class="rounded-full border px-3 py-1 text-xs font-medium" :class="summaryStateClass">{{ summaryStateLabel }}</span>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-3">
+          <AppButton variant="secondary" @click="handleCancel">
+            {{ t('common.cancel') }}
+          </AppButton>
+          <AppButton :disabled="isSaveDisabled" @click="handleSave">
+            {{ saveLoading ? t('common.saving') : t('common.save') }}
+          </AppButton>
+        </div>
+      </div>
+    </AppCard>
+
+    <div class="space-y-6">
+      <AppCard class="space-y-6 rounded-[1.75rem] border-border/80 bg-surface/96 shadow-[0_18px_48px_rgba(15,23,42,0.06)]">
+        <div class="space-y-5">
             <div>
-              <h3 class="text-base font-semibold text-text">{{ t('rules.basicSettings') }}</h3>
+              <p class="text-[11px] font-semibold uppercase tracking-[0.2em] text-primary/80">{{ t('rules.metadataEyebrow') }}</p>
+              <h3 class="mt-2 text-lg font-semibold text-text">{{ t('rules.basicSettings') }}</h3>
               <p class="mt-1.5 text-sm leading-6 text-muted">{{ t('rules.basicSettingsHint') }}</p>
             </div>
-            <span class="rounded-full border border-border/70 bg-surface-muted/90 px-3 py-1 text-xs font-medium text-muted shadow-[inset_0_1px_0_rgba(255,255,255,0.35)]">
-              {{ currentModeLabel }}
-            </span>
-          </div>
 
-          <div class="grid gap-5 md:grid-cols-2">
-            <label class="space-y-2.5 md:col-span-2">
+            <label class="space-y-2.5">
               <span class="block text-sm font-medium text-text">{{ t('rules.name') }}</span>
               <AppInput
                 v-model="form.name"
@@ -729,91 +749,102 @@ onBeforeUnmount(() => {
               />
             </label>
 
-            <div class="space-y-2.5 md:col-span-2">
+            <div class="space-y-3">
               <span class="block text-sm font-medium text-text">{{ t('rules.type') }}</span>
-              <div class="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
+              <div class="grid gap-2 md:grid-cols-2">
                 <button
                   v-for="option in typeOptions"
                   :key="option.value"
                   type="button"
-                  class="rounded-[1.25rem] border px-4 py-3.5 text-left transition-[border-color,background-color,color,transform] duration-200"
+                  class="rounded-[1rem] border px-4 py-3.5 text-left transition-[border-color,background-color,color,box-shadow] duration-200"
                   :class="
                     form.type === option.value
-                      ? 'border-primary/35 bg-primary/10 text-text shadow-[0_10px_24px_rgba(59,130,246,0.10)]'
-                      : 'border-border/80 bg-surface-muted/70 text-muted hover:-translate-y-0.5 hover:bg-surface-muted hover:text-text'
+                      ? 'border-primary/35 bg-primary/8 text-text shadow-[0_8px_18px_rgba(14,165,233,0.08)]'
+                      : 'border-border/80 bg-surface text-muted hover:border-border hover:bg-surface-muted/90 hover:text-text'
                   "
                   @click="form.type = option.value"
                 >
-                  <p class="text-sm font-medium">{{ option.label }}</p>
+                  <div class="flex items-center gap-3">
+                    <span
+                      class="flex h-5 w-5 shrink-0 items-center justify-center rounded-full border transition-colors"
+                      :class="
+                        form.type === option.value
+                          ? 'border-primary/60 bg-primary/10'
+                          : 'border-border-strong bg-surface'
+                      "
+                    ></span>
+                    <div class="min-w-0">
+                      <p class="text-sm font-medium">{{ option.label }}</p>
+                      <p class="mt-1 text-xs text-muted">
+                        {{ t(typeHints[option.value]) }}
+                      </p>
+                    </div>
+                  </div>
+                  <div
+                    v-if="form.type === option.value"
+                    class="mt-3 h-1.5 w-12 rounded-full bg-primary/80"
+                  ></div>
                 </button>
+              </div>
+
+              <div class="rounded-[1rem] border border-border/80 bg-surface-muted/55 px-4 py-3.5">
+                <p class="text-[11px] font-semibold uppercase tracking-[0.16em] text-primary/80">
+                  {{ t('rules.type') }}
+                </p>
+                <p class="mt-2 text-sm font-semibold text-text">{{ currentTypeLabel }}</p>
+                <p class="mt-1.5 text-sm leading-6 text-muted">{{ currentTypeHint }}</p>
               </div>
             </div>
 
-            <div class="space-y-2.5">
-              <span class="block text-sm font-medium text-text">{{ t('rules.severity') }}</span>
-              <div class="grid gap-2 sm:grid-cols-2">
-                <button
-                  v-for="option in severityOptions"
-                  :key="option.value"
-                  type="button"
-                  class="rounded-[1.25rem] border px-4 py-3.5 text-left transition-[border-color,background-color,color,transform] duration-200"
-                  :class="
-                    form.severity === option.value
-                      ? 'border-primary/35 bg-primary/10 text-text shadow-[0_10px_24px_rgba(59,130,246,0.10)]'
-                      : 'border-border/80 bg-surface-muted/70 text-muted hover:-translate-y-0.5 hover:bg-surface-muted hover:text-text'
-                  "
-                  @click="form.severity = option.value"
-                >
-                  <p class="text-sm font-medium">{{ option.label }}</p>
-                </button>
+            <div class="grid gap-5 md:grid-cols-2">
+              <div class="space-y-3">
+                <span class="block text-sm font-medium text-text">{{ t('rules.severity') }}</span>
+                <AppSelect
+                  :model-value="form.severity"
+                  :options="severityOptions"
+                  @update:model-value="handleSeverityModelChange"
+                />
+              </div>
+
+              <div class="space-y-3">
+                <span class="block text-sm font-medium text-text">{{ t('rules.status') }}</span>
+                <AppSelect
+                  :model-value="String(form.enabled)"
+                  :options="enabledOptions"
+                  @update:model-value="handleEnabledModelChange"
+                />
               </div>
             </div>
 
-            <div class="space-y-2.5">
-              <span class="block text-sm font-medium text-text">{{ t('rules.status') }}</span>
-              <div class="grid gap-2 sm:grid-cols-2">
-                <button
-                  v-for="option in enabledOptions"
-                  :key="option.value"
-                  type="button"
-                  class="rounded-[1.25rem] border px-4 py-3.5 text-left transition-[border-color,background-color,color,transform] duration-200"
-                  :class="
-                    String(form.enabled) === option.value
-                      ? 'border-primary/35 bg-primary/10 text-text shadow-[0_10px_24px_rgba(59,130,246,0.10)]'
-                      : 'border-border/80 bg-surface-muted/70 text-muted hover:-translate-y-0.5 hover:bg-surface-muted hover:text-text'
-                  "
-                  @click="form.enabled = option.value === 'true'"
-                >
-                  <p class="text-sm font-medium">{{ option.label }}</p>
-                </button>
-              </div>
-            </div>
-
-            <div class="rounded-[1.35rem] border border-border/80 bg-gradient-to-br from-surface-muted via-surface-muted/90 to-surface px-4 py-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.35)]">
-              <p class="text-xs font-medium uppercase tracking-[0.12em] text-muted">
-                {{ t('rules.type') }}
+            <div
+              v-if="selectedRule?.id"
+              class="rounded-[1rem] border border-border/80 bg-surface-muted/55 px-4 py-3.5"
+            >
+              <p class="text-[11px] font-semibold uppercase tracking-[0.16em] text-primary/80">
+                {{ t('rules.targetRuleId') }}
               </p>
-              <p class="mt-2 text-sm font-medium text-text">{{ alertRuleTypeLabels[form.type] }}</p>
-              <p class="mt-2 text-sm leading-6 text-muted">{{ currentTypeHint }}</p>
+              <p class="mt-2 text-sm font-semibold text-text">{{ selectedRule.id }}</p>
             </div>
           </div>
-        </AppCard>
+      </AppCard>
 
-        <AppCard
+      <AppCard
           :padded="false"
-          class="overflow-hidden rounded-[1.75rem] border-border/80 bg-surface/96 shadow-[0_18px_48px_rgba(15,23,42,0.06)]"
+          class="overflow-hidden rounded-[1.85rem] border-border/80 bg-[linear-gradient(180deg,hsl(var(--surface)/0.98),hsl(var(--surface-muted)/0.75))] shadow-[0_22px_56px_rgba(15,23,42,0.08)]"
         >
-          <div class="border-b border-border/80 px-5 py-4 sm:px-6">
-            <div class="flex items-start justify-between gap-4">
+          <div class="border-b border-border/80 bg-surface/70 px-5 py-4 sm:px-6">
+            <div class="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
               <div>
-                <h3 class="text-base font-semibold text-text">{{ t('rules.conditionEditor') }}</h3>
+                <p class="text-[11px] font-semibold uppercase tracking-[0.22em] text-primary/80">{{ t('rules.editorSurfaceEyebrow') }}</p>
+                <h3 class="mt-2 text-base font-semibold text-text">{{ t('rules.conditionEditor') }}</h3>
                 <p class="mt-1.5 text-sm leading-6 text-muted">{{ t('rules.conditionEditorHint') }}</p>
               </div>
-              <div class="flex flex-wrap items-center justify-end gap-2">
-                <AppButton size="sm" variant="ghost" @click="formatConditionJson">
+              <div class="flex flex-wrap items-center gap-2 lg:min-w-[22rem] lg:justify-end">
+                <div class="flex flex-wrap items-center gap-2">
+                <AppButton size="sm" variant="secondary" @click="formatConditionJson">
                   {{ t('rules.formatJson') }}
                 </AppButton>
-                <AppButton size="sm" variant="ghost" @click="resetConditionTemplate">
+                <AppButton size="sm" variant="secondary" @click="resetConditionTemplate">
                   {{ t('rules.resetTemplate') }}
                 </AppButton>
                 <span
@@ -824,11 +855,12 @@ onBeforeUnmount(() => {
                       : 'border-success/20 bg-success/10 text-success'
                   "
                 >
-                  {{ t('rules.jsonStatus') }} · {{ jsonStatusLabel }}
+                  {{ t('rules.jsonStatus') }}: {{ jsonStatusLabel }}
                 </span>
-                <span class="rounded-full border border-border bg-surface-muted px-3 py-1 text-xs font-medium text-muted">
-                  {{ t('rules.lineCount') }} · {{ jsonLineCount }}
+                <span class="rounded-full border border-border bg-surface px-3 py-1 text-xs font-medium text-muted">
+                  {{ t('rules.lineCount') }}: {{ jsonLineCount }}
                 </span>
+              </div>
               </div>
             </div>
           </div>
@@ -836,10 +868,11 @@ onBeforeUnmount(() => {
           <div class="px-5 pb-5 pt-5 sm:px-6 sm:pb-6">
             <div
               v-if="isPriceThresholdRule"
-              class="mb-5 rounded-[1.35rem] border border-border/80 bg-gradient-to-br from-surface-muted via-surface-muted/90 to-surface px-4 py-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.35)]"
+              class="mb-5 rounded-[1.35rem] border border-border/80 bg-[linear-gradient(135deg,hsl(var(--surface-muted)/0.78),transparent)] px-4 py-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.35)]"
             >
               <div class="mb-4">
-                <h4 class="text-sm font-semibold text-text">{{ t('rules.priceThresholdConfig') }}</h4>
+                <p class="text-[11px] font-semibold uppercase tracking-[0.18em] text-primary/80">{{ t('rules.structuredFieldsEyebrow') }}</p>
+                <h4 class="mt-2 text-sm font-semibold text-text">{{ t('rules.priceThresholdConfig') }}</h4>
                 <p class="mt-1.5 text-sm text-muted">{{ t('rules.priceThresholdConfigHint') }}</p>
               </div>
 
@@ -899,10 +932,11 @@ onBeforeUnmount(() => {
 
             <div
               v-if="isAmountRule"
-              class="mb-5 rounded-[1.35rem] border border-border/80 bg-gradient-to-br from-surface-muted via-surface-muted/90 to-surface px-4 py-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.35)]"
+              class="mb-5 rounded-[1.35rem] border border-border/80 bg-[linear-gradient(135deg,hsl(var(--surface-muted)/0.78),transparent)] px-4 py-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.35)]"
             >
               <div class="mb-4">
-                <h4 class="text-sm font-semibold text-text">{{ t('rules.amountConfig') }}</h4>
+                <p class="text-[11px] font-semibold uppercase tracking-[0.18em] text-primary/80">{{ t('rules.structuredFieldsEyebrow') }}</p>
+                <h4 class="mt-2 text-sm font-semibold text-text">{{ t('rules.amountConfig') }}</h4>
                 <p class="mt-1.5 text-sm text-muted">{{ t('rules.amountConfigHint') }}</p>
               </div>
 
@@ -990,52 +1024,165 @@ onBeforeUnmount(() => {
                 </div>
               </div>
 
-            <textarea
-              v-model="form.conditionJson"
-              rows="18"
-              class="min-h-[360px] w-full rounded-[1.35rem] border border-slate-800/90 bg-[radial-gradient(circle_at_top_left,_rgba(59,130,246,0.08),_transparent_28%),linear-gradient(180deg,_rgba(15,23,42,0.98),_rgba(2,6,23,1))] px-4 py-4 font-mono text-sm leading-6 text-slate-100 outline-none transition-colors focus:border-primary/40"
-              spellcheck="false"
-            />
+            <div class="grid gap-4 xl:grid-cols-[minmax(0,1.16fr)_minmax(320px,0.84fr)]">
+              <div class="rounded-[1.5rem] border border-slate-800/90 bg-[radial-gradient(circle_at_top_left,_rgba(56,189,248,0.08),_transparent_24%),linear-gradient(180deg,_rgba(15,23,42,0.98),_rgba(2,6,23,1))] p-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]">
+                <div class="mb-4 flex items-center justify-between gap-3 border-b border-slate-800/80 pb-3">
+                  <div class="flex items-center gap-2">
+                    <span class="h-2.5 w-2.5 rounded-full bg-rose-500"></span>
+                    <span class="h-2.5 w-2.5 rounded-full bg-amber-400"></span>
+                    <span class="h-2.5 w-2.5 rounded-full bg-emerald-500"></span>
+                  </div>
+                  <span class="text-[11px] uppercase tracking-[0.18em] text-slate-400">
+                    condition.json
+                  </span>
+                </div>
+
+                <textarea
+                  v-model="form.conditionJson"
+                  rows="18"
+                  class="min-h-[460px] w-full rounded-[1.15rem] border border-slate-800/0 bg-transparent px-2 py-2 font-mono text-sm leading-7 text-slate-100 transition-colors focus:border-primary/0 focus-visible:outline-none"
+                  spellcheck="false"
+                ></textarea>
+              </div>
+
+              <div class="rounded-[1.45rem] border border-border/80 bg-surface-muted/70 p-4">
+                <div class="flex items-start justify-between gap-3">
+                  <div>
+                    <p class="text-[11px] font-semibold uppercase tracking-[0.18em] text-primary/80">{{ t('rules.parsedStateEyebrow') }}</p>
+                    <h4 class="mt-2 text-base font-semibold text-text">{{ t('rules.normalizedPreview') }}</h4>
+                    <p class="mt-1.5 text-sm leading-6 text-muted">{{ t('rules.normalizedPreviewDescription') }}</p>
+                  </div>
+                  <span
+                    class="rounded-full border px-3 py-1 text-[11px] font-medium"
+                    :class="
+                      parseError
+                        ? 'border-danger/20 bg-danger/10 text-danger'
+                        : 'border-success/20 bg-success/10 text-success'
+                    "
+                  >
+                    {{ parseError ? t('rules.invalidJson') : t('rules.validJson') }}
+                  </span>
+                </div>
+
+                <pre
+                  v-if="normalizedConditionJson"
+                  class="mt-4 max-h-[28rem] overflow-auto rounded-xl border border-slate-800 bg-slate-950 p-4 text-xs leading-6 text-slate-100"
+                >{{ normalizedConditionJson }}</pre>
+                <div
+                  v-else
+                  class="mt-4 rounded-xl border border-dashed border-border/80 bg-surface px-4 py-8 text-sm leading-6 text-muted"
+                >
+                  {{ t('rules.normalizedPreviewEmpty') }}
+                </div>
+              </div>
+            </div>
+
+            <div class="mt-5 rounded-[1.25rem] border border-border/80 bg-surface-muted/62 px-4 py-4">
+              <p class="text-[11px] font-semibold uppercase tracking-[0.18em] text-primary/80">
+                {{ t('rules.editorNotesEyebrow') }}
+              </p>
+              <div class="mt-4 grid gap-3 md:grid-cols-3 text-sm leading-6 text-muted">
+                <p>{{ t('rules.editorNoteAlign') }}</p>
+                <p>{{ t('rules.editorNoteFields') }}</p>
+                <p :class="parseError ? 'text-danger' : 'text-success'">
+                  {{
+                    parseError
+                      ? t('rules.editorNoteFixJson')
+                      : t('rules.editorNoteSynced')
+                  }}
+                </p>
+              </div>
+            </div>
           </div>
         </AppCard>
 
-        <AppAlert v-if="parseError" class="border-danger/20 bg-danger/8 text-danger shadow-none">
-          {{ parseError }}
-        </AppAlert>
+      <AppAlert v-if="parseError" class="border-danger/20 bg-danger/8 text-danger shadow-none">
+        {{ parseError }}
+      </AppAlert>
 
-        <AppAlert v-else-if="nameError" class="border-danger/20 bg-danger/8 text-danger shadow-none">
-          {{ nameError }}
-        </AppAlert>
+      <AppAlert v-else-if="nameError" class="border-danger/20 bg-danger/8 text-danger shadow-none">
+        {{ nameError }}
+      </AppAlert>
 
-        <AppAlert v-else-if="templateAppliedMessage" class="border-border/80 bg-surface/88 shadow-[0_10px_24px_rgba(15,23,42,0.04)]">
-          {{ t('rules.templateApplied') }}
-        </AppAlert>
+      <AppAlert v-else-if="templateAppliedMessage" class="border-border/80 bg-surface/88 shadow-[0_10px_24px_rgba(15,23,42,0.04)]">
+        {{ t('rules.templateApplied') }}
+      </AppAlert>
 
-        <AppAlert
-          v-else-if="templateMessage === 'reset' || resetHintVisible"
-          class="border-border/80 bg-surface/88 shadow-[0_10px_24px_rgba(15,23,42,0.04)]"
+      <AppAlert
+        v-else-if="templateMessage === 'reset' || resetHintVisible"
+        class="border-border/80 bg-surface/88 shadow-[0_10px_24px_rgba(15,23,42,0.04)]"
+      >
+        {{ t('rules.templateResetHint') }}
+      </AppAlert>
+
+      <AppAlert v-else-if="templateMessage === 'auto'" class="border-border/80 bg-surface/88 shadow-[0_10px_24px_rgba(15,23,42,0.04)]">
+        {{ t('rules.templateAutoSwitched') }}
+      </AppAlert>
+
+      <div
+        class="grid gap-6"
+        :class="
+          isEditMode
+            ? ''
+            : 'xl:grid-cols-[minmax(0,0.92fr)_minmax(360px,1.08fr)] xl:items-start'
+        "
+      >
+        <AppCard
+          muted
+          class="space-y-4 rounded-[1.7rem] border-border/80 bg-[linear-gradient(180deg,hsl(var(--surface)/0.94),hsl(var(--surface-muted)/0.78))] shadow-[0_20px_48px_rgba(15,23,42,0.08)]"
         >
-          {{ t('rules.templateResetHint') }}
-        </AppAlert>
+          <div>
+            <p class="text-[11px] font-semibold uppercase tracking-[0.22em] text-primary/80">{{ t('rules.transportEyebrow') }}</p>
+            <h3 class="mt-2 text-base font-semibold text-text">{{ t('rules.payloadPreview') }}</h3>
+            <p class="mt-1 text-sm leading-6 text-muted">{{ payloadPreviewHint }}</p>
+          </div>
 
-        <AppAlert v-else-if="templateMessage === 'auto'" class="border-border/80 bg-surface/88 shadow-[0_10px_24px_rgba(15,23,42,0.04)]">
-          {{ t('rules.templateAutoSwitched') }}
-        </AppAlert>
+          <div v-if="payloadPreview" class="space-y-4">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="rounded-full border border-border/80 bg-surface px-3 py-1 text-xs font-medium text-muted">
+                {{ t('rules.requestMethod') }}: {{ requestMethodLabel }}
+              </span>
+              <span class="rounded-full border border-border/80 bg-surface px-3 py-1 text-xs font-medium text-muted">
+                {{ t('rules.payloadEnabled') }}:
+                {{ payloadPreview.enabled ? t('common.enabled') : t('common.disabled') }}
+              </span>
+              <span class="rounded-full border border-border/80 bg-surface px-3 py-1 text-xs font-medium text-muted">
+                {{ t('rules.payloadName') }}:
+                {{ payloadPreview.name || t('common.empty') }}
+              </span>
+            </div>
+
+            <pre
+              class="overflow-auto rounded-[1.4rem] border border-slate-800 bg-slate-950 p-4 text-xs leading-6 text-slate-100"
+            >{{ JSON.stringify(payloadPreview, null, 2) }}</pre>
+          </div>
+
+          <AppAlert v-else>
+            {{ t('rules.payloadInvalid') }}
+          </AppAlert>
+        </AppCard>
 
         <AppCard
           v-if="!isEditMode"
           muted
-          class="rounded-[1.6rem] border-border/80 bg-surface/92 shadow-[0_16px_40px_rgba(15,23,42,0.05)]"
+          class="self-start rounded-[1.6rem] border-border/80 bg-surface/92 shadow-[0_16px_40px_rgba(15,23,42,0.05)] xl:sticky xl:top-24"
         >
-          <div class="space-y-4">
+          <div class="space-y-4 border-b border-border/70 pb-5">
             <div class="flex items-start justify-between gap-4">
               <div>
-                <h3 class="text-base font-semibold text-text">{{ t('rules.templates') }}</h3>
+                <p class="text-[11px] font-semibold uppercase tracking-[0.18em] text-primary/80">
+                  {{ t('rules.templates') }}
+                </p>
+                <h3 class="mt-2 text-base font-semibold text-text">{{ t('rules.templates') }}</h3>
                 <p class="mt-1 text-sm leading-6 text-muted">{{ t('rules.templatesHint') }}</p>
               </div>
               <span class="rounded-full border border-border/70 bg-surface-muted/90 px-3 py-1 text-xs font-medium text-muted shadow-[inset_0_1px_0_rgba(255,255,255,0.35)]">
                 {{ ruleTemplates.length }}
               </span>
+            </div>
+
+            <div class="rounded-[1rem] border border-border/70 bg-surface-muted/60 px-4 py-3 text-sm leading-6 text-muted">
+              {{ t('rules.templateApplyAction') }} / {{ t('common.use') }}
             </div>
 
             <AppAlert v-if="templateActionError" class="border-danger/20 bg-danger/8 text-danger shadow-none">
@@ -1053,115 +1200,49 @@ onBeforeUnmount(() => {
 
           <div
             v-if="!templatesLoading && ruleTemplates.length > 0"
-            class="mt-5 grid gap-4 border-t border-border/70 pt-5 xl:grid-cols-2"
+            class="mt-5 space-y-3 xl:max-h-[42rem] xl:overflow-auto xl:pr-1"
           >
             <div
               v-for="template in ruleTemplates"
               :key="template.key"
-              class="group rounded-[1.35rem] border border-border/70 bg-surface/94 px-4 py-4 transition-[transform,border-color,background-color] duration-200 hover:-translate-y-0.5 hover:border-primary/15 hover:bg-surface"
+              class="group rounded-[1.2rem] border border-border/70 bg-surface/94 px-4 py-4 transition-[border-color,background-color,box-shadow] duration-200 hover:border-primary/15 hover:bg-surface hover:shadow-[0_16px_32px_rgba(14,165,233,0.08)]"
             >
               <div class="flex items-start justify-between gap-4">
                 <div class="min-w-0">
                   <div class="inline-flex rounded-full bg-surface-muted px-2.5 py-1 text-[11px] font-medium uppercase tracking-[0.12em] text-muted">
                     {{ alertRuleTypeLabels[template.type] }}
                   </div>
-                  <p class="mt-3 truncate text-sm font-semibold text-text">{{ template.name }}</p>
-                </div>
-                <div class="flex shrink-0 flex-col items-stretch gap-2">
-                  <AppButton
-                    size="sm"
-                    variant="secondary"
-                    :disabled="Boolean(templateActionKey)"
-                    @click="applyTemplateToForm(template)"
-                  >
-                    {{ t('rules.templateApplyAction') }}
-                  </AppButton>
-                  <AppButton
-                    size="sm"
-                    variant="secondary"
-                    :disabled="Boolean(templateActionKey)"
-                    @click="handleCreateFromTemplate(template)"
-                  >
-                    {{ templateActionKey === template.key ? t('common.saving') : t('common.use') }}
-                  </AppButton>
+                  <p class="mt-3 text-sm font-semibold text-text">{{ template.name }}</p>
+                  <p class="mt-2 line-clamp-2 text-sm leading-6 text-muted">{{ template.description }}</p>
                 </div>
               </div>
 
-              <p class="mt-3 line-clamp-3 text-sm leading-6 text-muted">{{ template.description }}</p>
+              <div class="mt-4 flex flex-wrap items-center gap-2">
+                <AppButton
+                  size="sm"
+                  variant="secondary"
+                  :disabled="Boolean(templateActionKey)"
+                  @click="applyTemplateToForm(template)"
+                >
+                  {{ t('rules.templateApplyAction') }}
+                </AppButton>
+                <AppButton
+                  size="sm"
+                  variant="secondary"
+                  :disabled="Boolean(templateActionKey)"
+                  @click="handleCreateFromTemplate(template)"
+                >
+                  {{ templateActionKey === template.key ? t('common.saving') : t('common.use') }}
+                </AppButton>
+                <span class="ml-auto text-xs text-muted">
+                  {{ alertSeverityLabels[template.severity] }}
+                </span>
+              </div>
             </div>
           </div>
         </AppCard>
-      </div>
-
-      <div class="space-y-4 self-start 2xl:sticky 2xl:top-24">
-        <AppCard muted class="space-y-4 rounded-[1.6rem] border-border/80 bg-surface/92 shadow-[0_16px_40px_rgba(15,23,42,0.05)]">
-          <div>
-            <h3 class="text-base font-semibold text-text">{{ t('rules.ruleSummary') }}</h3>
-            <p class="mt-1 text-sm leading-6 text-muted">{{ helperDescription }}</p>
-          </div>
-
-          <div class="space-y-3">
-            <div class="rounded-[1.25rem] bg-surface px-4 py-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.35)]">
-              <p class="text-xs font-medium uppercase tracking-[0.12em] text-muted">{{ t('rules.formMode') }}</p>
-              <p class="mt-2 text-sm font-medium text-text">{{ currentModeLabel }}</p>
-            </div>
-
-            <div v-if="selectedRule?.id" class="rounded-[1.25rem] bg-surface px-4 py-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.35)]">
-              <p class="text-xs font-medium uppercase tracking-[0.12em] text-muted">{{ t('rules.targetRuleId') }}</p>
-              <p class="mt-2 text-sm font-medium text-text">{{ selectedRule.id }}</p>
-            </div>
-
-            <div class="rounded-[1.25rem] bg-surface px-4 py-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.35)]">
-              <p class="text-xs font-medium uppercase tracking-[0.12em] text-muted">{{ t('rules.severity') }}</p>
-              <p class="mt-2 text-sm font-medium text-text">{{ alertSeverityLabels[form.severity] }}</p>
-            </div>
-
-            <div class="rounded-[1.25rem] bg-surface px-4 py-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.35)]">
-              <p class="text-xs font-medium uppercase tracking-[0.12em] text-muted">{{ t('rules.status') }}</p>
-              <p class="mt-2 text-sm font-medium text-text">
-                {{ form.enabled ? t('common.enabled') : t('common.disabled') }}
-              </p>
-            </div>
-          </div>
-        </AppCard>
-
-        <AppCard muted class="space-y-4 rounded-[1.6rem] border-border/80 bg-surface/92 shadow-[0_16px_40px_rgba(15,23,42,0.05)]">
-          <div>
-            <h3 class="text-base font-semibold text-text">{{ t('rules.payloadPreview') }}</h3>
-            <p class="mt-1 text-sm leading-6 text-muted">{{ payloadPreviewHint }}</p>
-          </div>
-
-          <div v-if="payloadPreview" class="space-y-3">
-            <div class="rounded-[1.25rem] bg-surface px-4 py-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.35)]">
-              <p class="text-xs font-medium uppercase tracking-[0.12em] text-muted">{{ t('rules.requestMethod') }}</p>
-              <p class="mt-2 text-sm font-medium text-text">{{ requestMethodLabel }}</p>
-            </div>
-
-            <div class="rounded-[1.25rem] bg-surface px-4 py-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.35)]">
-              <p class="text-xs font-medium uppercase tracking-[0.12em] text-muted">{{ t('rules.payloadName') }}</p>
-              <p class="mt-2 break-all text-sm font-medium text-text">
-                {{ payloadPreview.name || '—' }}
-              </p>
-            </div>
-
-            <div class="rounded-[1.25rem] bg-surface px-4 py-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.35)]">
-              <p class="text-xs font-medium uppercase tracking-[0.12em] text-muted">{{ t('rules.payloadEnabled') }}</p>
-              <p class="mt-2 text-sm font-medium text-text">
-                {{ payloadPreview.enabled ? t('common.enabled') : t('common.disabled') }}
-              </p>
-            </div>
-
-            <pre
-              class="overflow-auto rounded-2xl border border-slate-800 bg-slate-950 p-4 text-xs leading-6 text-slate-100"
-            >{{ JSON.stringify(payloadPreview, null, 2) }}</pre>
-          </div>
-
-          <AppAlert v-else>
-            {{ t('rules.payloadInvalid') }}
-          </AppAlert>
-        </AppCard>
-
       </div>
     </div>
   </div>
 </template>
+

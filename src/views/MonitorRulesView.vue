@@ -12,14 +12,19 @@ import {
   AppLoadingState,
   AppSelect,
   FilterBar,
-  PageHeader,
-  StatCard,
 } from '../components/ui'
 import { provideRulesPageContext, useRulesPage } from '../composables/useRulesPage'
 
 const rulesPage = useRulesPage()
 const route = useRoute()
 const router = useRouter()
+const currentRouteName = computed(() => String(route.name ?? ''))
+const isEditorRoute = computed(
+  () =>
+    currentRouteName.value === 'monitor-rule-create' ||
+    currentRouteName.value === 'monitor-rule-edit',
+)
+const isBrowseRoute = computed(() => !isEditorRoute.value)
 const feedbackMessage = computed(() => {
   if (route.query.deleted === '1') {
     return rulesPage.t('rules.deleteSuccess')
@@ -75,95 +80,213 @@ const {
       {{ feedbackMessage }}
     </AppAlert>
 
-    <div class="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-      <StatCard
-        v-for="item in stats"
-        :key="item.label"
-        :label="item.label"
-        :value="item.value"
-      />
-    </div>
+    <AppCard class="overflow-hidden">
+      <div class="rounded-[1.5rem] border border-border/80 bg-[linear-gradient(135deg,hsl(var(--surface-muted)/0.8),transparent)] p-5">
+        <div class="flex flex-col gap-5 xl:flex-row xl:items-start xl:justify-between">
+          <div class="max-w-2xl">
+            <p class="text-[11px] font-semibold uppercase tracking-[0.24em] text-primary/80">{{ t('rules.workspaceEyebrow') }}</p>
+            <h2 class="mt-3 text-3xl font-semibold tracking-[-0.04em] text-text">
+              {{ t('rules.workspaceTitle') }}
+            </h2>
+            <p class="mt-3 text-sm leading-6 text-muted">
+              {{ t('rules.workspaceDescription') }}
+            </p>
+          </div>
+        </div>
 
-    <FilterBar>
-      <AppInput
-        v-model="filters.keyword"
-        type="text"
-        :placeholder="t('rules.searchPlaceholder')"
-        class="flex-1"
-      />
+        <div class="mt-5 grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+          <div
+            v-for="item in stats"
+            :key="item.label"
+            class="rounded-[1.2rem] border border-border/80 bg-surface/82 px-4 py-4"
+          >
+            <p class="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted">{{ item.label }}</p>
+            <p class="mt-3 text-2xl font-semibold tracking-[-0.03em] text-text">{{ item.value }}</p>
+          </div>
+        </div>
 
-      <AppSelect
-        :model-value="filters.type ?? ''"
-        :options="typeOptions"
-        @update:model-value="onTypeModelChange"
-      />
+        <div class="mt-5">
+          <FilterBar>
+            <AppInput
+              v-model="filters.keyword"
+              type="text"
+              :placeholder="t('rules.searchPlaceholder')"
+              class="flex-1"
+            />
 
-      <AppSelect
-        :model-value="filters.enabled === undefined ? '' : String(filters.enabled)"
-        :options="enabledOptions"
-        @update:model-value="onEnabledModelChange"
-      />
+            <AppSelect
+              :model-value="filters.type ?? ''"
+              :options="typeOptions"
+              @update:model-value="onTypeModelChange"
+            />
 
-      <AppButton @click="fetchRules">{{ t('common.search') }}</AppButton>
-    </FilterBar>
+            <AppSelect
+              :model-value="filters.enabled === undefined ? '' : String(filters.enabled)"
+              :options="enabledOptions"
+              @update:model-value="onEnabledModelChange"
+            />
+
+            <AppButton @click="fetchRules">{{ t('common.search') }}</AppButton>
+          </FilterBar>
+        </div>
+      </div>
+    </AppCard>
 
     <AppAlert v-if="errorMessage">
       {{ errorMessage }}
     </AppAlert>
 
-    <div class="items-start gap-6 xl:grid xl:grid-cols-[320px_minmax(0,1fr)] 2xl:grid-cols-[300px_minmax(0,1fr)]">
-      <AppCard class="self-start rounded-[1.6rem] border-border/80 bg-surface/96 shadow-[0_16px_40px_rgba(15,23,42,0.05)]">
-        <div class="mb-4 flex items-center justify-between">
-          <PageHeader :title="t('rules.rulesList')" :description="t('rules.rulesLoadedFrom')" />
-          <div class="flex items-center gap-3">
-            <span class="rounded-full border border-border/70 bg-surface-muted/90 px-3 py-1 text-xs font-medium text-muted shadow-[inset_0_1px_0_rgba(255,255,255,0.35)]">
+    <div v-if="isBrowseRoute" class="items-start gap-5 xl:grid xl:grid-cols-[296px_minmax(0,1fr)] 2xl:grid-cols-[312px_minmax(0,1fr)]">
+      <AppCard class="self-start overflow-hidden rounded-[1.75rem] border-border/80 bg-[linear-gradient(180deg,hsl(var(--surface)/0.96),hsl(var(--surface-muted)/0.78))] shadow-[0_18px_48px_rgba(15,23,42,0.08)] xl:sticky xl:top-24">
+        <div class="border-b border-border/80 px-5 py-4">
+          <div class="flex items-start justify-between gap-3">
+            <div>
+              <p class="text-[11px] font-semibold uppercase tracking-[0.22em] text-primary/80">{{ t('rules.railEyebrow') }}</p>
+              <h3 class="mt-2 text-lg font-semibold tracking-[-0.02em] text-text">{{ t('rules.rulesList') }}</h3>
+              <p class="mt-1 text-sm leading-6 text-muted">{{ t('rules.rulesLoadedFrom') }}</p>
+            </div>
+            <span class="inline-flex shrink-0 whitespace-nowrap rounded-full border border-border/80 bg-surface/82 px-3 py-1 text-xs font-medium text-muted">
               {{ rules.length }} {{ t('common.items') }}
             </span>
-            <AppButton size="sm" variant="secondary" @click="router.push({ name: 'monitor-rule-create' })">
+          </div>
+          <div class="mt-4">
+            <AppButton block @click="router.push({ name: 'monitor-rule-create' })">
               {{ t('common.create') }}
             </AppButton>
           </div>
         </div>
 
-        <AppLoadingState v-if="loading" :label="t('rules.loadingRules')" />
+        <div class="max-h-[calc(100vh-15rem)] overflow-y-auto px-3 py-3">
 
-        <AppEmptyState
-          v-else-if="rules.length === 0"
-          :title="t('rules.noRules')"
-        />
+          <AppLoadingState v-if="loading" :label="t('rules.loadingRules')" />
 
-        <div v-else class="space-y-2.5">
-          <article
-            v-for="item in rules"
-            :key="item.id"
-            class="cursor-pointer rounded-[1.25rem] border px-3.5 py-3 transition-[border-color,background-color,transform] duration-200"
-            :class="
-              selectedRule?.id === item.id
-                ? 'border-primary/25 bg-primary/8 shadow-[0_10px_24px_rgba(59,130,246,0.08)]'
-                : 'border-border/80 hover:-translate-y-0.5 hover:border-primary/25 hover:bg-primary/5'
-            "
-            @click="selectRule(item)"
-          >
-            <div class="flex items-start justify-between gap-3">
-              <div class="min-w-0">
-                <p class="truncate text-sm font-semibold text-text">{{ item.name }}</p>
-                <p class="mt-1 truncate text-xs text-muted">
-                  {{ alertRuleTypeLabels[item.type] }} / {{ alertSeverityLabels[item.severity] }}
-                </p>
+          <AppEmptyState
+            v-else-if="rules.length === 0"
+            :title="t('rules.noRules')"
+          />
+
+          <div v-else class="space-y-1">
+            <article
+              v-for="item in rules"
+              :key="item.id"
+              class="cursor-pointer rounded-[0.95rem] border-l-2 px-3 py-2.5 transition-[border-color,background-color,color] duration-200"
+              :class="
+                selectedRule?.id === item.id
+                  ? 'border-l-primary bg-primary/8'
+                  : 'border-l-transparent bg-transparent hover:bg-surface/72'
+              "
+              @click="selectRule(item)"
+            >
+              <div class="flex items-start justify-between gap-3">
+                <div class="min-w-0">
+                  <p class="truncate text-sm font-semibold text-text">{{ item.name }}</p>
+                  <p class="mt-1.5 truncate text-[10px] uppercase tracking-[0.18em] text-muted">
+                    {{ alertRuleTypeLabels[item.type] }}
+                  </p>
+                </div>
+                <span
+                  class="mt-1 h-2 w-2 shrink-0 rounded-full"
+                  :class="
+                    item.enabled
+                      ? 'bg-success shadow-[0_0_10px_hsl(var(--success)/0.45)]'
+                      : 'bg-border-strong'
+                  "
+                />
               </div>
-              <span
-                class="shrink-0 whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-medium"
-                :class="item.enabled ? 'bg-success/10 text-success' : 'bg-surface-muted text-muted'"
-              >
-                {{ item.enabled ? t('common.enabled') : t('common.disabled') }}
-              </span>
-            </div>
-          </article>
+
+              <div class="mt-2 flex items-center gap-2 text-[10px] text-muted">
+                <span
+                  class="h-1.5 w-1.5 rounded-full"
+                  :class="
+                    item.severity === 'CRITICAL'
+                      ? 'bg-rose-500'
+                      : item.severity === 'HIGH'
+                        ? 'bg-orange-500'
+                        : item.severity === 'MEDIUM'
+                          ? 'bg-amber-500'
+                          : 'bg-teal-500'
+                  "
+                />
+                <span>{{ alertSeverityLabels[item.severity] }}</span>
+              </div>
+            </article>
+          </div>
         </div>
       </AppCard>
 
-      <AppCard class="self-start rounded-[1.75rem] border-border/80 bg-surface/96 shadow-[0_18px_48px_rgba(15,23,42,0.06)]">
-        <RouterView />
+      <AppCard
+        :padded="false"
+        class="self-start overflow-hidden rounded-[1.9rem] border-border/80 bg-[linear-gradient(180deg,hsl(var(--surface)/0.97),hsl(var(--surface-muted)/0.72))] shadow-[0_24px_56px_rgba(15,23,42,0.09)]"
+      >
+        <div class="border-b border-border/80 px-5 py-4 sm:px-6">
+          <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+            <div>
+              <p class="text-[11px] font-semibold uppercase tracking-[0.22em] text-primary/80">{{ t('rules.focusedEyebrow') }}</p>
+              <p class="mt-2 text-sm leading-6 text-muted">
+                {{ t('rules.focusedDescription') }}
+              </p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="rounded-full border border-border/80 bg-surface/82 px-3 py-1 text-xs font-medium text-muted">
+                {{ selectedRule ? selectedRule.name : t('rules.ruleDetail') }}
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <div class="px-5 py-5 sm:px-6 sm:py-6">
+          <RouterView />
+        </div>
+      </AppCard>
+    </div>
+
+    <div v-else class="space-y-5">
+      <AppCard class="overflow-hidden">
+        <div class="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+          <div class="max-w-2xl">
+            <p class="text-[11px] font-semibold uppercase tracking-[0.22em] text-primary/80">{{ t('rules.editorFocusEyebrow') }}</p>
+            <h3 class="mt-2 text-xl font-semibold tracking-[-0.02em] text-text">
+              {{ t('rules.editorFocusTitle') }}
+            </h3>
+            <p class="mt-2 text-sm leading-6 text-muted">
+              {{ t('rules.editorFocusDescription') }}
+            </p>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <AppButton variant="secondary" @click="router.push({ name: 'monitor-rules-index' })">
+              {{ t('rules.rulesList') }}
+            </AppButton>
+            <span
+              v-if="selectedRule"
+              class="rounded-full border border-border/80 bg-surface/82 px-3 py-1 text-xs font-medium text-muted"
+            >
+              {{ selectedRule.name }}
+            </span>
+          </div>
+        </div>
+      </AppCard>
+
+      <AppCard
+        :padded="false"
+        class="overflow-hidden rounded-[2rem] border-border/80 bg-[linear-gradient(180deg,hsl(var(--surface)/0.98),hsl(var(--surface-muted)/0.72))] shadow-[0_28px_64px_rgba(15,23,42,0.10)]"
+      >
+        <div class="border-b border-border/80 px-5 py-4 sm:px-6">
+          <div class="grid gap-3 md:grid-cols-3">
+            <div
+              v-for="item in stats"
+              :key="item.label"
+              class="rounded-[1.15rem] border border-border/80 bg-surface/78 px-4 py-3"
+            >
+              <p class="text-[11px] uppercase tracking-[0.16em] text-muted">{{ item.label }}</p>
+              <p class="mt-2 text-lg font-semibold text-text">{{ item.value }}</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="px-5 py-5 sm:px-7 sm:py-7">
+          <RouterView />
+        </div>
       </AppCard>
     </div>
   </section>

@@ -20,15 +20,19 @@ const props = withDefaults(
 
 const classes = computed(() => {
   const base =
-    'inline-flex items-center justify-center rounded-xl font-medium transition-colors outline-none disabled:cursor-not-allowed disabled:opacity-50 focus-visible:ring-2 focus-visible:ring-primary/30 focus-visible:ring-offset-2 focus-visible:ring-offset-background'
+    'inline-flex items-center justify-center rounded-xl border border-transparent font-medium tracking-[0.01em] transition-[background-color,border-color,color,box-shadow,transform] duration-200 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:ring-2 focus-visible:ring-primary/35 focus-visible:ring-offset-2 focus-visible:ring-offset-background active:translate-y-[1px]'
   const size = props.size === 'sm' ? 'px-3 py-2 text-xs' : 'px-4 py-2.5 text-sm'
   const width = props.block ? 'w-full' : ''
 
   const variants = {
-    primary: 'bg-primary text-primary-foreground hover:bg-primary/90',
-    secondary: 'border border-border bg-surface text-text hover:bg-surface-muted',
-    ghost: 'text-text hover:bg-surface-muted',
-    danger: 'bg-danger text-white hover:bg-danger/90',
+    primary:
+      'border-primary/40 bg-primary text-primary-foreground shadow-[0_12px_24px_hsl(var(--primary)/0.22)] hover:bg-primary/92 hover:shadow-[0_16px_32px_hsl(var(--primary)/0.28)]',
+    secondary:
+      'border-border bg-surface/88 text-text shadow-[inset_0_1px_0_rgba(255,255,255,0.28)] hover:border-border-strong hover:bg-surface-muted/88',
+    ghost:
+      'border-transparent bg-transparent text-text hover:border-border/70 hover:bg-surface-muted/72',
+    danger:
+      'border-danger/35 bg-danger text-white shadow-[0_12px_24px_hsl(var(--danger)/0.18)] hover:bg-danger/92',
   }
 
   return [base, size, width, variants[props.variant]].join(' ').trim()

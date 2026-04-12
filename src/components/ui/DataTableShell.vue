@@ -6,9 +6,9 @@ defineProps<{
 </script>
 
 <template>
-  <section class="relative overflow-hidden rounded-2xl border border-border bg-surface shadow-soft">
+  <section class="relative overflow-hidden rounded-[1.6rem] border border-border/80 bg-surface/86 shadow-soft backdrop-blur-sm">
     <div
-      class="gap-4 border-b border-border bg-surface-muted px-5 py-4 text-xs font-semibold uppercase tracking-[0.12em] text-muted"
+      class="gap-4 border-b border-border/80 bg-surface-muted/86 px-5 py-4 text-[11px] font-semibold uppercase tracking-[0.18em] text-muted"
       :class="columnsClass"
     >
       <span v-for="header in headers" :key="header">{{ header }}</span>

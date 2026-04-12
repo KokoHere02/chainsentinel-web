@@ -1,16 +1,11 @@
 import type { RouteRecordRaw } from 'vue-router'
 
-type AppRouteMeta = {
+export type AppRouteMeta = {
   titleKey: string
   navLabelKey?: string
 }
 
-export type AppRouteDefinition = Omit<RouteRecordRaw, 'meta' | 'children'> & {
-  meta: AppRouteMeta
-  children?: AppRouteDefinition[]
-}
-
-export const consoleRoutes: AppRouteDefinition[] = [
+export const consoleRoutes: RouteRecordRaw[] = [
   {
     path: '',
     name: 'dashboard',
@@ -18,7 +13,7 @@ export const consoleRoutes: AppRouteDefinition[] = [
     meta: {
       titleKey: 'routes.dashboard',
       navLabelKey: 'nav.dashboard',
-    },
+    } satisfies AppRouteMeta,
   },
   {
     path: 'alerts',
@@ -27,7 +22,7 @@ export const consoleRoutes: AppRouteDefinition[] = [
     meta: {
       titleKey: 'routes.alerts',
       navLabelKey: 'nav.alerts',
-    },
+    } satisfies AppRouteMeta,
   },
   {
     path: 'monitor-rules',
@@ -36,7 +31,7 @@ export const consoleRoutes: AppRouteDefinition[] = [
     meta: {
       titleKey: 'routes.monitorRules',
       navLabelKey: 'nav.monitorRules',
-    },
+    } satisfies AppRouteMeta,
     children: [
       {
         path: '',
@@ -44,7 +39,7 @@ export const consoleRoutes: AppRouteDefinition[] = [
         component: () => import('../views/MonitorRulePlaceholderView.vue'),
         meta: {
           titleKey: 'routes.monitorRules',
-        },
+        } satisfies AppRouteMeta,
       },
       {
         path: 'create',
@@ -52,7 +47,7 @@ export const consoleRoutes: AppRouteDefinition[] = [
         component: () => import('../views/MonitorRuleFormView.vue'),
         meta: {
           titleKey: 'routes.monitorRules',
-        },
+        } satisfies AppRouteMeta,
       },
       {
         path: ':id/edit',
@@ -60,7 +55,7 @@ export const consoleRoutes: AppRouteDefinition[] = [
         component: () => import('../views/MonitorRuleFormView.vue'),
         meta: {
           titleKey: 'routes.monitorRules',
-        },
+        } satisfies AppRouteMeta,
       },
       {
         path: ':id',
@@ -68,7 +63,7 @@ export const consoleRoutes: AppRouteDefinition[] = [
         component: () => import('../views/MonitorRuleDetailView.vue'),
         meta: {
           titleKey: 'routes.monitorRules',
-        },
+        } satisfies AppRouteMeta,
       },
     ],
   },

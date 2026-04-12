@@ -12,9 +12,9 @@ import type {
   AlertRuleTestBatchResult,
   AlertRuleTestPayload,
   AlertRuleTestResult,
-  AlertRuleType,
   CreateRuleFromTemplatePayload,
 } from '../types/domain'
+import type { AlertRuleType } from '../types/enums'
 
 export async function getRules(params?: AlertRuleListParams) {
   const { data } = await http.get<AlertRule[]>('/api/rules', { params })
