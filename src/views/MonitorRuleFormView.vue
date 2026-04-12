@@ -8,6 +8,7 @@ import RuleConditionEditorSection from '../components/rules/RuleConditionEditorS
 import RuleTemplatePanel from '../components/rules/RuleTemplatePanel.vue'
 import { AppAlert, AppButton, AppCard, PageHeader } from '../components/ui'
 import { useRuleConditionSync } from '../composables/useRuleConditionSync'
+import { useRuleFormDraft } from '../composables/useRuleFormDraft'
 import { useRuleFormValidation } from '../composables/useRuleFormValidation'
 import { useRulesPageContext } from '../composables/useRulesPage'
 import { useEnumLabels } from '../composables/useEnumLabels'
@@ -170,6 +171,10 @@ const { priceThresholdFields, amountFields, operatorOptions } = useRuleCondition
   parseError,
   isPriceThresholdRule,
   isAmountRule,
+})
+const { restoreDraftIfAny, clearDraft } = useRuleFormDraft({
+  form,
+  isEditMode,
 })
 
 const jsonLineCount = computed(() => form.conditionJson.split('\n').length)
@@ -344,6 +349,7 @@ async function handleSave() {
       enabled: form.enabled,
     })
 
+    clearDraft()
     await fetchRules()
     await router.replace({
       name: 'monitor-rule-detail',
@@ -395,6 +401,7 @@ async function handleCreateFromTemplate(template: AlertRuleTemplate) {
         : undefined,
     })
 
+    clearDraft()
     await fetchRules()
     await router.replace({
       name: 'monitor-rule-detail',
@@ -437,12 +444,18 @@ function fillFormFromRule() {
   templateAppliedMessage.value = false
 
   if (!selectedRule.value || !isEditMode.value) {
-    form.name = ''
-    form.type = 'ADDRESS'
-    form.severity = 'MEDIUM'
-    form.enabled = true
-    form.conditionJson = getTemplateString('ADDRESS')
-    syncTemplateType('ADDRESS')
+    const restored = restoreDraftIfAny()
+    if (!restored) {
+      form.name = ''
+      form.type = 'ADDRESS'
+      form.severity = 'MEDIUM'
+      form.enabled = true
+      form.conditionJson = getTemplateString('ADDRESS')
+      syncTemplateType('ADDRESS')
+    } else {
+      syncTemplateType(form.type)
+    }
+
     initialSnapshot.value = JSON.stringify({
       name: form.name.trim(),
       type: form.type,
