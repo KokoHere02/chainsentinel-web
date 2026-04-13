@@ -318,6 +318,8 @@ export default {
     chainScopeLabel: 'Scope',
     chainScopeValue: 'Cross-Network',
     chainScopeHint: 'Review chain and network context in one table.',
+    copyHint: 'Tip: click an address or amount cell to copy its value.',
+    copied: 'Copied to clipboard.',
   },
   enums: {
     ruleType: {

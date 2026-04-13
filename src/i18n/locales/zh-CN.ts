@@ -316,6 +316,8 @@ export default {
     chainScopeLabel: '范围',
     chainScopeValue: '跨网络',
     chainScopeHint: '在同一张表内查看链与网络上下文。',
+    copyHint: '提示：点击地址或数量单元格可复制对应值。',
+    copied: '已复制到剪贴板。',
   },
   enums: {
     ruleType: {
