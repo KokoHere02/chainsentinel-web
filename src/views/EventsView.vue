@@ -25,20 +25,23 @@ const {
   totalPages,
   canGoPrevious,
   canGoNext,
-  fetchEvents,
+  searchEvents,
   onStatusModelChange,
+  resetFilters,
   previousPage,
   nextPage,
   formatAddress,
+  formatHash,
   getStatusText,
   getStatusClass,
   getTokenTypeText,
 } = useEventsPage()
 
 const copiedValue = ref('')
+const copiedLabel = ref('')
 const copiedTimer = ref<number | null>(null)
 
-async function copyText(value: string) {
+async function copyText(value: string, label: string) {
   if (!value) {
     return
   }
@@ -46,6 +49,7 @@ async function copyText(value: string) {
   try {
     await navigator.clipboard.writeText(value)
     copiedValue.value = value
+    copiedLabel.value = label
 
     if (copiedTimer.value) {
       window.clearTimeout(copiedTimer.value)
@@ -53,6 +57,7 @@ async function copyText(value: string) {
 
     copiedTimer.value = window.setTimeout(() => {
       copiedValue.value = ''
+      copiedLabel.value = ''
       copiedTimer.value = null
     }, 1200)
   } catch {
@@ -88,7 +93,7 @@ async function copyText(value: string) {
     </AppCard>
 
     <FilterBar>
-      <div class="grid gap-3 md:grid-cols-2 xl:grid-cols-6 xl:flex-1">
+      <div class="grid gap-3 md:grid-cols-2 xl:grid-cols-7 xl:flex-1">
         <AppInput
           v-model="filters.chain"
           type="text"
@@ -119,7 +124,8 @@ async function copyText(value: string) {
           :placeholder="t('events.endTime')"
         />
 
-        <AppButton @click="fetchEvents">{{ t('common.search') }}</AppButton>
+        <AppButton @click="searchEvents">{{ t('common.search') }}</AppButton>
+        <AppButton variant="secondary" @click="resetFilters">{{ t('common.reset') }}</AppButton>
       </div>
     </FilterBar>
 
@@ -131,78 +137,90 @@ async function copyText(value: string) {
       {{ t('events.copyHint') }}
     </div>
 
-    <DataTableShell
-      columns-class="grid grid-cols-[100px_140px_minmax(150px,1fr)_minmax(150px,1fr)_110px_minmax(140px,1fr)_90px_160px] gap-4"
-      :headers="[
-        t('events.status'),
-        t('events.chainNetwork'),
-        t('events.fromAddress'),
-        t('events.toAddress'),
-        t('events.tokenType'),
-        t('events.amount'),
-        t('events.confirmations'),
-        t('events.occurredAt'),
-      ]"
-    >
-      <div
-        v-if="loading && rows.length > 0"
-        class="pointer-events-none absolute inset-x-0 top-[57px] z-10 flex justify-center"
+    <div class="overflow-x-auto">
+      <DataTableShell
+        class="min-w-[1360px]"
+        columns-class="grid grid-cols-[110px_150px_minmax(180px,1fr)_minmax(180px,1fr)_130px_minmax(180px,1fr)_110px_220px_230px] gap-4"
+        :headers="[
+          t('events.status'),
+          t('events.chainNetwork'),
+          t('events.fromAddress'),
+          t('events.toAddress'),
+          t('events.tokenType'),
+          t('events.amount'),
+          t('events.confirmations'),
+          t('events.txHash'),
+          t('events.occurredAt'),
+        ]"
       >
-        <div class="mt-3 rounded-full border border-border bg-surface/95 px-3 py-1.5 text-xs text-muted shadow-sm backdrop-blur">
-          {{ t('events.loadingEvents') }}
-        </div>
-      </div>
-
-      <AppLoadingState v-else-if="loading" :label="t('events.loadingEvents')" />
-
-      <AppEmptyState v-if="!loading && rows.length === 0" :title="t('events.noEvents')" />
-
-      <template v-if="rows.length > 0">
         <div
-          v-for="item in rows"
-          :key="item.id"
-          class="grid grid-cols-[100px_140px_minmax(150px,1fr)_minmax(150px,1fr)_110px_minmax(140px,1fr)_90px_160px] gap-4 border-b border-border/60 px-5 py-4 text-sm last:border-b-0 transition-colors duration-200 hover:bg-surface-muted/70"
+          v-if="loading && rows.length > 0"
+          class="pointer-events-none absolute inset-x-0 top-[57px] z-10 flex justify-center"
         >
-          <span class="min-w-0 truncate font-medium" :class="getStatusClass(item)">{{ getStatusText(item) }}</span>
-          <span class="min-w-0 truncate text-muted">{{ item.chain }} / {{ item.network }}</span>
-          <button
-            type="button"
-            class="min-w-0 truncate text-left text-muted transition-colors hover:text-text"
-            :title="item.fromAddress"
-            @click="copyText(item.fromAddress)"
-          >
-            {{ formatAddress(item.fromAddress) }}
-          </button>
-          <button
-            type="button"
-            class="min-w-0 truncate text-left text-muted transition-colors hover:text-text"
-            :title="item.toAddress"
-            @click="copyText(item.toAddress)"
-          >
-            {{ formatAddress(item.toAddress) }}
-          </button>
-          <span class="min-w-0 truncate text-text">{{ getTokenTypeText(item) }}</span>
-          <button
-            type="button"
-            class="min-w-0 truncate text-left text-text transition-colors hover:text-primary"
-            :title="`${item.amount} ${item.symbol}`"
-            @click="copyText(String(item.amount))"
-          >
-            {{ item.amount }} {{ item.symbol }}
-          </button>
-          <span class="min-w-0 truncate text-muted">{{ item.confirmations }}</span>
-          <span class="min-w-0 truncate text-muted" :title="`${item.occurredAt} · ${item.txHash}`">
-            {{ item.occurredAt }}
-          </span>
+          <div class="mt-3 rounded-full border border-border bg-surface/95 px-3 py-1.5 text-xs text-muted shadow-sm backdrop-blur">
+            {{ t('events.loadingEvents') }}
+          </div>
         </div>
-      </template>
-    </DataTableShell>
+
+        <AppLoadingState v-else-if="loading" :label="t('events.loadingEvents')" />
+
+        <AppEmptyState v-if="!loading && rows.length === 0" :title="t('events.noEvents')" />
+
+        <template v-if="rows.length > 0">
+          <div
+            v-for="item in rows"
+            :key="item.id"
+            class="grid grid-cols-[110px_150px_minmax(180px,1fr)_minmax(180px,1fr)_130px_minmax(180px,1fr)_110px_220px_230px] gap-4 border-b border-border/60 px-5 py-4 text-sm last:border-b-0 transition-colors duration-200 hover:bg-surface-muted/70"
+          >
+            <span class="min-w-0 truncate font-medium" :class="getStatusClass(item)">{{ getStatusText(item) }}</span>
+            <span class="min-w-0 truncate text-muted">{{ item.chain }} / {{ item.network }}</span>
+            <button
+              type="button"
+              class="min-w-0 truncate text-left text-muted transition-colors hover:text-text"
+              :title="item.fromAddress"
+              @click="copyText(item.fromAddress, t('events.fromAddress'))"
+            >
+              {{ formatAddress(item.fromAddress) }}
+            </button>
+            <button
+              type="button"
+              class="min-w-0 truncate text-left text-muted transition-colors hover:text-text"
+              :title="item.toAddress"
+              @click="copyText(item.toAddress, t('events.toAddress'))"
+            >
+              {{ formatAddress(item.toAddress) }}
+            </button>
+            <span class="min-w-0 truncate text-text">{{ getTokenTypeText(item) }}</span>
+            <button
+              type="button"
+              class="min-w-0 truncate text-left text-text transition-colors hover:text-primary"
+              :title="`${item.amount} ${item.symbol}`"
+              @click="copyText(String(item.amount), t('events.amount'))"
+            >
+              {{ item.amount }} {{ item.symbol }}
+            </button>
+            <span class="min-w-0 truncate text-muted">{{ item.confirmations }}</span>
+            <button
+              type="button"
+              class="min-w-0 truncate text-left text-muted transition-colors hover:text-text"
+              :title="item.txHash"
+              @click="copyText(item.txHash, t('events.txHash'))"
+            >
+              {{ formatHash(item.txHash) }}
+            </button>
+            <span class="min-w-0 whitespace-nowrap text-muted" :title="item.occurredAt">
+              {{ item.occurredAt }}
+            </span>
+          </div>
+        </template>
+      </DataTableShell>
+    </div>
 
     <AppAlert
       v-if="copiedValue"
       class="border-border/80 bg-surface/88 text-muted shadow-[0_10px_24px_rgba(15,23,42,0.04)]"
     >
-      {{ t('events.copied') }}
+      {{ t('events.copied', { field: copiedLabel }) }}
     </AppAlert>
 
     <div class="flex items-center justify-between rounded-[1.2rem] border border-border/80 bg-surface/84 px-4 py-3 text-sm text-muted shadow-soft backdrop-blur-sm">
@@ -218,3 +236,4 @@ async function copyText(value: string) {
     </div>
   </section>
 </template>
+

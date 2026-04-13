@@ -38,12 +38,42 @@ export function useEventsPage() {
   const canGoPrevious = computed(() => !loading.value && eventPage.value.page > 0)
   const canGoNext = computed(() => !loading.value && currentPage.value < totalPages.value)
 
+  function normalizedParams(): EventListParams {
+    const next: EventListParams = {
+      ...filters.value,
+      page: filters.value.page ?? 0,
+      size: filters.value.size ?? 10,
+    }
+
+    if (typeof next.chain === 'string') {
+      const value = next.chain.trim()
+      next.chain = value || undefined
+    }
+
+    if (typeof next.address === 'string') {
+      const value = next.address.trim()
+      next.address = value || undefined
+    }
+
+    if (typeof next.startTime === 'string') {
+      const value = next.startTime.trim()
+      next.startTime = value || undefined
+    }
+
+    if (typeof next.endTime === 'string') {
+      const value = next.endTime.trim()
+      next.endTime = value || undefined
+    }
+
+    return next
+  }
+
   async function fetchEvents() {
     loading.value = true
     errorMessage.value = ''
 
     try {
-      eventPage.value = await getEvents(filters.value)
+      eventPage.value = await getEvents(normalizedParams())
     } catch (error) {
       errorMessage.value = error instanceof Error ? error.message : t('events.loadFailed')
     } finally {
@@ -51,8 +81,21 @@ export function useEventsPage() {
     }
   }
 
+  function searchEvents() {
+    filters.value.page = 0
+    void fetchEvents()
+  }
+
   function onStatusModelChange(value: string) {
     filters.value.status = (value as EventStatus) || undefined
+  }
+
+  function resetFilters() {
+    filters.value = {
+      page: 0,
+      size: filters.value.size ?? 10,
+    }
+    void fetchEvents()
   }
 
   function previousPage() {
@@ -134,8 +177,10 @@ export function useEventsPage() {
     totalPages,
     canGoPrevious,
     canGoNext,
+    searchEvents,
     fetchEvents,
     onStatusModelChange,
+    resetFilters,
     previousPage,
     nextPage,
     formatAddress,
