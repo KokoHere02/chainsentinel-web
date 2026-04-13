@@ -1,0 +1,147 @@
+import { computed, onMounted, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
+
+import { getEvents } from '../api'
+import { useEnumLabels } from './useEnumLabels'
+
+import type { EventItem, EventListParams, EventStatus, TablePageResult } from '../types'
+
+export function useEventsPage() {
+  const { t } = useI18n()
+  const { eventStatusLabels, tokenTypeLabels } = useEnumLabels()
+
+  const loading = ref(false)
+  const errorMessage = ref('')
+  const eventPage = ref<TablePageResult<EventItem>>({
+    list: [],
+    page: 0,
+    size: 20,
+    total: 0,
+    totalPages: 0,
+  })
+
+  const filters = ref<EventListParams>({
+    page: 0,
+    size: 10,
+  })
+
+  const statusOptions = computed<Array<{ label: string; value: EventStatus | '' }>>(() => [
+    { label: t('events.allStatus'), value: '' },
+    { label: eventStatusLabels.value.PENDING, value: 'PENDING' },
+    { label: eventStatusLabels.value.CONFIRMED, value: 'CONFIRMED' },
+    { label: eventStatusLabels.value.REORGED, value: 'REORGED' },
+  ])
+
+  const rows = computed(() => eventPage.value.list)
+  const currentPage = computed(() => eventPage.value.page + 1)
+  const totalPages = computed(() => Math.max(eventPage.value.totalPages, 1))
+  const canGoPrevious = computed(() => !loading.value && eventPage.value.page > 0)
+  const canGoNext = computed(() => !loading.value && currentPage.value < totalPages.value)
+
+  async function fetchEvents() {
+    loading.value = true
+    errorMessage.value = ''
+
+    try {
+      eventPage.value = await getEvents(filters.value)
+    } catch (error) {
+      errorMessage.value = error instanceof Error ? error.message : t('events.loadFailed')
+    } finally {
+      loading.value = false
+    }
+  }
+
+  function onStatusModelChange(value: string) {
+    filters.value.status = (value as EventStatus) || undefined
+  }
+
+  function previousPage() {
+    if (!canGoPrevious.value) {
+      return
+    }
+
+    filters.value.page = Math.max((filters.value.page ?? 0) - 1, 0)
+    void fetchEvents()
+  }
+
+  function nextPage() {
+    if (!canGoNext.value) {
+      return
+    }
+
+    filters.value.page = (filters.value.page ?? 0) + 1
+    void fetchEvents()
+  }
+
+  function formatAddress(value: string) {
+    if (!value) {
+      return '--'
+    }
+
+    if (value.length <= 18) {
+      return value
+    }
+
+    return `${value.slice(0, 8)}...${value.slice(-6)}`
+  }
+
+  function formatHash(value: string) {
+    if (!value) {
+      return '--'
+    }
+
+    if (value.length <= 20) {
+      return value
+    }
+
+    return `${value.slice(0, 10)}...${value.slice(-8)}`
+  }
+
+  function getStatusText(item: EventItem) {
+    return eventStatusLabels.value[item.status]
+  }
+
+  function getStatusClass(item: EventItem) {
+    switch (item.status) {
+      case 'CONFIRMED':
+        return 'text-emerald-600'
+      case 'PENDING':
+        return 'text-amber-600'
+      case 'REORGED':
+        return 'text-rose-600'
+      default:
+        return 'text-slate-500'
+    }
+  }
+
+  function getTokenTypeText(item: EventItem) {
+    return tokenTypeLabels.value[item.tokenType]
+  }
+
+  onMounted(() => {
+    void fetchEvents()
+  })
+
+  return {
+    t,
+    loading,
+    errorMessage,
+    eventPage,
+    filters,
+    statusOptions,
+    rows,
+    currentPage,
+    totalPages,
+    canGoPrevious,
+    canGoNext,
+    fetchEvents,
+    onStatusModelChange,
+    previousPage,
+    nextPage,
+    formatAddress,
+    formatHash,
+    getStatusText,
+    getStatusClass,
+    getTokenTypeText,
+  }
+}

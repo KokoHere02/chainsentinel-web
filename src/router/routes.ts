@@ -25,6 +25,15 @@ export const consoleRoutes: RouteRecordRaw[] = [
     } satisfies AppRouteMeta,
   },
   {
+    path: 'events',
+    name: 'events',
+    component: () => import('../views/EventsView.vue'),
+    meta: {
+      titleKey: 'routes.events',
+      navLabelKey: 'nav.events',
+    } satisfies AppRouteMeta,
+  },
+  {
     path: 'monitor-rules',
     name: 'monitor-rules',
     component: () => import('../views/MonitorRulesView.vue'),
