@@ -302,6 +302,7 @@ export default {
     tokenType: '代币类型',
     amount: '数量',
     confirmations: '确认数',
+    txHash: '交易哈希',
     occurredAt: '发生时间',
     loadingEvents: '正在加载事件...',
     noEvents: '当前筛选条件下没有事件。',
@@ -316,8 +317,8 @@ export default {
     chainScopeLabel: '范围',
     chainScopeValue: '跨网络',
     chainScopeHint: '在同一张表内查看链与网络上下文。',
-    copyHint: '提示：点击地址或数量单元格可复制对应值。',
-    copied: '已复制到剪贴板。',
+    copyHint: '提示：点击地址、数量或哈希单元格可复制对应值。',
+    copied: '已复制 {field} 到剪贴板。',
   },
   enums: {
     ruleType: {

@@ -304,6 +304,7 @@ export default {
     tokenType: 'Token Type',
     amount: 'Amount',
     confirmations: 'Confirmations',
+    txHash: 'Tx Hash',
     occurredAt: 'Occurred At',
     loadingEvents: 'Loading events...',
     noEvents: 'No events found for the current filters.',
@@ -318,8 +319,8 @@ export default {
     chainScopeLabel: 'Scope',
     chainScopeValue: 'Cross-Network',
     chainScopeHint: 'Review chain and network context in one table.',
-    copyHint: 'Tip: click an address or amount cell to copy its value.',
-    copied: 'Copied to clipboard.',
+    copyHint: 'Tip: click an address, amount, or hash cell to copy its value.',
+    copied: 'Copied {field} to clipboard.',
   },
   enums: {
     ruleType: {
