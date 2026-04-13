@@ -34,6 +34,15 @@ export const consoleRoutes: RouteRecordRaw[] = [
     } satisfies AppRouteMeta,
   },
   {
+    path: 'health-scanner',
+    name: 'health-scanner',
+    component: () => import('../views/HealthScannerView.vue'),
+    meta: {
+      titleKey: 'routes.healthScanner',
+      navLabelKey: 'nav.healthScanner',
+    } satisfies AppRouteMeta,
+  },
+  {
     path: 'monitor-rules',
     name: 'monitor-rules',
     component: () => import('../views/MonitorRulesView.vue'),
