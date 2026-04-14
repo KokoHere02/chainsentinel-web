@@ -1,9 +1,9 @@
 import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import { getApiErrorMessage, getHealthStatus, runScanner } from '../api'
+import { createMonitorAddress, getApiErrorMessage, getHealthStatus, runScanner } from '../api'
 
-import type { HealthStatus, RunScannerResult } from '../types'
+import type { HealthStatus, MonitorAddress, RunScannerResult } from '../types'
 
 type ScannerMode = 'incremental' | 'full'
 type ScannerHistoryItem = {
@@ -25,19 +25,33 @@ export function useHealthScannerPage() {
 
   const loadingHealth = ref(false)
   const runningScanner = ref(false)
+  const creatingAddress = ref(false)
   const errorMessage = ref('')
   const successMessage = ref('')
+  const addressErrorMessage = ref('')
+  const addressSuccessMessage = ref('')
 
   const health = ref<HealthStatus | null>(null)
   const latestScanResult = ref<RunScannerResult | null>(null)
+  const latestCreatedAddress = ref<MonitorAddress | null>(null)
   const scanHistory = ref<ScannerHistoryItem[]>([])
 
   const scannerMode = ref<ScannerMode>('incremental')
   const scannerTimesInput = ref('1')
+  const addressForm = ref({
+    chain: 'ETH',
+    address: '',
+    tag: '',
+    enabled: true,
+  })
 
   const scannerModeOptions = computed(() => [
     { label: t('healthScanner.incrementalMode'), value: 'incremental' },
     { label: t('healthScanner.fullMode'), value: 'full' },
+  ])
+  const addressEnabledOptions = computed(() => [
+    { label: t('common.enabled'), value: 'true' },
+    { label: t('common.disabled'), value: 'false' },
   ])
 
   const parsedTimes = computed(() => {
@@ -102,6 +116,40 @@ export function useHealthScannerPage() {
     }
   }
 
+  async function submitAddress() {
+    const chain = addressForm.value.chain.trim()
+    const address = addressForm.value.address.trim()
+    const tag = addressForm.value.tag.trim()
+
+    if (!chain || !address || !tag) {
+      addressErrorMessage.value = t('healthScanner.addressValidationRequired')
+      addressSuccessMessage.value = ''
+      return
+    }
+
+    creatingAddress.value = true
+    addressErrorMessage.value = ''
+    addressSuccessMessage.value = ''
+
+    try {
+      const created = await createMonitorAddress({
+        chain,
+        address,
+        tag,
+        enabled: addressForm.value.enabled,
+      })
+
+      latestCreatedAddress.value = created
+      addressForm.value.address = ''
+      addressForm.value.tag = ''
+      addressSuccessMessage.value = t('healthScanner.addressCreateSuccess', { id: created.id })
+    } catch (error) {
+      addressErrorMessage.value = getApiErrorMessage(error, t('healthScanner.addressCreateFailed'))
+    } finally {
+      creatingAddress.value = false
+    }
+  }
+
   function getHealthStatusClass(status: string) {
     const normalized = status.trim().toUpperCase()
 
@@ -153,6 +201,10 @@ export function useHealthScannerPage() {
 
   function onScannerModeModelChange(value: string) {
     scannerMode.value = value === 'full' ? 'full' : 'incremental'
+  }
+
+  function onAddressEnabledModelChange(value: string) {
+    addressForm.value.enabled = value !== 'false'
   }
 
   function getHistoryStatusText(item: ScannerHistoryItem) {
@@ -220,17 +272,24 @@ export function useHealthScannerPage() {
     t,
     loadingHealth,
     runningScanner,
+    creatingAddress,
     errorMessage,
     successMessage,
+    addressErrorMessage,
+    addressSuccessMessage,
     health,
     latestScanResult,
+    latestCreatedAddress,
     scanHistory,
     scannerMode,
     scannerTimesInput,
+    addressForm,
     scannerModeOptions,
+    addressEnabledOptions,
     parsedTimes,
     fetchHealthStatus,
     triggerScanner,
+    submitAddress,
     getHealthStatusClass,
     getHistoryStatusText,
     getHistoryStatusClass,
@@ -239,5 +298,6 @@ export function useHealthScannerPage() {
     formatFallbackValue,
     formatDateTime,
     onScannerModeModelChange,
+    onAddressEnabledModelChange,
   }
 }

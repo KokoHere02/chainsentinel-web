@@ -15,17 +15,24 @@ const {
   t,
   loadingHealth,
   runningScanner,
+  creatingAddress,
   errorMessage,
   successMessage,
+  addressErrorMessage,
+  addressSuccessMessage,
   health,
   latestScanResult,
+  latestCreatedAddress,
   scanHistory,
   scannerMode,
   scannerTimesInput,
+  addressForm,
   scannerModeOptions,
+  addressEnabledOptions,
   parsedTimes,
   fetchHealthStatus,
   triggerScanner,
+  submitAddress,
   getHealthStatusClass,
   getHistoryStatusText,
   getHistoryStatusClass,
@@ -34,6 +41,7 @@ const {
   formatFallbackValue,
   formatDateTime,
   onScannerModeModelChange,
+  onAddressEnabledModelChange,
 } = useHealthScannerPage()
 </script>
 
@@ -113,6 +121,53 @@ const {
 
         <p class="text-xs text-muted">
           {{ t('healthScanner.effectiveTimes', { times: parsedTimes }) }}
+        </p>
+      </div>
+    </AppCard>
+
+    <AppCard>
+      <div class="space-y-4">
+        <div>
+          <p class="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted">{{ t('healthScanner.addressConfig') }}</p>
+          <p class="mt-2 text-sm text-muted">{{ t('healthScanner.addressConfigHint') }}</p>
+        </div>
+
+        <AppAlert v-if="addressErrorMessage">
+          {{ addressErrorMessage }}
+        </AppAlert>
+
+        <AppAlert v-if="addressSuccessMessage" variant="info">
+          {{ addressSuccessMessage }}
+        </AppAlert>
+
+        <div class="grid gap-3 md:grid-cols-5">
+          <AppInput
+            v-model="addressForm.chain"
+            type="text"
+            :placeholder="t('healthScanner.addressChain')"
+          />
+          <AppInput
+            v-model="addressForm.address"
+            type="text"
+            :placeholder="t('healthScanner.addressValue')"
+          />
+          <AppInput
+            v-model="addressForm.tag"
+            type="text"
+            :placeholder="t('healthScanner.addressTag')"
+          />
+          <AppSelect
+            :model-value="addressForm.enabled ? 'true' : 'false'"
+            :options="addressEnabledOptions"
+            @update:model-value="onAddressEnabledModelChange"
+          />
+          <AppButton :disabled="creatingAddress" @click="submitAddress">
+            {{ creatingAddress ? t('healthScanner.addressCreating') : t('healthScanner.addressCreate') }}
+          </AppButton>
+        </div>
+
+        <p class="text-xs text-muted">
+          {{ t('healthScanner.addressLatest', { value: latestCreatedAddress?.id ?? '--' }) }}
         </p>
       </div>
     </AppCard>
