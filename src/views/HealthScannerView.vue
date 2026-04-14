@@ -4,6 +4,7 @@ import {
   AppButton,
   AppCard,
   DataTableShell,
+  AppEmptyState,
   AppLoadingState,
   AppSelect,
   AppInput,
@@ -18,6 +19,7 @@ const {
   successMessage,
   health,
   latestScanResult,
+  scanHistory,
   scannerMode,
   scannerTimesInput,
   scannerModeOptions,
@@ -25,6 +27,10 @@ const {
   fetchHealthStatus,
   triggerScanner,
   getHealthStatusClass,
+  getHistoryStatusText,
+  getHistoryStatusClass,
+  getHistoryModeText,
+  getHistoryDetailText,
   formatFallbackValue,
   formatDateTime,
   onScannerModeModelChange,
@@ -130,6 +136,38 @@ const {
         </span>
         <span class="text-muted">{{ health ? formatDateTime(health.time) : '--' }}</span>
       </div>
+    </DataTableShell>
+
+    <DataTableShell
+      columns-class="grid grid-cols-[220px_160px_100px_120px_minmax(280px,1fr)]"
+      :headers="[
+        t('healthScanner.historyTime'),
+        t('healthScanner.historyMode'),
+        t('healthScanner.historyTimes'),
+        t('healthScanner.historyResult'),
+        t('healthScanner.historyDetail'),
+      ]"
+    >
+      <AppEmptyState
+        v-if="scanHistory.length === 0"
+        :title="t('healthScanner.noHistory')"
+      />
+
+      <template v-else>
+        <div
+          v-for="item in scanHistory"
+          :key="item.id"
+          class="grid grid-cols-[220px_160px_100px_120px_minmax(280px,1fr)] gap-4 border-b border-border/60 px-5 py-4 text-sm last:border-b-0"
+        >
+          <span class="text-muted">{{ formatDateTime(item.executedAt) }}</span>
+          <span class="text-text">{{ getHistoryModeText(item.mode) }}</span>
+          <span class="text-muted">{{ item.times }}</span>
+          <span class="font-medium" :class="getHistoryStatusClass(item)">
+            {{ getHistoryStatusText(item) }}
+          </span>
+          <span class="text-muted">{{ getHistoryDetailText(item) }}</span>
+        </div>
+      </template>
     </DataTableShell>
   </section>
 </template>

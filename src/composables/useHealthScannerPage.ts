@@ -1,11 +1,24 @@
 import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import { getHealthStatus, runScanner } from '../api'
+import { getApiErrorMessage, getHealthStatus, runScanner } from '../api'
 
 import type { HealthStatus, RunScannerResult } from '../types'
 
 type ScannerMode = 'incremental' | 'full'
+type ScannerHistoryItem = {
+  id: string
+  mode: ScannerMode
+  times: number
+  executedAt: string
+  success: boolean
+  insertedCount?: number
+  createdCount?: number
+  message?: string
+}
+
+const HISTORY_STORAGE_KEY = 'chainsentinel:scanner-history'
+const HISTORY_MAX_ITEMS = 20
 
 export function useHealthScannerPage() {
   const { t } = useI18n()
@@ -17,6 +30,7 @@ export function useHealthScannerPage() {
 
   const health = ref<HealthStatus | null>(null)
   const latestScanResult = ref<RunScannerResult | null>(null)
+  const scanHistory = ref<ScannerHistoryItem[]>([])
 
   const scannerMode = ref<ScannerMode>('incremental')
   const scannerTimesInput = ref('1')
@@ -42,7 +56,7 @@ export function useHealthScannerPage() {
     try {
       health.value = await getHealthStatus()
     } catch (error) {
-      errorMessage.value = error instanceof Error ? error.message : t('healthScanner.healthLoadFailed')
+      errorMessage.value = getApiErrorMessage(error, t('healthScanner.healthLoadFailed'))
     } finally {
       loadingHealth.value = false
     }
@@ -52,6 +66,7 @@ export function useHealthScannerPage() {
     runningScanner.value = true
     errorMessage.value = ''
     successMessage.value = ''
+    const requestStartedAt = new Date().toISOString()
 
     try {
       const result = await runScanner({
@@ -60,10 +75,28 @@ export function useHealthScannerPage() {
       })
 
       latestScanResult.value = result
+      appendHistory({
+        id: `${Date.now()}-ok`,
+        mode: scannerMode.value,
+        times: parsedTimes.value,
+        executedAt: result.executedAt || requestStartedAt,
+        success: true,
+        insertedCount: result.insertedCount,
+        createdCount: result.createdCount,
+      })
       successMessage.value = t('healthScanner.runSuccess')
       await fetchHealthStatus()
     } catch (error) {
-      errorMessage.value = error instanceof Error ? error.message : t('healthScanner.runFailed')
+      const message = getApiErrorMessage(error, t('healthScanner.runFailed'))
+      errorMessage.value = message
+      appendHistory({
+        id: `${Date.now()}-failed`,
+        mode: scannerMode.value,
+        times: parsedTimes.value,
+        executedAt: requestStartedAt,
+        success: false,
+        message,
+      })
     } finally {
       runningScanner.value = false
     }
@@ -122,7 +155,64 @@ export function useHealthScannerPage() {
     scannerMode.value = value === 'full' ? 'full' : 'incremental'
   }
 
+  function getHistoryStatusText(item: ScannerHistoryItem) {
+    return item.success ? t('healthScanner.historySuccess') : t('healthScanner.historyFailed')
+  }
+
+  function getHistoryStatusClass(item: ScannerHistoryItem) {
+    return item.success ? 'text-emerald-600' : 'text-rose-600'
+  }
+
+  function getHistoryModeText(mode: ScannerMode) {
+    return mode === 'full' ? t('healthScanner.fullMode') : t('healthScanner.incrementalMode')
+  }
+
+  function getHistoryDetailText(item: ScannerHistoryItem) {
+    if (!item.success) {
+      return item.message || t('healthScanner.runFailed')
+    }
+
+    return t('healthScanner.historyDetailSuccess', {
+      inserted: item.insertedCount ?? '--',
+      created: item.createdCount ?? '--',
+    })
+  }
+
+  function appendHistory(item: ScannerHistoryItem) {
+    scanHistory.value = [item, ...scanHistory.value].slice(0, HISTORY_MAX_ITEMS)
+    persistHistory()
+  }
+
+  function persistHistory() {
+    if (typeof window === 'undefined') {
+      return
+    }
+
+    window.localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify(scanHistory.value))
+  }
+
+  function restoreHistory() {
+    if (typeof window === 'undefined') {
+      return
+    }
+
+    const raw = window.localStorage.getItem(HISTORY_STORAGE_KEY)
+    if (!raw) {
+      return
+    }
+
+    try {
+      const parsed = JSON.parse(raw) as ScannerHistoryItem[]
+      if (Array.isArray(parsed)) {
+        scanHistory.value = parsed.slice(0, HISTORY_MAX_ITEMS)
+      }
+    } catch {
+      scanHistory.value = []
+    }
+  }
+
   onMounted(() => {
+    restoreHistory()
     void fetchHealthStatus()
   })
 
@@ -134,6 +224,7 @@ export function useHealthScannerPage() {
     successMessage,
     health,
     latestScanResult,
+    scanHistory,
     scannerMode,
     scannerTimesInput,
     scannerModeOptions,
@@ -141,6 +232,10 @@ export function useHealthScannerPage() {
     fetchHealthStatus,
     triggerScanner,
     getHealthStatusClass,
+    getHistoryStatusText,
+    getHistoryStatusClass,
+    getHistoryModeText,
+    getHistoryDetailText,
     formatFallbackValue,
     formatDateTime,
     onScannerModeModelChange,

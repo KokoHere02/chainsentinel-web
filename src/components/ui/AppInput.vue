@@ -1,7 +1,7 @@
 <script setup lang="ts">
 defineProps<{
   modelValue?: string | number
-  type?: 'text' | 'number' | 'password' | 'email'
+  type?: 'text' | 'number' | 'password' | 'email' | 'datetime-local'
   placeholder?: string
   min?: string | number
 }>()

@@ -1,7 +1,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import { getEvents } from '../api'
+import { getApiErrorMessage, getEvents } from '../api'
 import { useEnumLabels } from './useEnumLabels'
 
 import type { EventItem, EventListParams, EventStatus, TablePageResult } from '../types'
@@ -38,6 +38,24 @@ export function useEventsPage() {
   const canGoPrevious = computed(() => !loading.value && eventPage.value.page > 0)
   const canGoNext = computed(() => !loading.value && currentPage.value < totalPages.value)
 
+  function normalizeDateTimeInput(value: string | undefined) {
+    if (!value) {
+      return undefined
+    }
+
+    const next = value.trim()
+    if (!next) {
+      return undefined
+    }
+
+    const date = new Date(next)
+    if (Number.isNaN(date.getTime())) {
+      return undefined
+    }
+
+    return date.toISOString()
+  }
+
   function normalizedParams(): EventListParams {
     const next: EventListParams = {
       ...filters.value,
@@ -56,26 +74,34 @@ export function useEventsPage() {
     }
 
     if (typeof next.startTime === 'string') {
-      const value = next.startTime.trim()
-      next.startTime = value || undefined
+      next.startTime = normalizeDateTimeInput(next.startTime)
     }
 
     if (typeof next.endTime === 'string') {
-      const value = next.endTime.trim()
-      next.endTime = value || undefined
+      next.endTime = normalizeDateTimeInput(next.endTime)
     }
 
     return next
   }
 
   async function fetchEvents() {
+    const params = normalizedParams()
+    if (params.startTime && params.endTime) {
+      const start = new Date(params.startTime).getTime()
+      const end = new Date(params.endTime).getTime()
+      if (start > end) {
+        errorMessage.value = t('events.invalidTimeRange')
+        return
+      }
+    }
+
     loading.value = true
     errorMessage.value = ''
 
     try {
-      eventPage.value = await getEvents(normalizedParams())
+      eventPage.value = await getEvents(params)
     } catch (error) {
-      errorMessage.value = error instanceof Error ? error.message : t('events.loadFailed')
+      errorMessage.value = getApiErrorMessage(error, t('events.loadFailed'))
     } finally {
       loading.value = false
     }

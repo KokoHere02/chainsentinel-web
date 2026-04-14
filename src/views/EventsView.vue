@@ -114,13 +114,13 @@ async function copyText(value: string, label: string) {
 
         <AppInput
           v-model="filters.startTime"
-          type="text"
+          type="datetime-local"
           :placeholder="t('events.startTime')"
         />
 
         <AppInput
           v-model="filters.endTime"
-          type="text"
+          type="datetime-local"
           :placeholder="t('events.endTime')"
         />
 
