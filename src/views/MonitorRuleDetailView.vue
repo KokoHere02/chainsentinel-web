@@ -2,7 +2,7 @@
 import { computed, ref, watchEffect } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
-import { deleteRule } from '../api'
+import { deleteRule, getApiErrorMessage } from '../api'
 import {
   AppAlert,
   AppButton,
@@ -88,7 +88,7 @@ async function handleDelete() {
       query: { deleted: '1' },
     })
   } catch (error) {
-    actionError.value = error instanceof Error ? error.message : t('rules.deleteFailed')
+    actionError.value = getApiErrorMessage(error, t('rules.deleteFailed'))
   } finally {
     deleteLoading.value = false
   }

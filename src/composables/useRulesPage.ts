@@ -2,7 +2,7 @@ import { computed, inject, onMounted, provide, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 
-import { getRuleById, getRules, setRuleEnabled } from '../api'
+import { getApiErrorMessage, getRuleById, getRules, setRuleEnabled } from '../api'
 import { useEnumLabels } from './useEnumLabels'
 
 import type { InjectionKey } from 'vue'
@@ -134,8 +134,7 @@ export function useRulesPage() {
     try {
       selectedRule.value = await getRuleById(id)
     } catch (error) {
-      errorMessage.value =
-        error instanceof Error ? error.message : t('rules.loadingRuleDetail')
+      errorMessage.value = getApiErrorMessage(error, t('rules.loadingRuleDetail'))
     } finally {
       detailLoading.value = false
     }
@@ -203,8 +202,7 @@ export function useRulesPage() {
 
       await fetchRuleDetail(routeRuleId)
     } catch (error) {
-      errorMessage.value =
-        error instanceof Error ? error.message : t('rules.loadingRules')
+      errorMessage.value = getApiErrorMessage(error, t('rules.loadingRules'))
     } finally {
       loading.value = false
     }
@@ -230,8 +228,7 @@ export function useRulesPage() {
         selectedRule.value = updatedRule
       }
     } catch (error) {
-      errorMessage.value =
-        error instanceof Error ? error.message : t('common.updating')
+      errorMessage.value = getApiErrorMessage(error, t('common.updating'))
     } finally {
       actionRuleId.value = null
     }

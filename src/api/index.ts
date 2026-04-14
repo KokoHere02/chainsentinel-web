@@ -1,6 +1,7 @@
 export * from './addresses'
 export * from './alerts'
 export * from './chains'
+export * from './core/http'
 export * from './events'
 export * from './health'
 export * from './internal'

@@ -2,7 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 
-import { createRule, createRuleFromTemplate, getRuleTemplates, updateRule } from '../api'
+import { createRule, createRuleFromTemplate, getApiErrorMessage, getRuleTemplates, updateRule } from '../api'
 import RuleBasicSettingsSection from '../components/rules/RuleBasicSettingsSection.vue'
 import RuleConditionEditorSection from '../components/rules/RuleConditionEditorSection.vue'
 import RuleTemplatePanel from '../components/rules/RuleTemplatePanel.vue'
@@ -358,7 +358,7 @@ async function handleSave() {
     })
   } catch (error) {
     hasSubmitted.value = false
-    saveError.value = error instanceof Error ? error.message : t('rules.saveFailed')
+    saveError.value = getApiErrorMessage(error, t('rules.saveFailed'))
   } finally {
     saveLoading.value = false
   }
@@ -375,8 +375,7 @@ async function fetchRuleTemplates() {
   try {
     ruleTemplates.value = await getRuleTemplates()
   } catch (error) {
-    templateActionError.value =
-      error instanceof Error ? error.message : t('rules.templateCreateFailed')
+    templateActionError.value = getApiErrorMessage(error, t('rules.templateCreateFailed'))
   } finally {
     templatesLoading.value = false
   }
@@ -409,8 +408,7 @@ async function handleCreateFromTemplate(template: AlertRuleTemplate) {
       query: { templateCreated: '1' },
     })
   } catch (error) {
-    templateActionError.value =
-      error instanceof Error ? error.message : t('rules.templateCreateFailed')
+    templateActionError.value = getApiErrorMessage(error, t('rules.templateCreateFailed'))
   } finally {
     templateActionKey.value = ''
   }

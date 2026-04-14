@@ -1,7 +1,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import { getAlerts, retryAlert } from '../api'
+import { getAlerts, getApiErrorMessage, retryAlert } from '../api'
 import { useEnumLabels } from './useEnumLabels'
 
 import type { AlertItem, AlertSeverity, AlertListParams, TablePageResult } from '../types'
@@ -47,8 +47,7 @@ export function useAlertsPage() {
     try {
       alertPage.value = await getAlerts(filters.value)
     } catch (error) {
-      errorMessage.value =
-        error instanceof Error ? error.message : t('alerts.loadFailed')
+      errorMessage.value = getApiErrorMessage(error, t('alerts.loadFailed'))
     } finally {
       loading.value = false
     }
@@ -61,8 +60,7 @@ export function useAlertsPage() {
     try {
       await retryAlert(item.id)
     } catch (error) {
-      errorMessage.value =
-        error instanceof Error ? error.message : t('alerts.retryFailed')
+      errorMessage.value = getApiErrorMessage(error, t('alerts.retryFailed'))
     } finally {
       retryingAlertId.value = null
     }
