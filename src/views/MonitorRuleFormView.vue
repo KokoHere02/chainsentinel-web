@@ -2,7 +2,16 @@
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 
-import { createRule, createRuleFromTemplate, getApiErrorMessage, getRuleTemplates, updateRule } from '../api'
+import {
+  createRule,
+  createRuleFromTemplate,
+  getApiErrorMessage,
+  getRuleTemplates,
+  testRuleMatch,
+  testRuleMatchBatch,
+  updateRule,
+  updateRuleCondition,
+} from '../api'
 import RuleBasicSettingsSection from '../components/rules/RuleBasicSettingsSection.vue'
 import RuleConditionEditorSection from '../components/rules/RuleConditionEditorSection.vue'
 import RuleTemplatePanel from '../components/rules/RuleTemplatePanel.vue'
@@ -110,6 +119,43 @@ const templateActionKey = ref('')
 const templateActionError = ref('')
 const ruleTemplates = ref<AlertRuleTemplate[]>([])
 const templateAppliedMessage = ref(false)
+const testSampleJson = ref(
+  JSON.stringify(
+    {
+      sample: {
+        chain: 'ETH',
+        network: 'sepolia',
+        fromAddress: '0xabc...',
+        toAddress: '0xdef...',
+        amount: '100',
+      },
+    },
+    null,
+    2,
+  ),
+)
+const testBatchJson = ref(
+  JSON.stringify(
+    {
+      samples: [
+        {
+          chain: 'ETH',
+          network: 'sepolia',
+          fromAddress: '0xabc...',
+          toAddress: '0xdef...',
+          amount: '100',
+        },
+      ],
+      onlyFailed: false,
+    },
+    null,
+    2,
+  ),
+)
+const testSingleLoading = ref(false)
+const testBatchLoading = ref(false)
+const testError = ref('')
+const testResult = ref<unknown>(null)
 
 const isPriceThresholdRule = computed(() => form.type === 'PRICE_THRESHOLD')
 const isAmountRule = computed(() => form.type === 'AMOUNT')
@@ -325,12 +371,21 @@ async function handleSave() {
         throw new Error(t('rules.saveFailed'))
       }
 
-      const updatedRule = await updateRule(selectedRule.value.id, {
-        name: form.name.trim(),
-        condition: parsedConditionPayload.value,
-        severity: form.severity,
-        enabled: form.enabled,
-      })
+      const isOnlyConditionUpdate =
+        form.name.trim() === selectedRule.value.name &&
+        form.severity === selectedRule.value.severity &&
+        form.enabled === selectedRule.value.enabled
+
+      const updatedRule = isOnlyConditionUpdate
+        ? await updateRuleCondition(selectedRule.value.id, {
+            condition: parsedConditionPayload.value,
+          })
+        : await updateRule(selectedRule.value.id, {
+            name: form.name.trim(),
+            condition: parsedConditionPayload.value,
+            severity: form.severity,
+            enabled: form.enabled,
+          })
 
       await fetchRules()
       await router.replace({
@@ -361,6 +416,50 @@ async function handleSave() {
     saveError.value = getApiErrorMessage(error, t('rules.saveFailed'))
   } finally {
     saveLoading.value = false
+  }
+}
+
+async function handleTestMatchSingle() {
+  if (!selectedRule.value?.id) {
+    testError.value = t('rules.testNeedSavedRule')
+    return
+  }
+
+  testSingleLoading.value = true
+  testError.value = ''
+
+  try {
+    const payload = JSON.parse(testSampleJson.value)
+    testResult.value = await testRuleMatch(selectedRule.value.id, payload)
+  } catch (error) {
+    const syntaxError = error instanceof SyntaxError
+    testError.value = syntaxError
+      ? t('rules.testPayloadInvalid')
+      : getApiErrorMessage(error, t('rules.testFailed'))
+  } finally {
+    testSingleLoading.value = false
+  }
+}
+
+async function handleTestMatchBatch() {
+  if (!selectedRule.value?.id) {
+    testError.value = t('rules.testNeedSavedRule')
+    return
+  }
+
+  testBatchLoading.value = true
+  testError.value = ''
+
+  try {
+    const payload = JSON.parse(testBatchJson.value)
+    testResult.value = await testRuleMatchBatch(selectedRule.value.id, payload)
+  } catch (error) {
+    const syntaxError = error instanceof SyntaxError
+    testError.value = syntaxError
+      ? t('rules.testBatchPayloadInvalid')
+      : getApiErrorMessage(error, t('rules.testFailed'))
+  } finally {
+    testBatchLoading.value = false
   }
 }
 
@@ -440,6 +539,8 @@ function fillFormFromRule() {
   hasSubmitted.value = false
   strictValidation.value = false
   templateAppliedMessage.value = false
+  testError.value = ''
+  testResult.value = null
 
   if (!selectedRule.value || !isEditMode.value) {
     const restored = restoreDraftIfAny()
@@ -648,6 +749,53 @@ onBeforeUnmount(() => {
       <AppAlert v-else-if="templateMessage === 'auto'" class="border-border/80 bg-surface/88 shadow-[0_10px_24px_rgba(15,23,42,0.04)]">
         {{ t('rules.templateAutoSwitched') }}
       </AppAlert>
+
+      <AppCard v-if="isEditMode && selectedRule">
+        <div class="space-y-4">
+          <div>
+            <p class="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted">{{ t('rules.testTools') }}</p>
+            <p class="mt-2 text-sm text-muted">{{ t('rules.testToolsHint') }}</p>
+          </div>
+
+          <AppAlert v-if="testError" class="border-danger/20 bg-danger/8 text-danger shadow-none">
+            {{ testError }}
+          </AppAlert>
+
+          <div class="grid gap-4 xl:grid-cols-2">
+            <div>
+              <p class="mb-2 text-xs font-medium text-muted">{{ t('rules.testSinglePayload') }}</p>
+              <textarea
+                v-model="testSampleJson"
+                rows="10"
+                class="w-full rounded-[1rem] border border-border/80 bg-surface-muted/72 px-4 py-3 font-mono text-xs text-text"
+              />
+              <div class="mt-3 flex justify-end">
+                <AppButton :disabled="testSingleLoading || testBatchLoading" @click="handleTestMatchSingle">
+                  {{ testSingleLoading ? t('common.loading') : t('rules.testSingleAction') }}
+                </AppButton>
+              </div>
+            </div>
+            <div>
+              <p class="mb-2 text-xs font-medium text-muted">{{ t('rules.testBatchPayload') }}</p>
+              <textarea
+                v-model="testBatchJson"
+                rows="10"
+                class="w-full rounded-[1rem] border border-border/80 bg-surface-muted/72 px-4 py-3 font-mono text-xs text-text"
+              />
+              <div class="mt-3 flex justify-end">
+                <AppButton variant="secondary" :disabled="testSingleLoading || testBatchLoading" @click="handleTestMatchBatch">
+                  {{ testBatchLoading ? t('common.loading') : t('rules.testBatchAction') }}
+                </AppButton>
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <p class="mb-2 text-xs font-medium text-muted">{{ t('rules.testResult') }}</p>
+            <pre class="overflow-auto rounded-xl border border-slate-800 bg-slate-950 p-4 text-xs leading-6 text-slate-100">{{ testResult ? JSON.stringify(testResult, null, 2) : '--' }}</pre>
+          </div>
+        </div>
+      </AppCard>
 
       <RuleTemplatePanel
         :t="t"
