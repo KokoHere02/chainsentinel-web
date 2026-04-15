@@ -41,6 +41,20 @@ export interface MonitorAddressCreatePayload {
   enabled: boolean
 }
 
+export interface MonitorAddressListParams {
+  q?: string
+  chain?: string
+  enabled?: boolean
+  limit?: number
+}
+
+export interface MonitorAddressSearchParams {
+  q?: string
+  chain?: string
+  limit?: number
+  enabledOnly?: boolean
+}
+
 export interface MonitorToken {
   id: number
   chain: string
@@ -54,6 +68,13 @@ export interface MonitorTokenCreatePayload {
   tokenContract: string
   symbol: string
   enabled: boolean
+}
+
+export interface MonitorTokenListParams {
+  q?: string
+  chain?: string
+  enabled?: boolean
+  limit?: number
 }
 
 export interface AlertRuleConditionPayload {

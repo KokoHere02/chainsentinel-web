@@ -16,3 +16,18 @@ export async function createChain(payload: ChainConfigCreatePayload) {
   const { data } = await http.post<ChainConfig>('/api/chains', payload)
   return data
 }
+
+export async function deleteChain(chain: string, network: string) {
+  const { data } = await http.delete(`/api/chains/${chain}/${network}`)
+  return data
+}
+
+export async function enableChain(chain: string, network: string) {
+  const { data } = await http.patch<ChainConfig>(`/api/chains/${chain}/${network}/enable`)
+  return data
+}
+
+export async function disableChain(chain: string, network: string) {
+  const { data } = await http.patch<ChainConfig>(`/api/chains/${chain}/${network}/disable`)
+  return data
+}
