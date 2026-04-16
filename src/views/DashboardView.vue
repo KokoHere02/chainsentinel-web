@@ -1,19 +1,32 @@
 <script setup lang="ts">
-import { AppCard, PageHeader, StatCard } from '../components/ui'
+import { AppButton, AppCard, AppSelect, PageHeader, StatCard } from '../components/ui'
+import PriceKlineChart from '../components/dashboard/PriceKlineChart.vue'
 import { useDashboardPage } from '../composables/useDashboardPage'
 
 const {
   t,
   stats,
   severities,
-  trendPoints,
-  trendPolyline,
-  criticalPolyline,
-  areaPolyline,
   channelStatuses,
   recentEvents,
   ruleCoverage,
   totalCoverage,
+  livePriceValue,
+  livePriceHint,
+  reconnectPriceSocket,
+  klineCandles,
+  klineIntervalMs,
+  latestCandle,
+  klineChangePercent,
+  formatPrice,
+  instOptions,
+  selectedInstId,
+  onSelectedInstIdChange,
+  selectedKlineInterval,
+  klineIntervalOptions,
+  onSelectedKlineIntervalChange,
+  klineLoading,
+  klineErrorMessage,
 } = useDashboardPage()
 </script>
 
@@ -37,8 +50,11 @@ const {
           <div class="grid gap-3 sm:grid-cols-2">
             <div class="rounded-[1.25rem] border border-border/80 bg-surface-muted/78 px-4 py-4">
               <p class="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted">{{ t('dashboard.signalLabel') }}</p>
-              <p class="mt-3 text-lg font-semibold text-text">{{ t('dashboard.signalValue') }}</p>
-              <p class="mt-2 text-sm leading-6 text-muted">{{ t('dashboard.signalHint') }}</p>
+              <p class="mt-3 text-lg font-semibold text-text">{{ livePriceValue }}</p>
+              <p class="mt-2 text-sm leading-6 text-muted">{{ livePriceHint }}</p>
+              <AppButton class="mt-3" size="sm" variant="secondary" @click="reconnectPriceSocket">
+                {{ t('dashboard.reconnectWs') }}
+              </AppButton>
             </div>
             <div class="rounded-[1.25rem] border border-border/80 bg-surface-muted/78 px-4 py-4">
               <p class="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted">{{ t('dashboard.windowLabel') }}</p>
@@ -83,87 +99,62 @@ const {
 
     <div class="grid gap-6 xl:grid-cols-[minmax(0,1.8fr)_minmax(320px,0.95fr)]">
       <AppCard class="overflow-hidden">
-        <PageHeader :title="t('dashboard.alertTrend')" :description="t('dashboard.trendDescription')">
+        <PageHeader :title="t('dashboard.priceKline')" :description="t('dashboard.priceKlineDescription')">
           <template #actions>
-            <div class="rounded-full border border-border/80 bg-surface-muted/82 px-3 py-1 text-xs font-medium text-muted">
-              {{ t('dashboard.last24Hours') }}
+            <div class="flex items-center gap-2">
+              <div class="min-w-[180px]">
+                <p class="mb-1 text-[11px] font-semibold uppercase tracking-[0.16em] text-muted">{{ t('dashboard.selectInst') }}</p>
+                <AppSelect :model-value="selectedInstId" :options="instOptions" @update:model-value="onSelectedInstIdChange" />
+              </div>
+              <div class="min-w-[120px]">
+                <p class="mb-1 text-[11px] font-semibold uppercase tracking-[0.16em] text-muted">{{ t('dashboard.klineInterval') }}</p>
+                <AppSelect :model-value="selectedKlineInterval" :options="klineIntervalOptions" @update:model-value="onSelectedKlineIntervalChange" />
+              </div>
             </div>
           </template>
         </PageHeader>
 
         <div class="mt-6 rounded-[1.5rem] border border-border/80 bg-[linear-gradient(180deg,hsl(var(--surface-muted)/0.6),transparent)] p-4">
-          <div class="grid gap-3 sm:grid-cols-3">
+          <div class="grid gap-3 sm:grid-cols-4">
             <div class="rounded-[1.1rem] border border-border/80 bg-surface/82 px-4 py-3">
-              <p class="text-[11px] uppercase tracking-[0.16em] text-muted">{{ t('dashboard.peakAlerts') }}</p>
-              <p class="mt-2 text-lg font-semibold text-text">63</p>
+              <p class="text-[11px] uppercase tracking-[0.16em] text-muted">{{ t('dashboard.klineOpen') }}</p>
+              <p class="mt-2 text-lg font-semibold text-text">{{ formatPrice(latestCandle?.open) }}</p>
             </div>
             <div class="rounded-[1.1rem] border border-border/80 bg-surface/82 px-4 py-3">
-              <p class="text-[11px] uppercase tracking-[0.16em] text-muted">{{ t('dashboard.criticalPeak') }}</p>
-              <p class="mt-2 text-lg font-semibold text-text">8</p>
+              <p class="text-[11px] uppercase tracking-[0.16em] text-muted">{{ t('dashboard.klineHigh') }}</p>
+              <p class="mt-2 text-lg font-semibold text-text">{{ formatPrice(latestCandle?.high) }}</p>
             </div>
             <div class="rounded-[1.1rem] border border-border/80 bg-surface/82 px-4 py-3">
-              <p class="text-[11px] uppercase tracking-[0.16em] text-muted">{{ t('dashboard.trendBias') }}</p>
-              <p class="mt-2 text-lg font-semibold text-text">{{ t('dashboard.trendBiasUpward') }}</p>
+              <p class="text-[11px] uppercase tracking-[0.16em] text-muted">{{ t('dashboard.klineLow') }}</p>
+              <p class="mt-2 text-lg font-semibold text-text">{{ formatPrice(latestCandle?.low) }}</p>
+            </div>
+            <div class="rounded-[1.1rem] border border-border/80 bg-surface/82 px-4 py-3">
+              <p class="text-[11px] uppercase tracking-[0.16em] text-muted">{{ t('dashboard.klineClose') }}</p>
+              <p class="mt-2 text-lg font-semibold text-text">{{ formatPrice(latestCandle?.close) }}</p>
+            </div>
+            <div class="rounded-[1.1rem] border border-border/80 bg-surface/82 px-4 py-3">
+              <p class="text-[11px] uppercase tracking-[0.16em] text-muted">{{ t('dashboard.klineChange') }}</p>
+              <p class="mt-2 text-lg font-semibold" :class="klineChangePercent !== null && klineChangePercent >= 0 ? 'text-emerald-600' : 'text-rose-600'">
+                {{ klineChangePercent === null ? '--' : `${klineChangePercent >= 0 ? '+' : ''}${klineChangePercent.toFixed(2)}%` }}
+              </p>
             </div>
           </div>
 
-          <div class="mt-5 overflow-hidden rounded-[1.25rem] border border-border/80 bg-slate-950/95 p-4">
-            <svg viewBox="0 0 100 100" class="h-64 w-full">
-              <defs>
-                <linearGradient id="trend-fill" x1="0" x2="0" y1="0" y2="1">
-                  <stop offset="0%" stop-color="rgba(56,189,248,0.35)" />
-                  <stop offset="100%" stop-color="rgba(56,189,248,0)" />
-                </linearGradient>
-              </defs>
+          <p v-if="klineErrorMessage" class="mt-4 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-300">
+            {{ klineErrorMessage }}
+          </p>
+          <p v-if="klineLoading" class="mt-4 text-xs text-muted">
+            {{ t('dashboard.klineLoading') }}
+          </p>
 
-              <g>
-                <line
-                  v-for="line in [0, 25, 50, 75, 100]"
-                  :key="line"
-                  x1="0"
-                  :y1="line"
-                  x2="100"
-                  :y2="line"
-                  stroke="rgba(148,163,184,0.14)"
-                  stroke-dasharray="1.5 2.5"
-                />
-              </g>
-
-              <polygon :points="areaPolyline" fill="url(#trend-fill)" />
-              <polyline
-                :points="trendPolyline"
-                fill="none"
-                stroke="rgb(56,189,248)"
-                stroke-width="2.8"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-              />
-              <polyline
-                :points="criticalPolyline"
-                fill="none"
-                stroke="rgb(251,113,133)"
-                stroke-width="1.8"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                stroke-dasharray="2 2"
-              />
-
-              <circle
-                v-for="(point, index) in trendPoints"
-                :key="point.hour"
-                :cx="(index / Math.max(trendPoints.length - 1, 1)) * 100"
-                :cy="100 - (point.alerts / 63) * 100"
-                r="1.6"
-                fill="rgb(125,211,252)"
-              />
-            </svg>
-
-            <div class="mt-4 grid grid-cols-4 gap-3 text-xs text-slate-400 sm:grid-cols-8">
-              <div v-for="point in trendPoints" :key="point.hour" class="space-y-1">
-                <p>{{ point.hour }}</p>
-                <p class="text-slate-200">{{ point.alerts }}</p>
-              </div>
-            </div>
+          <PriceKlineChart
+            v-if="klineCandles.length > 0"
+            class="mt-5"
+            :candles="klineCandles"
+            :interval-ms="klineIntervalMs"
+          />
+          <div v-else class="mt-5 rounded-[1.25rem] border border-border/80 bg-slate-950/95 px-4 py-16 text-center text-sm text-slate-300">
+            {{ t('dashboard.klineWaiting') }}
           </div>
         </div>
       </AppCard>
