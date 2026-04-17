@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, toRef } from 'vue'
+import { useKlineViewport } from '../../composables/useKlineViewport'
 
 export interface KlineCandle {
   ts: number
@@ -14,29 +15,51 @@ const props = defineProps<{
   intervalMs: number
 }>()
 
-const chartWidth = 1000
-const chartHeight = 360
-const paddingLeft = 54
+const chartWidth = 1200
+const chartHeight = 400
+const axisLeft = 2
+const axisGap = 6
 const paddingRight = 16
 const paddingTop = 16
-const paddingBottom = 24
-const plotWidth = chartWidth - paddingLeft - paddingRight
-const plotHeight = chartHeight - paddingTop - paddingBottom
+const paddingBottom = 34
+const {
+  isDragging,
+  zoomPercent,
+  visibleCandles,
+  zoomIn,
+  zoomOut,
+  resetView,
+  onWheel,
+  onPointerDown,
+  onPointerMove,
+  onPointerUp,
+} = useKlineViewport(toRef(props, 'candles'), {
+  minVisibleCandles: 24,
+  maxZoomRatio: 12,
+})
+
+function clamp(value: number, min: number, max: number) {
+  return Math.min(Math.max(value, min), max)
+}
+
+function onChartPointerMove(event: PointerEvent) {
+  onPointerMove(event, plotWidth.value)
+}
 
 const priceMin = computed(() => {
-  if (props.candles.length === 0) {
+  if (visibleCandles.value.length === 0) {
     return 0
   }
 
-  return Math.min(...props.candles.map((item) => item.low))
+  return Math.min(...visibleCandles.value.map((item) => item.low))
 })
 
 const priceMax = computed(() => {
-  if (props.candles.length === 0) {
+  if (visibleCandles.value.length === 0) {
     return 1
   }
 
-  return Math.max(...props.candles.map((item) => item.high))
+  return Math.max(...visibleCandles.value.map((item) => item.high))
 })
 
 const paddedMin = computed(() => {
@@ -58,19 +81,57 @@ const yRange = computed(() => Math.max(paddedMax.value - paddedMin.value, 1e-9))
 const yTicks = computed(() =>
   [0, 0.25, 0.5, 0.75, 1].map((ratio) => {
     const value = paddedMax.value - yRange.value * ratio
-    const y = paddingTop + ratio * plotHeight
+    const y = paddingTop + ratio * plotHeight.value
     return { value, y }
   }),
 )
 
+const yTickLabels = computed(() => yTicks.value.map((item) => formatAxisPrice(item.value)))
+const axisLabelChars = computed(() =>
+  yTickLabels.value.reduce((max, label) => Math.max(max, label.length), 0),
+)
+const axisWidth = computed(() => {
+  const estimated = axisLabelChars.value * 6.2
+  return clamp(Math.round(estimated), 30, 58)
+})
+const plotLeft = computed(() => axisLeft + axisWidth.value + axisGap)
+const plotWidth = computed(() => chartWidth - plotLeft.value - paddingRight)
+const plotHeight = computed(() => chartHeight - paddingTop - paddingBottom)
+
 function formatAxisPrice(value: number) {
+  const abs = Math.abs(value)
+  let maximumFractionDigits = 4
+  if (abs >= 10_000) {
+    maximumFractionDigits = 2
+  } else if (abs >= 1_000) {
+    maximumFractionDigits = 3
+  }
+
   return new Intl.NumberFormat(undefined, {
     minimumFractionDigits: 2,
-    maximumFractionDigits: 4,
+    maximumFractionDigits,
   }).format(value)
 }
 
 function formatAxisTime(ts: number) {
+  if (props.intervalMs >= 24 * 60 * 60_000) {
+    return new Intl.DateTimeFormat(undefined, {
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).format(new Date(ts))
+  }
+
+  if (props.intervalMs >= 60 * 60_000) {
+    return new Intl.DateTimeFormat(undefined, {
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
+    }).format(new Date(ts))
+  }
+
   return new Intl.DateTimeFormat(undefined, {
     hour: '2-digit',
     minute: '2-digit',
@@ -80,25 +141,25 @@ function formatAxisTime(ts: number) {
 }
 
 function toY(price: number) {
-  return paddingTop + ((paddedMax.value - price) / yRange.value) * plotHeight
+  return paddingTop + ((paddedMax.value - price) / yRange.value) * plotHeight.value
 }
 
 function toX(index: number) {
-  const count = Math.max(props.candles.length, 1)
-  const step = plotWidth / count
-  return paddingLeft + index * step + step / 2
+  const count = Math.max(visibleCandles.value.length, 1)
+  const step = plotWidth.value / count
+  return plotLeft.value + index * step + step / 2
 }
 
 const candleShapes = computed(() => {
-  const count = props.candles.length
+  const count = visibleCandles.value.length
   if (count === 0) {
     return []
   }
 
-  const step = plotWidth / count
+  const step = plotWidth.value / count
   const bodyWidth = Math.max(step * 0.62, 2)
 
-  return props.candles.map((item, index) => {
+  return visibleCandles.value.map((item, index) => {
     const x = toX(index)
     const openY = toY(item.open)
     const closeY = toY(item.close)
@@ -123,41 +184,102 @@ const candleShapes = computed(() => {
   })
 })
 
-const gridY = computed(() => [0, 0.25, 0.5, 0.75, 1].map((ratio) => paddingTop + ratio * plotHeight))
+const gridY = computed(() => [0, 0.25, 0.5, 0.75, 1].map((ratio) => paddingTop + ratio * plotHeight.value))
 
 const xLabels = computed(() => {
-  if (props.candles.length === 0) {
+  if (visibleCandles.value.length === 0) {
     return []
   }
 
-  const indexes = new Set<number>([
-    0,
-    Math.floor((props.candles.length - 1) / 2),
-    props.candles.length - 1,
-  ])
+  const desiredTicks = 6
+  const lastIndex = visibleCandles.value.length - 1
+  const step = Math.max(1, Math.floor(lastIndex / (desiredTicks - 1)))
+  const indexes = new Set<number>([0, lastIndex])
+  for (let i = step; i < lastIndex; i += step) {
+    indexes.add(i)
+  }
 
   return Array.from(indexes)
     .sort((a, b) => a - b)
     .map((index) => ({
       x: toX(index),
-      label: formatAxisTime(props.candles[index].ts),
+      label: formatAxisTime(visibleCandles.value[index].ts),
     }))
 })
+
+const verticalGridX = computed(() => xLabels.value.map((item) => item.x))
 </script>
 
 <template>
-  <div class="overflow-hidden rounded-[1.25rem] border border-border/80 bg-slate-950/95 p-4">
-    <svg :viewBox="`0 0 ${chartWidth} ${chartHeight}`" class="h-64 w-full">
+  <div
+    class="select-none overflow-hidden rounded-[1.25rem] border border-border/80 bg-slate-950/95 px-2 py-3"
+    @wheel.prevent="onWheel"
+  >
+    <div class="mb-3 flex items-center justify-end gap-2 text-[11px] text-slate-300">
+      <span
+        class="inline-flex items-center rounded-md border border-slate-700/80 bg-slate-900/70 px-2 py-1 font-mono tabular-nums leading-none"
+        title="可视K线/总K线"
+      >
+        {{ visibleCandles.length }}/{{ candles.length }}
+      </span>
+      <div class="flex items-center gap-1">
+        <button
+          type="button"
+          class="rounded-md border border-slate-700 px-2 py-1 leading-none transition hover:bg-slate-800"
+          @click="zoomOut"
+        >
+          -
+        </button>
+        <button
+          type="button"
+          class="rounded-md border border-slate-700 px-2 py-1 leading-none transition hover:bg-slate-800"
+          @click="resetView"
+        >
+          {{ zoomPercent }}
+        </button>
+        <button
+          type="button"
+          class="rounded-md border border-slate-700 px-2 py-1 leading-none transition hover:bg-slate-800"
+          @click="zoomIn"
+        >
+          +
+        </button>
+      </div>
+    </div>
+
+    <svg
+      :viewBox="`0 0 ${chartWidth} ${chartHeight}`"
+      class="h-72 w-full"
+      style="touch-action: none;"
+      :class="isDragging ? 'cursor-grabbing' : 'cursor-grab'"
+      @pointerdown="onPointerDown"
+      @pointermove="onChartPointerMove"
+      @pointerup="onPointerUp"
+      @pointerleave="onPointerUp"
+    >
       <g>
         <line
           v-for="line in gridY"
           :key="line"
-          :x1="paddingLeft"
+          :x1="plotLeft"
           :y1="line"
           :x2="chartWidth - paddingRight"
           :y2="line"
-          stroke="rgba(148,163,184,0.14)"
-          stroke-dasharray="1.5 2.5"
+          stroke="rgba(148,163,184,0.32)"
+          stroke-dasharray="3 4"
+        />
+      </g>
+
+      <g>
+        <line
+          v-for="x in verticalGridX"
+          :key="x"
+          :x1="x"
+          :y1="paddingTop"
+          :x2="x"
+          :y2="chartHeight - paddingBottom"
+          stroke="rgba(148,163,184,0.24)"
+          stroke-dasharray="3 5"
         />
       </g>
 
@@ -165,11 +287,15 @@ const xLabels = computed(() => {
         <text
           v-for="item in yTicks"
           :key="item.y"
-          :x="paddingLeft - 8"
+          :x="axisLeft"
           :y="item.y + 4"
-          text-anchor="end"
+          text-anchor="start"
           font-size="11"
-          fill="rgba(148,163,184,0.8)"
+          font-weight="600"
+          fill="rgba(226,232,240,0.92)"
+          stroke="rgba(2,6,23,0.55)"
+          stroke-width="1.1"
+          paint-order="stroke"
         >
           {{ formatAxisPrice(item.value) }}
         </text>
