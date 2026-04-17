@@ -7,6 +7,7 @@ import type {
   PriceTick,
   PriceTickAggregateItem,
   PriceTickAggregateParams,
+  PriceStreamProviderStatus,
   PriceTickQueryParams,
   RefreshRuntimeConfigResult,
   RuleHitStatItem,
@@ -73,5 +74,10 @@ export async function getPriceTickAggregate(params: PriceTickAggregateParams) {
     '/api/internal/price-ticks/aggregate',
     { params },
   )
+  return data
+}
+
+export async function getPriceWsStatus() {
+  const { data } = await http.get<PriceStreamProviderStatus[]>('/api/internal/price-ws/status')
   return data
 }

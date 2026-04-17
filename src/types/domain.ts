@@ -77,6 +77,36 @@ export interface MonitorTokenListParams {
   limit?: number
 }
 
+export interface PricePullTarget {
+  id: number
+  assetId: number
+  providerConfigId: number
+  instType: string
+  instId: string
+  quoteSymbol: string
+  enabled: boolean
+  pollIntervalMs?: number
+  priority: number
+}
+
+export interface PricePullTargetRequest {
+  assetId: number
+  providerConfigId: number
+  instType: string
+  instId: string
+  quoteSymbol: string
+  enabled?: boolean
+  pollIntervalMs?: number
+  priority?: number
+}
+
+export interface PricePullTargetListParams {
+  providerConfigId?: number
+  enabled?: boolean
+  q?: string
+  limit?: number
+}
+
 export interface AlertRuleConditionPayload {
   version: number
   type: string
@@ -204,6 +234,14 @@ export interface EventListParams {
   size?: number
 }
 
+export interface EventTransferListParams extends EventListParams {
+  network?: string
+  fromAddress?: string
+  toAddress?: string
+  symbol?: string
+  txHash?: string
+}
+
 export interface PriceTick {
   id: number
   providerName: string
@@ -241,6 +279,43 @@ export interface PriceTickAggregateParams {
   limit?: number
 }
 
+export interface PriceHistoryTick {
+  id: number
+  providerName: string
+  instType: string
+  instId: string
+  baseSymbol: string
+  quoteSymbol: string
+  price: string | number
+  quoteTs: number
+  ingestedAt: string
+}
+
+export interface PriceHistoryQueryParams {
+  provider?: string
+  instId: string
+  from?: number
+  to?: number
+  limit?: number
+}
+
+export interface PriceHistoryAggregateItem {
+  bucketStartTs: number
+  last: string | number
+  min: string | number
+  max: string | number
+  count: number
+}
+
+export interface PriceHistoryAggregateParams {
+  provider?: string
+  instId: string
+  from?: number
+  to?: number
+  bucketMs?: number
+  limit?: number
+}
+
 export interface AlertFailureSummary {
   [key: string]: unknown
 }
@@ -252,6 +327,22 @@ export interface LastFailedAlert {
 export interface RefreshRuntimeConfigResult {
   refreshed: boolean
   refreshedAt: string
+}
+
+export interface PriceStreamProviderStatus {
+  provider: string
+  started: boolean
+  connected: boolean
+  reconnectScheduled: boolean
+  reconnectAttempts: number
+  lastReconnectReason?: string
+  lastReconnectAt?: string
+  lastErrorType?: string
+  lastErrorMessage?: string
+  lastErrorAt?: string
+  lastResubscribeCount?: number
+  lastResubscribeAt?: string
+  cachedQueryCount?: number
 }
 
 export interface BatchRetryAlertsResult {
