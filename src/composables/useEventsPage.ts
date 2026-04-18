@@ -1,7 +1,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import { getApiErrorMessage, getEvents } from '../api'
+import { getApiErrorMessage, getEventTransfers } from '../api'
 import { useEnumLabels } from './useEnumLabels'
 
 import type { EventItem, EventListParams, EventStatus, TablePageResult } from '../types'
@@ -99,7 +99,7 @@ export function useEventsPage() {
     errorMessage.value = ''
 
     try {
-      eventPage.value = await getEvents(params)
+      eventPage.value = await getEventTransfers(params)
     } catch (error) {
       errorMessage.value = getApiErrorMessage(error, t('events.loadFailed'))
     } finally {

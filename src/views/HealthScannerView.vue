@@ -25,6 +25,7 @@ const {
   loadingRuleHitStats,
   loadingPriceTicks,
   loadingPriceTickAggregate,
+  loadingPriceWsStatus,
   errorMessage,
   successMessage,
   internalErrorMessage,
@@ -41,6 +42,7 @@ const {
   ruleHitStats,
   priceTicks,
   priceTickAggregate,
+  priceWsStatus,
   retryInternalAlertResult,
   scannerMode,
   scannerTimesInput,
@@ -62,6 +64,7 @@ const {
   runRetryInternalAlert,
   fetchPriceTicksData,
   fetchPriceTickAggregateData,
+  fetchPriceWsStatusData,
   getHealthStatusClass,
   getHistoryStatusText,
   getHistoryStatusClass,
@@ -196,6 +199,9 @@ const {
               <AppButton variant="secondary" :disabled="loadingPriceTickAggregate" @click="fetchPriceTickAggregateData">
                 {{ loadingPriceTickAggregate ? t('common.loading') : t('healthScanner.internalFetchPriceAggregate') }}
               </AppButton>
+              <AppButton variant="secondary" :disabled="loadingPriceWsStatus" @click="fetchPriceWsStatusData">
+                {{ loadingPriceWsStatus ? t('common.loading') : t('healthScanner.internalFetchPriceWsStatus') }}
+              </AppButton>
             </div>
           </div>
         </div>
@@ -315,6 +321,34 @@ const {
           <span class="text-muted">{{ item.quoteSymbol }}</span>
           <span class="text-text">{{ item.price }}</span>
           <span class="text-muted">{{ formatDateTime(item.ingestedAt) }}</span>
+        </div>
+      </template>
+    </DataTableShell>
+
+    <DataTableShell
+      columns-class="grid grid-cols-[140px_90px_90px_120px_120px_minmax(220px,1fr)]"
+      :headers="[
+        t('healthScanner.internalPriceWsProvider'),
+        t('healthScanner.internalPriceWsStarted'),
+        t('healthScanner.internalPriceWsConnected'),
+        t('healthScanner.internalPriceWsReconnectAttempts'),
+        t('healthScanner.internalPriceWsCachedQueries'),
+        t('healthScanner.internalPriceWsLastError'),
+      ]"
+    >
+      <AppEmptyState v-if="priceWsStatus.length === 0" :title="t('healthScanner.internalPriceWsStatusEmpty')" />
+      <template v-else>
+        <div
+          v-for="item in priceWsStatus"
+          :key="item.provider"
+          class="grid grid-cols-[140px_90px_90px_120px_120px_minmax(220px,1fr)] gap-4 border-b border-border/60 px-5 py-4 text-sm last:border-b-0"
+        >
+          <span class="text-muted">{{ item.provider }}</span>
+          <span class="text-muted">{{ item.started ? 'true' : 'false' }}</span>
+          <span class="text-muted">{{ item.connected ? 'true' : 'false' }}</span>
+          <span class="text-muted">{{ item.reconnectAttempts }}</span>
+          <span class="text-muted">{{ item.cachedQueryCount ?? '--' }}</span>
+          <span class="text-muted">{{ item.lastErrorMessage || '--' }}</span>
         </div>
       </template>
     </DataTableShell>

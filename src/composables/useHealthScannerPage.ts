@@ -9,6 +9,7 @@ import {
   getLastFailedAlert,
   getPriceTickAggregate,
   getPriceTicks,
+  getPriceWsStatus,
   getRuleHitStats,
   refreshPriceRuntimeConfig,
   refreshPriceWsRuntimeConfig,
@@ -24,6 +25,7 @@ import type {
   LastFailedAlert,
   PriceTick,
   PriceTickAggregateItem,
+  PriceStreamProviderStatus,
   RefreshRuntimeConfigResult,
   RuleHitStatItem,
   RunScannerResult,
@@ -58,6 +60,7 @@ export function useHealthScannerPage() {
   const loadingRuleHitStats = ref(false)
   const loadingPriceTicks = ref(false)
   const loadingPriceTickAggregate = ref(false)
+  const loadingPriceWsStatus = ref(false)
 
   const errorMessage = ref('')
   const successMessage = ref('')
@@ -76,6 +79,7 @@ export function useHealthScannerPage() {
   const ruleHitStats = ref<RuleHitStatItem[]>([])
   const priceTicks = ref<PriceTick[]>([])
   const priceTickAggregate = ref<PriceTickAggregateItem[]>([])
+  const priceWsStatus = ref<PriceStreamProviderStatus[]>([])
   const retryInternalAlertResult = ref<unknown>(null)
 
   const scannerMode = ref<ScannerMode>('incremental')
@@ -317,6 +321,18 @@ export function useHealthScannerPage() {
     }
   }
 
+  async function fetchPriceWsStatusData() {
+    loadingPriceWsStatus.value = true
+    internalErrorMessage.value = ''
+    try {
+      priceWsStatus.value = await getPriceWsStatus()
+    } catch (error) {
+      internalErrorMessage.value = getApiErrorMessage(error, t('healthScanner.internalPriceWsStatusLoadFailed'))
+    } finally {
+      loadingPriceWsStatus.value = false
+    }
+  }
+
   function getHealthStatusClass(status: string) {
     const normalized = status.trim().toUpperCase()
     if (normalized === 'UP' || normalized === 'HEALTHY' || normalized === 'OK') return 'text-emerald-600'
@@ -397,6 +413,7 @@ export function useHealthScannerPage() {
     void fetchHealthStatus()
     void fetchFailureInsights()
     void fetchRuleHitStatsData()
+    void fetchPriceWsStatusData()
   })
 
   return {
@@ -412,6 +429,7 @@ export function useHealthScannerPage() {
     loadingRuleHitStats,
     loadingPriceTicks,
     loadingPriceTickAggregate,
+    loadingPriceWsStatus,
     errorMessage,
     successMessage,
     internalErrorMessage,
@@ -428,6 +446,7 @@ export function useHealthScannerPage() {
     ruleHitStats,
     priceTicks,
     priceTickAggregate,
+    priceWsStatus,
     retryInternalAlertResult,
     scannerMode,
     scannerTimesInput,
@@ -449,6 +468,7 @@ export function useHealthScannerPage() {
     runRetryInternalAlert,
     fetchPriceTicksData,
     fetchPriceTickAggregateData,
+    fetchPriceWsStatusData,
     getHealthStatusClass,
     getHistoryStatusText,
     getHistoryStatusClass,

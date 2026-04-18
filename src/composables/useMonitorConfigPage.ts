@@ -5,7 +5,9 @@ import {
   createChain,
   createMonitorAddress,
   createMonitorToken,
+  createPricePullTarget,
   deleteChain,
+  deletePricePullTarget,
   disableChain,
   enableChain,
   getApiErrorMessage,
@@ -13,10 +15,12 @@ import {
   getChains,
   getMonitorAddresses,
   getMonitorTokens,
+  getPricePullTargets,
   searchMonitorAddresses,
+  updatePricePullTarget,
 } from '../api'
 
-import type { ChainConfig, MonitorAddress, MonitorToken } from '../types'
+import type { ChainConfig, MonitorAddress, MonitorToken, PricePullTarget } from '../types'
 
 export function useMonitorConfigPage() {
   const { t } = useI18n()
@@ -24,12 +28,15 @@ export function useMonitorConfigPage() {
   const loadingAddresses = ref(false)
   const loadingTokens = ref(false)
   const loadingChains = ref(false)
+  const loadingPricePullTargets = ref(false)
   const loadingChainDetail = ref(false)
   const chainActionKey = ref('')
+  const pricePullTargetActionKey = ref('')
 
   const creatingAddress = ref(false)
   const creatingToken = ref(false)
   const creatingChain = ref(false)
+  const creatingPricePullTarget = ref(false)
 
   const addressErrorMessage = ref('')
   const addressSuccessMessage = ref('')
@@ -37,16 +44,21 @@ export function useMonitorConfigPage() {
   const tokenSuccessMessage = ref('')
   const chainErrorMessage = ref('')
   const chainSuccessMessage = ref('')
+  const pricePullTargetErrorMessage = ref('')
+  const pricePullTargetSuccessMessage = ref('')
 
   const addresses = ref<MonitorAddress[]>([])
   const tokens = ref<MonitorToken[]>([])
   const chains = ref<ChainConfig[]>([])
   const selectedChain = ref<ChainConfig | null>(null)
+  const pricePullTargets = ref<PricePullTarget[]>([])
   const selectedChainKey = ref('')
+  const editingPricePullTargetId = ref<number | null>(null)
 
   const latestCreatedAddress = ref<MonitorAddress | null>(null)
   const latestCreatedToken = ref<MonitorToken | null>(null)
   const latestCreatedChain = ref<ChainConfig | null>(null)
+  const latestCreatedPricePullTarget = ref<PricePullTarget | null>(null)
 
   const addressForm = ref({
     chain: 'ETH',
@@ -67,6 +79,16 @@ export function useMonitorConfigPage() {
     confirmRequired: '12',
     enabled: true,
   })
+  const pricePullTargetForm = ref({
+    assetId: '1',
+    providerConfigId: '1',
+    instType: 'SPOT',
+    instId: '',
+    quoteSymbol: 'USDT',
+    enabled: true,
+    pollIntervalMs: '1000',
+    priority: '100',
+  })
 
   const addressFilters = ref({
     q: '',
@@ -79,6 +101,12 @@ export function useMonitorConfigPage() {
     chain: '',
     enabled: '',
     limit: '50',
+  })
+  const pricePullTargetFilters = ref({
+    q: '',
+    chain: '',
+    enabled: '',
+    limit: '100',
   })
 
   const enabledOptions = computed(() => [
@@ -96,6 +124,19 @@ export function useMonitorConfigPage() {
       value: `${item.chain}::${item.network}`,
     })),
   )
+
+  function resetPricePullTargetForm() {
+    pricePullTargetForm.value = {
+      assetId: '1',
+      providerConfigId: '1',
+      instType: 'SPOT',
+      instId: '',
+      quoteSymbol: 'USDT',
+      enabled: true,
+      pollIntervalMs: '1000',
+      priority: '100',
+    }
+  }
 
   async function fetchAddresses(useSearchEndpoint = false) {
     loadingAddresses.value = true
@@ -238,6 +279,35 @@ export function useMonitorConfigPage() {
     }
   }
 
+  async function fetchPricePullTargets() {
+    loadingPricePullTargets.value = true
+    pricePullTargetErrorMessage.value = ''
+
+    try {
+      const q = pricePullTargetFilters.value.q.trim() || undefined
+      const enabled =
+        pricePullTargetFilters.value.enabled === ''
+          ? undefined
+          : pricePullTargetFilters.value.enabled === 'true'
+      const providerConfigId = Number.parseInt(pricePullTargetFilters.value.chain, 10)
+      const limit = Number.parseInt(pricePullTargetFilters.value.limit, 10) || 100
+
+      pricePullTargets.value = await getPricePullTargets({
+        q,
+        enabled,
+        providerConfigId: Number.isFinite(providerConfigId) ? providerConfigId : undefined,
+        limit,
+      })
+    } catch (error) {
+      pricePullTargetErrorMessage.value = getApiErrorMessage(
+        error,
+        t('monitorConfig.pricePullTargetLoadFailed'),
+      )
+    } finally {
+      loadingPricePullTargets.value = false
+    }
+  }
+
   async function fetchChainDetail() {
     if (!selectedChainKey.value) {
       selectedChain.value = null
@@ -299,6 +369,91 @@ export function useMonitorConfigPage() {
     }
   }
 
+  async function submitPricePullTarget() {
+    const assetId = Number.parseInt(pricePullTargetForm.value.assetId, 10)
+    const providerConfigId = Number.parseInt(pricePullTargetForm.value.providerConfigId, 10)
+    const instType = pricePullTargetForm.value.instType.trim()
+    const instId = pricePullTargetForm.value.instId.trim()
+    const quoteSymbol = pricePullTargetForm.value.quoteSymbol.trim()
+    const pollIntervalMs = Number.parseInt(pricePullTargetForm.value.pollIntervalMs, 10)
+    const priority = Number.parseInt(pricePullTargetForm.value.priority, 10)
+
+    if (
+      !Number.isFinite(assetId) ||
+      assetId < 1 ||
+      !Number.isFinite(providerConfigId) ||
+      providerConfigId < 1 ||
+      !instType ||
+      !instId ||
+      !quoteSymbol
+    ) {
+      pricePullTargetErrorMessage.value = t('monitorConfig.pricePullTargetValidationRequired')
+      pricePullTargetSuccessMessage.value = ''
+      return
+    }
+
+    creatingPricePullTarget.value = true
+    pricePullTargetErrorMessage.value = ''
+    pricePullTargetSuccessMessage.value = ''
+    try {
+      const payload = {
+        assetId,
+        providerConfigId,
+        instType,
+        instId,
+        quoteSymbol,
+        enabled: pricePullTargetForm.value.enabled,
+        pollIntervalMs: Number.isFinite(pollIntervalMs) && pollIntervalMs > 0 ? pollIntervalMs : undefined,
+        priority: Number.isFinite(priority) && priority >= 0 ? priority : undefined,
+      }
+
+      if (editingPricePullTargetId.value !== null) {
+        const updated = await updatePricePullTarget(editingPricePullTargetId.value, payload)
+        latestCreatedPricePullTarget.value = updated
+        pricePullTargetSuccessMessage.value = t('monitorConfig.pricePullTargetUpdateSuccess', {
+          id: updated.id,
+        })
+      } else {
+        const created = await createPricePullTarget(payload)
+        latestCreatedPricePullTarget.value = created
+        pricePullTargetSuccessMessage.value = t('monitorConfig.pricePullTargetCreateSuccess', {
+          id: created.id,
+        })
+      }
+
+      resetPricePullTargetForm()
+      editingPricePullTargetId.value = null
+      await fetchPricePullTargets()
+    } catch (error) {
+      pricePullTargetErrorMessage.value = getApiErrorMessage(error, editingPricePullTargetId.value !== null
+        ? t('monitorConfig.pricePullTargetUpdateFailed')
+        : t('monitorConfig.pricePullTargetCreateFailed'))
+    } finally {
+      creatingPricePullTarget.value = false
+    }
+  }
+
+  function startEditPricePullTarget(item: PricePullTarget) {
+    editingPricePullTargetId.value = item.id
+    pricePullTargetErrorMessage.value = ''
+    pricePullTargetSuccessMessage.value = ''
+    pricePullTargetForm.value = {
+      assetId: String(item.assetId),
+      providerConfigId: String(item.providerConfigId),
+      instType: item.instType,
+      instId: item.instId,
+      quoteSymbol: item.quoteSymbol,
+      enabled: item.enabled,
+      pollIntervalMs: item.pollIntervalMs !== undefined ? String(item.pollIntervalMs) : '',
+      priority: String(item.priority),
+    }
+  }
+
+  function cancelEditPricePullTarget() {
+    editingPricePullTargetId.value = null
+    resetPricePullTargetForm()
+  }
+
   async function toggleChainEnabled(item: ChainConfig) {
     chainActionKey.value = `${item.chain}::${item.network}`
     chainErrorMessage.value = ''
@@ -343,6 +498,29 @@ export function useMonitorConfigPage() {
     }
   }
 
+  async function removePricePullTarget(item: PricePullTarget) {
+    if (!window.confirm(t('monitorConfig.pricePullTargetDeleteConfirm'))) {
+      return
+    }
+
+    pricePullTargetActionKey.value = String(item.id)
+    pricePullTargetErrorMessage.value = ''
+    try {
+      await deletePricePullTarget(item.id)
+      if (editingPricePullTargetId.value === item.id) {
+        cancelEditPricePullTarget()
+      }
+      await fetchPricePullTargets()
+    } catch (error) {
+      pricePullTargetErrorMessage.value = getApiErrorMessage(
+        error,
+        t('monitorConfig.pricePullTargetDeleteFailed'),
+      )
+    } finally {
+      pricePullTargetActionKey.value = ''
+    }
+  }
+
   function onAddressEnabledModelChange(value: string) {
     addressForm.value.enabled = value !== 'false'
   }
@@ -355,13 +533,17 @@ export function useMonitorConfigPage() {
     chainForm.value.enabled = value !== 'false'
   }
 
+  function onPricePullTargetEnabledModelChange(value: string) {
+    pricePullTargetForm.value.enabled = value !== 'false'
+  }
+
   function onSelectedChainModelChange(value: string) {
     selectedChainKey.value = value
     void fetchChainDetail()
   }
 
   onMounted(() => {
-    void Promise.all([fetchAddresses(), fetchTokens(), fetchChains()])
+    void Promise.all([fetchAddresses(), fetchTokens(), fetchChains(), fetchPricePullTargets()])
   })
 
   return {
@@ -369,30 +551,40 @@ export function useMonitorConfigPage() {
     loadingAddresses,
     loadingTokens,
     loadingChains,
+    loadingPricePullTargets,
     loadingChainDetail,
     chainActionKey,
+    pricePullTargetActionKey,
     creatingAddress,
     creatingToken,
     creatingChain,
+    creatingPricePullTarget,
     addressErrorMessage,
     addressSuccessMessage,
     tokenErrorMessage,
     tokenSuccessMessage,
     chainErrorMessage,
     chainSuccessMessage,
+    pricePullTargetErrorMessage,
+    pricePullTargetSuccessMessage,
     addresses,
     tokens,
     chains,
+    pricePullTargets,
     selectedChain,
     selectedChainKey,
+    editingPricePullTargetId,
     latestCreatedAddress,
     latestCreatedToken,
     latestCreatedChain,
+    latestCreatedPricePullTarget,
     addressForm,
     tokenForm,
     chainForm,
+    pricePullTargetForm,
     addressFilters,
     tokenFilters,
+    pricePullTargetFilters,
     enabledOptions,
     enabledFilterOptions,
     selectedChainOptions,
@@ -401,13 +593,19 @@ export function useMonitorConfigPage() {
     submitAddress,
     submitToken,
     fetchChains,
+    fetchPricePullTargets,
     fetchChainDetail,
     submitChain,
+    submitPricePullTarget,
+    startEditPricePullTarget,
+    cancelEditPricePullTarget,
     toggleChainEnabled,
     removeChain,
+    removePricePullTarget,
     onAddressEnabledModelChange,
     onTokenEnabledModelChange,
     onChainEnabledModelChange,
+    onPricePullTargetEnabledModelChange,
     onSelectedChainModelChange,
   }
 }

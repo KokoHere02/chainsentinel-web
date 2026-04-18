@@ -17,40 +17,56 @@ const {
   loadingAddresses,
   loadingTokens,
   loadingChains,
+  loadingPricePullTargets,
   chainActionKey,
+  pricePullTargetActionKey,
   creatingAddress,
   creatingToken,
   creatingChain,
+  creatingPricePullTarget,
   addressErrorMessage,
   addressSuccessMessage,
   tokenErrorMessage,
   tokenSuccessMessage,
   chainErrorMessage,
   chainSuccessMessage,
+  pricePullTargetErrorMessage,
+  pricePullTargetSuccessMessage,
   addresses,
   tokens,
   chains,
+  pricePullTargets,
   latestCreatedAddress,
   latestCreatedToken,
   latestCreatedChain,
+  latestCreatedPricePullTarget,
+  editingPricePullTargetId,
   addressForm,
   tokenForm,
   chainForm,
+  pricePullTargetForm,
   addressFilters,
   tokenFilters,
+  pricePullTargetFilters,
   enabledOptions,
   enabledFilterOptions,
   fetchAddresses,
   fetchTokens,
+  fetchPricePullTargets,
   submitAddress,
   submitToken,
   fetchChains,
   submitChain,
+  submitPricePullTarget,
+  startEditPricePullTarget,
+  cancelEditPricePullTarget,
   toggleChainEnabled,
   removeChain,
+  removePricePullTarget,
   onAddressEnabledModelChange,
   onTokenEnabledModelChange,
   onChainEnabledModelChange,
+  onPricePullTargetEnabledModelChange,
 } = useMonitorConfigPage()
 </script>
 
@@ -120,7 +136,67 @@ const {
       </ConfigSectionCard>
     </div>
 
-    <div class="grid gap-4 xl:grid-cols-2">
+    <ConfigSectionCard
+      :title="t('monitorConfig.pricePullTargetConfig')"
+      :description="t('monitorConfig.pricePullTargetConfigHint')"
+      :error-message="pricePullTargetErrorMessage"
+      :success-message="pricePullTargetSuccessMessage"
+    >
+      <div class="grid gap-3 md:grid-cols-4">
+        <AppInput v-model="pricePullTargetForm.assetId" type="number" min="1" :placeholder="t('monitorConfig.pricePullTargetAssetId')" />
+        <AppInput
+          v-model="pricePullTargetForm.providerConfigId"
+          type="number"
+          min="1"
+          :placeholder="t('monitorConfig.pricePullTargetProviderConfigId')"
+        />
+        <AppInput v-model="pricePullTargetForm.instType" type="text" :placeholder="t('monitorConfig.pricePullTargetInstType')" />
+        <AppInput v-model="pricePullTargetForm.instId" type="text" :placeholder="t('monitorConfig.pricePullTargetInstId')" />
+      </div>
+      <div class="grid gap-3 md:grid-cols-[1fr_180px_180px_160px_140px_auto]">
+        <AppInput v-model="pricePullTargetForm.quoteSymbol" type="text" :placeholder="t('monitorConfig.pricePullTargetQuoteSymbol')" />
+        <AppInput
+          v-model="pricePullTargetForm.pollIntervalMs"
+          type="number"
+          min="1"
+          :placeholder="t('monitorConfig.pricePullTargetPollIntervalMs')"
+        />
+        <AppInput v-model="pricePullTargetForm.priority" type="number" min="0" :placeholder="t('monitorConfig.pricePullTargetPriority')" />
+        <AppSelect
+          :model-value="pricePullTargetForm.enabled ? 'true' : 'false'"
+          :options="enabledOptions"
+          @update:model-value="onPricePullTargetEnabledModelChange"
+        />
+        <AppButton :disabled="creatingPricePullTarget" @click="submitPricePullTarget">
+          {{
+            creatingPricePullTarget
+              ? editingPricePullTargetId !== null
+                ? t('monitorConfig.pricePullTargetUpdating')
+                : t('monitorConfig.pricePullTargetCreating')
+              : editingPricePullTargetId !== null
+                ? t('monitorConfig.pricePullTargetUpdate')
+                : t('monitorConfig.pricePullTargetCreate')
+          }}
+        </AppButton>
+        <AppButton
+          v-if="editingPricePullTargetId !== null"
+          variant="secondary"
+          :disabled="creatingPricePullTarget"
+          @click="cancelEditPricePullTarget"
+        >
+          {{ t('common.cancel') }}
+        </AppButton>
+      </div>
+
+      <p class="text-xs text-muted">
+        {{ t('monitorConfig.pricePullTargetLatest', { value: latestCreatedPricePullTarget?.id ?? '--' }) }}
+      </p>
+      <p v-if="editingPricePullTargetId !== null" class="text-xs text-primary/90">
+        {{ t('monitorConfig.pricePullTargetEditing', { id: editingPricePullTargetId }) }}
+      </p>
+    </ConfigSectionCard>
+
+    <div class="grid gap-4 xl:grid-cols-3">
       <MonitorListFilterCard
         v-model="addressFilters"
         :loading="loadingAddresses"
@@ -145,9 +221,20 @@ const {
         :search-label="t('common.search')"
         @search="fetchTokens"
       />
+
+      <MonitorListFilterCard
+        v-model="pricePullTargetFilters"
+        :loading="loadingPricePullTargets"
+        :enabled-options="enabledFilterOptions"
+        :keyword-placeholder="t('monitorConfig.keyword')"
+        :chain-placeholder="t('monitorConfig.pricePullTargetProviderConfigId')"
+        :limit-placeholder="t('monitorConfig.limit')"
+        :search-label="t('common.search')"
+        @search="fetchPricePullTargets"
+      />
     </div>
 
-    <div class="grid gap-4 xl:grid-cols-2">
+    <div class="grid gap-4 xl:grid-cols-3">
       <DataTableShell
         columns-class="grid grid-cols-[100px_minmax(260px,1fr)_140px_100px]"
         :headers="[t('monitorConfig.chainName'), t('monitorConfig.addressValue'), t('monitorConfig.addressTag'), t('monitorConfig.chainEnabled')]"
@@ -184,6 +271,56 @@ const {
             <span class="truncate text-text" :title="item.tokenContract">{{ item.tokenContract }}</span>
             <span class="truncate text-muted" :title="item.symbol">{{ item.symbol }}</span>
             <span class="text-muted">{{ item.enabled ? t('common.enabled') : t('common.disabled') }}</span>
+          </div>
+        </template>
+      </DataTableShell>
+
+      <DataTableShell
+        columns-class="grid grid-cols-[70px_90px_90px_110px_120px_100px_90px_170px]"
+        :headers="[
+          'ID',
+          t('monitorConfig.pricePullTargetAssetId'),
+          t('monitorConfig.pricePullTargetProviderConfigId'),
+          t('monitorConfig.pricePullTargetInstType'),
+          t('monitorConfig.pricePullTargetInstId'),
+          t('monitorConfig.pricePullTargetQuoteSymbol'),
+          t('monitorConfig.chainEnabled'),
+          t('alerts.action'),
+        ]"
+      >
+        <AppLoadingState v-if="loadingPricePullTargets" :label="t('common.loading')" />
+        <AppEmptyState v-else-if="pricePullTargets.length === 0" :title="t('monitorConfig.pricePullTargetEmpty')" />
+        <template v-else>
+          <div
+            v-for="item in pricePullTargets"
+            :key="item.id"
+            class="grid grid-cols-[70px_90px_90px_110px_120px_100px_90px_170px] gap-4 border-b border-border/60 px-5 py-4 text-sm last:border-b-0"
+          >
+            <span class="text-muted">{{ item.id }}</span>
+            <span class="text-muted">{{ item.assetId }}</span>
+            <span class="text-muted">{{ item.providerConfigId }}</span>
+            <span class="text-muted">{{ item.instType }}</span>
+            <span class="truncate text-text" :title="item.instId">{{ item.instId }}</span>
+            <span class="truncate text-muted" :title="item.quoteSymbol">{{ item.quoteSymbol }}</span>
+            <span class="text-muted">{{ item.enabled ? t('common.enabled') : t('common.disabled') }}</span>
+            <div class="flex gap-2">
+              <AppButton
+                size="sm"
+                variant="secondary"
+                :disabled="pricePullTargetActionKey === String(item.id)"
+                @click="startEditPricePullTarget(item)"
+              >
+                {{ t('common.edit') }}
+              </AppButton>
+              <AppButton
+                size="sm"
+                variant="danger"
+                :disabled="pricePullTargetActionKey === String(item.id)"
+                @click="removePricePullTarget(item)"
+              >
+                {{ t('common.delete') }}
+              </AppButton>
+            </div>
           </div>
         </template>
       </DataTableShell>
