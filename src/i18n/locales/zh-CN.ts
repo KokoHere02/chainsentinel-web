@@ -363,6 +363,7 @@
     title: '监控配置',
     description: '统一管理监控地址、代币与链配置。',
     keyword: '关键词',
+    searchExact: '精确搜索',
     limit: '数量',
     allStatus: '全部状态',
     addressConfig: '创建监控地址',

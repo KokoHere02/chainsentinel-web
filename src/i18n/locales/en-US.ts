@@ -376,6 +376,7 @@
     title: 'Monitor Configuration',
     description: 'Manage monitored addresses, tokens, and chain settings in one place.',
     keyword: 'Keyword',
+    searchExact: 'Exact Search',
     limit: 'Limit',
     allStatus: 'All Status',
     addressConfig: 'Create Monitor Address',

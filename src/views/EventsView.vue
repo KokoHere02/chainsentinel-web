@@ -93,7 +93,7 @@ async function copyText(value: string, label: string) {
     </AppCard>
 
     <FilterBar>
-      <div class="grid gap-3 md:grid-cols-2 xl:grid-cols-7 xl:flex-1">
+      <div class="grid gap-3 md:grid-cols-2 xl:grid-cols-5 xl:flex-1">
         <AppInput
           v-model="filters.chain"
           type="text"
@@ -123,7 +123,8 @@ async function copyText(value: string, label: string) {
           type="datetime-local"
           :placeholder="t('events.endTime')"
         />
-
+      </div>
+      <div class="flex flex-wrap gap-4">
         <AppButton @click="searchEvents">{{ t('common.search') }}</AppButton>
         <AppButton variant="secondary" @click="resetFilters">{{ t('common.reset') }}</AppButton>
       </div>

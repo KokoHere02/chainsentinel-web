@@ -107,26 +107,37 @@ const {
 
         <div class="mt-5">
           <FilterBar>
-            <AppInput
-              v-model="filters.keyword"
-              type="text"
-              :placeholder="t('rules.searchPlaceholder')"
-              class="flex-1"
-            />
+            <div class="grid flex-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
+              <AppInput
+                v-model="filters.keyword"
+                type="text"
+                :placeholder="t('rules.searchPlaceholder')"
+                class="flex-1"
+              />
 
-            <AppSelect
-              :model-value="filters.type ?? ''"
-              :options="typeOptions"
-              @update:model-value="onTypeModelChange"
-            />
+              <AppSelect
+                :model-value="filters.type ?? ''"
+                :options="typeOptions"
+                @update:model-value="onTypeModelChange"
+              />
 
-            <AppSelect
-              :model-value="filters.enabled === undefined ? '' : String(filters.enabled)"
-              :options="enabledOptions"
-              @update:model-value="onEnabledModelChange"
-            />
+              <AppSelect
+                :model-value="filters.enabled === undefined ? '' : String(filters.enabled)"
+                :options="enabledOptions"
+                @update:model-value="onEnabledModelChange"
+              />
+            </div>
 
-            <AppButton @click="fetchRules">{{ t('common.search') }}</AppButton>
+            <div class="flex flex-wrap gap-4">
+              <AppButton @click="fetchRules">{{ t('common.search') }}</AppButton>
+              <AppButton
+                variant="secondary"
+                class="border-primary/45 bg-primary/12 text-primary hover:bg-primary/16"
+                @click="router.push({ name: 'monitor-rule-create' })"
+              >
+                {{ t('common.create') }}
+              </AppButton>
+            </div>
           </FilterBar>
         </div>
       </div>

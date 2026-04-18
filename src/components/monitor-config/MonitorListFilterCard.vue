@@ -68,10 +68,10 @@ function patchModel(patch: Partial<MonitorListFilterModel>) {
       </div>
 
       <div class="flex flex-wrap gap-3">
-        <AppButton variant="secondary" :disabled="loading" @click="emit('search')">
+        <AppButton :disabled="loading" @click="emit('search')">
           {{ searchLabel }}
         </AppButton>
-        <AppButton v-if="showExactSearch" variant="secondary" :disabled="loading" @click="emit('searchExact')">
+        <AppButton v-if="showExactSearch" variant="accent" :disabled="loading" @click="emit('searchExact')">
           {{ exactSearchLabel }}
         </AppButton>
       </div>

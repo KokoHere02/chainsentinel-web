@@ -63,7 +63,7 @@ const {
     </AppCard>
 
     <FilterBar>
-      <div class="grid gap-3 md:grid-cols-2 xl:grid-cols-4 xl:flex-1">
+      <div class="grid gap-3 md:grid-cols-2 xl:grid-cols-3 xl:flex-1">
           <AppSelect
             :model-value="filters.severity ?? ''"
             :options="severityOptions"
@@ -82,7 +82,8 @@ const {
             min="1"
             :placeholder="t('alerts.ruleId')"
           />
-
+      </div>
+      <div class="flex flex-wrap gap-4">
           <AppButton @click="fetchAlerts">{{ t('common.search') }}</AppButton>
       </div>
     </FilterBar>

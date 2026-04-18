@@ -3,7 +3,7 @@ import { computed } from 'vue'
 
 const props = withDefaults(
   defineProps<{
-    variant?: 'primary' | 'secondary' | 'ghost' | 'danger'
+    variant?: 'primary' | 'secondary' | 'accent' | 'ghost' | 'danger'
     size?: 'sm' | 'md'
     block?: boolean
     disabled?: boolean
@@ -29,6 +29,8 @@ const classes = computed(() => {
       'border-primary/40 bg-primary text-primary-foreground shadow-[0_12px_24px_hsl(var(--primary)/0.22)] hover:bg-primary/92 hover:shadow-[0_16px_32px_hsl(var(--primary)/0.28)]',
     secondary:
       'border-border bg-surface/88 text-text shadow-[inset_0_1px_0_rgba(255,255,255,0.28)] hover:border-border-strong hover:bg-surface-muted/88',
+    accent:
+      'border-accent/38 bg-accent text-accent-foreground shadow-[0_12px_24px_hsl(var(--accent)/0.2)] hover:bg-accent/90 hover:shadow-[0_16px_32px_hsl(var(--accent)/0.26)]',
     ghost:
       'border-transparent bg-transparent text-text hover:border-border/70 hover:bg-surface-muted/72',
     danger:
