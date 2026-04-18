@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
-import { useI18n } from 'vue-i18n'
 
 const props = defineProps<{
   navigationItems: Array<{
@@ -15,8 +14,7 @@ const props = defineProps<{
 }>()
 
 const route = useRoute()
-const { t } = useI18n()
-const isDesktop = ref(typeof window === 'undefined' ? true : window.innerWidth >= 1024)
+const isDesktop = ref(window.innerWidth >= 1024)
 
 const effectiveCollapsed = computed(() => props.collapsed && isDesktop.value)
 const sidebarWidthClass = computed(() =>
@@ -49,88 +47,55 @@ function isRouteActive(match: string) {
 
 <template>
   <aside
-    class="fixed inset-y-3 left-3 z-30 overflow-y-auto rounded-[1.9rem] border border-border/80 bg-[linear-gradient(180deg,hsl(var(--surface)/0.92),hsl(var(--surface-muted)/0.7))] py-5 shadow-[var(--shadow-panel)] backdrop-blur-xl transition-[width,transform,padding] duration-300 ease-out lg:static lg:inset-y-0 lg:left-0 lg:m-3 lg:h-[calc(100vh-1.5rem)] lg:translate-x-0"
-    :class="[open ? 'translate-x-0' : '-translate-x-[115%]', sidebarWidthClass]"
+    class="fixed inset-y-3 left-3 z-30 overflow-y-auto rounded-[2rem] border border-border/40 bg-surface/40 py-6 shadow-panel backdrop-blur-2xl transition-all duration-300 lg:static lg:inset-y-0 lg:left-0 lg:m-3 lg:h-[calc(100vh-1.5rem)] lg:translate-x-0"
+    :class="[open ? 'translate-x-0' : '-translate-x-[120%]', sidebarWidthClass]"
   >
-    <div class="mb-8 flex items-center gap-3 px-2">
+    <div class="mb-10 flex items-center gap-4 px-3">
       <div
-        class="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-primary/35 bg-[linear-gradient(180deg,hsl(var(--primary)),hsl(var(--accent)))] text-sm font-semibold text-primary-foreground shadow-[0_16px_32px_hsl(var(--primary)/0.24)]"
+        class="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-primary to-accent text-sm font-bold text-primary-foreground shadow-lg shadow-primary/20"
       >
         CS
       </div>
       <div
-        class="min-w-0 overflow-hidden transition-[max-width,opacity,transform] duration-200 ease-out"
-        :class="effectiveCollapsed ? 'max-w-0 -translate-x-1 opacity-0' : 'max-w-[12rem] translate-x-0 opacity-100'"
-      >
-        <p class="truncate text-sm font-semibold tracking-[0.04em] text-text">ChainSentinel</p>
-        <p class="truncate text-xs uppercase tracking-[0.14em] text-muted">{{ subtitle }}</p>
-      </div>
-    </div>
-
-    <div
-      class="mb-5 rounded-[1.35rem] border border-border/70 bg-surface/62 px-3 py-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.18)]"
-      :class="effectiveCollapsed ? 'hidden lg:block' : ''"
-    >
-      <p
-        class="overflow-hidden text-[11px] font-semibold uppercase tracking-[0.22em] text-primary/85 transition-[max-width,opacity] duration-200"
+        class="min-w-0 overflow-hidden transition-all duration-300"
         :class="effectiveCollapsed ? 'max-w-0 opacity-0' : 'max-w-[12rem] opacity-100'"
       >
-        {{ t('layout.monitoringCore') }}
-      </p>
-      <div class="mt-3 flex items-center gap-2">
-        <span class="h-2.5 w-2.5 rounded-full bg-success shadow-[0_0_12px_hsl(var(--success)/0.7)]"></span>
-        <span
-          class="overflow-hidden text-xs text-muted transition-[max-width,opacity] duration-200"
-          :class="effectiveCollapsed ? 'max-w-0 opacity-0' : 'max-w-[11rem] opacity-100'"
-        >
-          {{ t('layout.liveConsoleOnline') }}
-        </span>
+        <p class="text-base font-bold tracking-tight text-text">ChainSentinel</p>
+        <p class="text-[10px] uppercase tracking-[0.2em] text-muted/80">{{ subtitle }}</p>
       </div>
     </div>
 
-    <nav class="space-y-2">
+    <nav class="space-y-1.5 px-2">
       <RouterLink
         v-for="item in navigationItems"
         :key="item.to"
         :to="item.to"
-        class="group flex items-center overflow-hidden rounded-[1.2rem] border px-3 py-3 text-sm font-medium transition-[background-color,border-color,color,transform,box-shadow] duration-200"
+        class="group flex items-center overflow-hidden rounded-xl px-3 py-2.5 text-sm font-semibold transition-all duration-200"
         :class="
           [
             effectiveCollapsed ? 'justify-center' : '',
             isRouteActive(item.match)
-              ? effectiveCollapsed
-                ? 'border-primary/25 bg-primary/10 text-primary shadow-[0_10px_24px_hsl(var(--primary)/0.12)]'
-                : 'border-primary/25 bg-[linear-gradient(135deg,hsl(var(--primary)/0.14),transparent)] text-text shadow-[0_12px_28px_hsl(var(--primary)/0.12)]'
-              : 'border-transparent text-muted hover:-translate-y-0.5 hover:border-border/80 hover:bg-surface/68 hover:text-text',
+              ? 'bg-primary/10 text-primary shadow-sm'
+              : 'text-muted hover:bg-surface/50 hover:text-text',
           ]
         "
       >
         <span
-          class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border font-semibold leading-none transition-[background-color,border-color,color,box-shadow] duration-200"
+          class="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border-2 font-bold transition-all duration-200"
           :class="
-            effectiveCollapsed
-              ? [
-                  'text-[10px]',
-                  isRouteActive(item.match)
-                    ? 'border-primary/30 bg-primary/16 text-primary shadow-[inset_0_1px_0_rgba(255,255,255,0.24)]'
-                    : 'border-border/60 bg-surface/80 group-hover:border-border-strong',
-                ]
-              : [
-                  'text-[10px]',
-                  isRouteActive(item.match)
-                    ? 'border-primary/30 bg-primary/14 text-primary'
-                    : 'border-border/60 bg-surface/80 group-hover:border-border-strong',
-                ]
+            isRouteActive(item.match)
+              ? 'border-primary/20 bg-primary/20 text-primary'
+              : 'border-transparent bg-surface/30 group-hover:border-border/60'
           "
         >
           {{ item.label.slice(0, 1) }}
         </span>
         <span
-          class="truncate whitespace-nowrap transition-[max-width,margin,opacity,transform] duration-200 ease-out"
+          class="truncate transition-all duration-300"
           :class="
             effectiveCollapsed
-              ? 'ml-0 max-w-0 translate-x-1 opacity-0'
-              : 'ml-3 max-w-[11rem] translate-x-0 opacity-100'
+              ? 'ml-0 max-w-0 opacity-0'
+              : 'ml-3 max-w-[11rem] opacity-100'
           "
         >
           {{ item.label }}

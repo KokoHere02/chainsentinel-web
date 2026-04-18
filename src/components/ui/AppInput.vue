@@ -17,7 +17,7 @@ const emit = defineEmits<{
     :type="type || 'text'"
     :placeholder="placeholder"
     :min="min"
-    class="min-w-0 rounded-[1rem] border border-border/80 bg-surface-muted/72 px-4 py-3 text-sm text-text shadow-[inset_0_1px_0_rgba(255,255,255,0.16)] transition-[border-color,background-color,box-shadow] placeholder:text-muted focus:border-primary/35 focus:bg-surface focus:shadow-[0_0_0_4px_hsl(var(--primary)/0.10)] focus-visible:outline-none"
+    class="min-w-0 rounded-xl border border-border/40 bg-surface/30 px-4 py-2.5 text-sm text-text shadow-soft backdrop-blur-md transition-all placeholder:text-muted/50 focus:border-primary/60 focus:bg-surface/50 focus:ring-2 focus:ring-primary/20 focus-visible:outline-none"
     @input="emit('update:modelValue', ($event.target as HTMLInputElement).value)"
   />
 </template>

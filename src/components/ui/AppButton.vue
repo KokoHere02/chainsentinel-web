@@ -20,21 +20,21 @@ const props = withDefaults(
 
 const classes = computed(() => {
   const base =
-    'inline-flex items-center justify-center rounded-xl border border-transparent font-medium tracking-[0.01em] transition-[background-color,border-color,color,box-shadow,transform] duration-200 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:ring-2 focus-visible:ring-primary/35 focus-visible:ring-offset-2 focus-visible:ring-offset-background active:translate-y-[1px]'
-  const size = props.size === 'sm' ? 'px-3 py-2 text-xs' : 'px-4 py-2.5 text-sm'
+    'inline-flex items-center justify-center rounded-xl border border-transparent font-semibold tracking-wide transition-all duration-250 disabled:cursor-not-allowed disabled:opacity-40 focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-offset-2 focus-visible:ring-offset-background active:scale-[0.97]'
+  const size = props.size === 'sm' ? 'px-3.5 py-2 text-xs' : 'px-5 py-2.5 text-sm'
   const width = props.block ? 'w-full' : ''
 
   const variants = {
     primary:
-      'border-primary/40 bg-primary text-primary-foreground shadow-[0_12px_24px_hsl(var(--primary)/0.22)] hover:bg-primary/92 hover:shadow-[0_16px_32px_hsl(var(--primary)/0.28)]',
+      'bg-primary text-primary-foreground shadow-[0_8px_20px_hsl(var(--primary)/0.25)] hover:bg-primary/90 hover:-translate-y-0.5 hover:shadow-[0_12px_28px_hsl(var(--primary)/0.35)]',
     secondary:
-      'border-border bg-surface/88 text-text shadow-[inset_0_1px_0_rgba(255,255,255,0.28)] hover:border-border-strong hover:bg-surface-muted/88',
+      'border-border/60 bg-surface/40 text-text backdrop-blur-md hover:border-primary/40 hover:bg-surface/60 hover:text-primary',
     accent:
-      'border-accent/38 bg-accent text-accent-foreground shadow-[0_12px_24px_hsl(var(--accent)/0.2)] hover:bg-accent/90 hover:shadow-[0_16px_32px_hsl(var(--accent)/0.26)]',
+      'bg-accent text-accent-foreground shadow-[0_8px_20px_hsl(var(--accent)/0.2)] hover:bg-accent/90 hover:-translate-y-0.5 hover:shadow-[0_12px_28px_hsl(var(--accent)/0.3)]',
     ghost:
-      'border-transparent bg-transparent text-text hover:border-border/70 hover:bg-surface-muted/72',
+      'text-muted hover:bg-primary/10 hover:text-primary',
     danger:
-      'border-danger/35 bg-danger text-white shadow-[0_12px_24px_hsl(var(--danger)/0.18)] hover:bg-danger/92',
+      'bg-danger text-white shadow-[0_8px_20px_hsl(var(--danger)/0.2)] hover:bg-danger/90 hover:-translate-y-0.5 hover:shadow-[0_12px_28px_hsl(var(--danger)/0.3)]',
   }
 
   return [base, size, width, variants[props.variant]].join(' ').trim()
