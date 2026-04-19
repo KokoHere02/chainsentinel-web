@@ -10,6 +10,42 @@ const props = defineProps<{
 const headers = computed(() =>
   monitorConfigPricePullTargetColumns.map((column) => props.model.t(column.headerKey)),
 )
+
+const isEditing = computed(() => props.model.editingPricePullTargetId !== null)
+const drawerTitle = computed(() =>
+  isEditing.value ? props.model.t('monitorConfig.pricePullTargetUpdate') : props.model.t('monitorConfig.pricePullTargetCreate'),
+)
+const drawerSubtitle = computed(() =>
+  isEditing.value
+    ? props.model.t('monitorConfig.pricePullTargetEditing', { id: props.model.editingPricePullTargetId })
+    : '',
+)
+const drawerSubmitLabel = computed(() => {
+  if (props.model.creatingPricePullTarget) {
+    return isEditing.value
+      ? props.model.t('monitorConfig.pricePullTargetUpdating')
+      : props.model.t('monitorConfig.pricePullTargetCreating')
+  }
+  return isEditing.value
+    ? props.model.t('monitorConfig.pricePullTargetUpdate')
+    : props.model.t('monitorConfig.pricePullTargetCreate')
+})
+
+function getColumnTitle(columnKey: string, item: Record<string, unknown>) {
+  if (columnKey === 'instId') return item.instId as string
+  if (columnKey === 'quoteSymbol') return item.quoteSymbol as string
+  return undefined
+}
+
+function getColumnValue(columnKey: string, item: Record<string, unknown>) {
+  if (columnKey === 'id') return item.id
+  if (columnKey === 'assetId') return item.assetId
+  if (columnKey === 'providerConfigId') return item.providerConfigId
+  if (columnKey === 'instType') return item.instType
+  if (columnKey === 'instId') return item.instId
+  if (columnKey === 'quoteSymbol') return item.quoteSymbol
+  return props.model.getEnabledText(Boolean(item.enabled))
+}
 </script>
 
 <template>
@@ -84,23 +120,9 @@ const headers = computed(() =>
               column.key === 'quoteSymbol' ? 'truncate' : '',
               column.alignClass,
             ]"
-            :title="column.key === 'instId' ? item.instId : column.key === 'quoteSymbol' ? item.quoteSymbol : undefined"
+            :title="getColumnTitle(column.key, item)"
           >
-            {{
-              column.key === 'id'
-                ? item.id
-                : column.key === 'assetId'
-                  ? item.assetId
-                  : column.key === 'providerConfigId'
-                    ? item.providerConfigId
-                    : column.key === 'instType'
-                      ? item.instType
-                      : column.key === 'instId'
-                        ? item.instId
-                        : column.key === 'quoteSymbol'
-                          ? item.quoteSymbol
-                          : model.getEnabledText(item.enabled)
-            }}
+            {{ getColumnValue(column.key, item) }}
           </span>
         </template>
       </div>
@@ -109,25 +131,13 @@ const headers = computed(() =>
 
   <SchemaDrawerForm
     :open="model.priceDrawerOpen"
-    :title="model.editingPricePullTargetId !== null ? model.t('monitorConfig.pricePullTargetUpdate') : model.t('monitorConfig.pricePullTargetCreate')"
-    :subtitle="
-      model.editingPricePullTargetId !== null
-        ? model.t('monitorConfig.pricePullTargetEditing', { id: model.editingPricePullTargetId })
-        : ''
-    "
+    :title="drawerTitle"
+    :subtitle="drawerSubtitle"
     :fields="model.pricePullTargetDrawerSchema"
     :form-value="model.pricePullTargetForm"
     :enabled-options="model.enabledOptions"
     :submitting="model.creatingPricePullTarget"
-    :submit-label="
-      model.creatingPricePullTarget
-        ? model.editingPricePullTargetId !== null
-          ? model.t('monitorConfig.pricePullTargetUpdating')
-          : model.t('monitorConfig.pricePullTargetCreating')
-        : model.editingPricePullTargetId !== null
-          ? model.t('monitorConfig.pricePullTargetUpdate')
-          : model.t('monitorConfig.pricePullTargetCreate')
-    "
+    :submit-label="drawerSubmitLabel"
     :cancel-label="model.t('common.cancel')"
     max-width-class="max-w-[720px]"
     @close="model.closePriceDrawer"

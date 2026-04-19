@@ -8,6 +8,24 @@ const props = defineProps<{
 }>()
 
 const headers = computed(() => monitorConfigTokenColumns.map((column) => props.model.t(column.headerKey)))
+
+function getColumnTitle(columnKey: string, item: Record<string, unknown>) {
+  if (columnKey === 'tokenContract') return item.tokenContract as string
+  if (columnKey === 'symbol') return item.symbol as string
+  return undefined
+}
+
+function getColumnTextClass(columnKey: string) {
+  if (columnKey === 'tokenContract') return 'text-text'
+  return 'text-muted'
+}
+
+function getColumnValue(columnKey: string, item: Record<string, unknown>) {
+  if (columnKey === 'chain') return item.chain
+  if (columnKey === 'tokenContract') return item.tokenContract
+  if (columnKey === 'symbol') return item.symbol
+  return props.model.getEnabledText(Boolean(item.enabled))
+}
 </script>
 
 <template>
@@ -54,20 +72,12 @@ const headers = computed(() => monitorConfigTokenColumns.map((column) => props.m
             class="min-w-0"
             :class="[
               column.key === 'tokenContract' || column.key === 'symbol' ? 'truncate' : '',
-              column.key === 'tokenContract' ? 'text-text' : 'text-muted',
+              getColumnTextClass(column.key),
               column.alignClass,
             ]"
-            :title="column.key === 'tokenContract' ? item.tokenContract : column.key === 'symbol' ? item.symbol : undefined"
+            :title="getColumnTitle(column.key, item)"
           >
-            {{
-              column.key === 'chain'
-                ? item.chain
-                : column.key === 'tokenContract'
-                  ? item.tokenContract
-                  : column.key === 'symbol'
-                    ? item.symbol
-                    : model.getEnabledText(item.enabled)
-            }}
+            {{ getColumnValue(column.key, item) }}
           </span>
         </template>
       </div>

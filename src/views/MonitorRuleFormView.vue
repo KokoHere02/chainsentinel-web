@@ -308,6 +308,15 @@ const requestMethodLabel = computed(() => (isEditMode.value ? 'PUT' : 'POST'))
 const isSaveDisabled = computed(
   () => hasBlockingIssue.value || saveLoading.value,
 )
+const selectedRuleIdText = computed(() => (selectedRule.value?.id ? String(selectedRule.value.id) : null))
+const saveButtonLabel = computed(() => (saveLoading.value ? t('common.saving') : t('common.save')))
+const testSingleButtonLabel = computed(() =>
+  testSingleLoading.value ? t('common.loading') : t('rules.testSingleAction'),
+)
+const testBatchButtonLabel = computed(() =>
+  testBatchLoading.value ? t('common.loading') : t('rules.testBatchAction'),
+)
+const testResultText = computed(() => (testResult.value ? JSON.stringify(testResult.value, null, 2) : '--'))
 const formSnapshot = computed(() =>
   JSON.stringify({
     name: form.name.trim(),
@@ -720,7 +729,7 @@ onBeforeUnmount(() => {
             {{ t('common.cancel') }}
           </AppButton>
           <AppButton :disabled="isSaveDisabled" @click="handleSave">
-            {{ saveLoading ? t('common.saving') : t('common.save') }}
+            {{ saveButtonLabel }}
           </AppButton>
         </div>
       </div>
@@ -736,7 +745,7 @@ onBeforeUnmount(() => {
         :current-type-hint="currentTypeHint"
         :severity-options="severityOptions"
         :enabled-options="enabledOptions"
-        :selected-rule-id="selectedRule?.id ? String(selectedRule.id) : null"
+        :selected-rule-id="selectedRuleIdText"
         @severity-change="handleSeverityModelChange"
         @enabled-change="handleEnabledModelChange"
       />
@@ -803,7 +812,7 @@ onBeforeUnmount(() => {
               />
               <div class="mt-3 flex justify-end">
                 <AppButton :disabled="testSingleLoading || testBatchLoading" @click="handleTestMatchSingle">
-                  {{ testSingleLoading ? t('common.loading') : t('rules.testSingleAction') }}
+                  {{ testSingleButtonLabel }}
                 </AppButton>
               </div>
             </div>
@@ -816,7 +825,7 @@ onBeforeUnmount(() => {
               />
               <div class="mt-3 flex justify-end">
                 <AppButton variant="secondary" :disabled="testSingleLoading || testBatchLoading" @click="handleTestMatchBatch">
-                  {{ testBatchLoading ? t('common.loading') : t('rules.testBatchAction') }}
+                  {{ testBatchButtonLabel }}
                 </AppButton>
               </div>
             </div>
@@ -824,7 +833,7 @@ onBeforeUnmount(() => {
 
           <div>
             <p class="mb-2 text-xs font-medium text-muted">{{ t('rules.testResult') }}</p>
-            <pre class="overflow-auto rounded-xl border border-slate-800 bg-slate-950 p-4 text-xs leading-6 text-slate-100">{{ testResult ? JSON.stringify(testResult, null, 2) : '--' }}</pre>
+            <pre class="overflow-auto rounded-xl border border-slate-800 bg-slate-950 p-4 text-xs leading-6 text-slate-100">{{ testResultText }}</pre>
           </div>
         </div>
       </AppCard>

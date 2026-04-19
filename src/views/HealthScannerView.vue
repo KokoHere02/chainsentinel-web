@@ -97,6 +97,26 @@ const latestExecutedAtText = computed(() => {
   if (latestHistoryItem.value?.executedAt) return formatDateTime(latestHistoryItem.value.executedAt)
   return '--'
 })
+const scannerPrimaryActionLabel = computed(() =>
+  runningScanner.value ? t('healthScanner.running') : t('healthScanner.runNow'),
+)
+const healthStatusClass = computed(() =>
+  health.value ? getHealthStatusClass(health.value.status) : 'text-muted',
+)
+const healthStatusDotClass = computed(() =>
+  health.value ? getHealthStatusClass(health.value.status).replace('text-', 'bg-') : 'bg-muted',
+)
+const healthStatusText = computed(() =>
+  health.value ? formatFallbackValue(health.value.status) : '--',
+)
+const healthStatusInitial = computed(() => healthStatusText.value.slice(0, 1))
+const healthNameText = computed(() =>
+  health.value ? formatFallbackValue(health.value.name) : '--',
+)
+const healthTimeText = computed(() =>
+  health.value ? formatDateTime(health.value.time) : '--',
+)
+const limitedScanHistory = computed(() => scanHistory.value.slice(0, 5))
 
 const summaryItems = computed(() => [
   { key: 'run', label: t('healthScanner.summaryLastRun'), value: latestExecutedAtText.value },
@@ -104,6 +124,50 @@ const summaryItems = computed(() => [
   { key: 'rate', label: t('healthScanner.summarySuccessRate'), value: historySuccessRateText.value },
   { key: 'health', label: t('healthScanner.summaryHealth'), value: health.value ? formatFallbackValue(health.value.status) : '--' },
 ])
+
+const internalActionButtons = computed(() => [
+  { key: 'evaluate', label: t('healthScanner.internalEvaluatePriceRules'), action: runEvaluatePriceRules, loading: evaluatingPriceRules.value },
+  { key: 'failure', label: t('healthScanner.internalFetchFailure'), action: fetchFailureInsights, loading: loadingFailureSummary.value },
+  { key: 'stats', label: t('healthScanner.internalFetchRuleHitStats'), action: fetchRuleHitStatsData, loading: loadingRuleHitStats.value },
+  { key: 'refreshPrice', label: t('healthScanner.internalRefreshPriceConfig'), action: runRefreshPriceConfig, loading: refreshingPriceConfig.value },
+  { key: 'refreshWs', label: t('healthScanner.internalRefreshPriceWsConfig'), action: runRefreshPriceWsConfig, loading: refreshingPriceWsConfig.value },
+])
+
+const dataActionButtons = computed(() => [
+  { key: 'ticks', label: t('healthScanner.internalFetchPriceTicks'), action: fetchPriceTicksData, loading: loadingPriceTicks.value },
+  { key: 'aggregate', label: t('healthScanner.internalFetchPriceAggregate'), action: fetchPriceTickAggregateData, loading: loadingPriceTickAggregate.value },
+  { key: 'ws', label: t('healthScanner.internalFetchPriceWsStatus'), action: fetchPriceWsStatusData, loading: loadingPriceWsStatus.value },
+])
+
+const payloadPanels = computed(() => [
+  { key: 'failureSummary', title: t('healthScanner.internalFailureSummary'), value: failureSummary.value },
+  { key: 'lastFailed', title: t('healthScanner.internalLastFailedAlert'), value: lastFailedAlert.value },
+  { key: 'batchRetry', title: t('healthScanner.internalBatchRetryResult'), value: batchRetryResult.value },
+  { key: 'evaluateResult', title: t('healthScanner.internalPriceEvaluateResult'), value: priceRuleEvaluateResult.value },
+  { key: 'refreshPrice', title: t('healthScanner.internalRefreshPriceResult'), value: priceRuntimeRefreshResult.value },
+])
+const payloadPanelRows = computed(() =>
+  payloadPanels.value.map((panel) => ({
+    ...panel,
+    text: JSON.stringify(panel.value, null, 2),
+  })),
+)
+
+const dataPanelsWithColumns = computed(() =>
+  dataPanels.value.map((panel) => ({
+    ...panel,
+    columns: resolvePanelColumns(panel.key, panel.data),
+    previewRows: panel.data.slice(0, 12),
+  })),
+)
+
+function getTabButtonClass(key: HealthTabKey) {
+  return activeTab.value === key ? 'bg-primary text-white shadow-md' : 'text-muted hover:text-text'
+}
+
+function getActionButtonLabel(loading: boolean, loadingText: string, defaultText: string) {
+  return loading ? loadingText : defaultText
+}
 
 const dataPanels = computed(() => [
   {
@@ -193,8 +257,8 @@ function formatPanelCell(columnKey: string, value: unknown) {
               <div class="absolute inset-4 rounded-full border-b-2 border-accent/30 animate-spin" :style="{ animationDuration: '5s', animationDirection: 'reverse' }"></div>
               <div class="text-center">
                  <p class="text-[10px] font-black text-primary/60 uppercase tracking-widest mb-1">{{ t('healthScanner.healthLabel') }}</p>
-                 <p class="text-3xl font-black" :class="health ? getHealthStatusClass(health.status) : 'text-muted'">
-                    {{ health ? formatFallbackValue(health.status).slice(0, 1) : '--' }}
+                 <p class="text-3xl font-black" :class="healthStatusClass">
+                    {{ healthStatusInitial }}
                  </p>
               </div>
            </div>
@@ -219,7 +283,7 @@ function formatPanelCell(columnKey: string, value: unknown) {
             <span class="text-xs font-bold">{{ t('healthScanner.refreshHealth') }}</span>
           </AppButton>
           <AppButton class="rounded-2xl px-8 shadow-lg shadow-primary/20" :disabled="runningScanner" @click="triggerScanner">
-            <span class="text-xs font-bold">{{ runningScanner ? t('healthScanner.running') : t('healthScanner.runNow') }}</span>
+            <span class="text-xs font-bold">{{ scannerPrimaryActionLabel }}</span>
           </AppButton>
         </div>
       </div>
@@ -231,7 +295,7 @@ function formatPanelCell(columnKey: string, value: unknown) {
         v-for="item in tabItems"
         :key="item.key"
         class="flex-1 py-2.5 rounded-full text-xs font-bold transition-all"
-        :class="activeTab === item.key ? 'bg-primary text-white shadow-md' : 'text-muted hover:text-text'"
+        :class="getTabButtonClass(item.key)"
         @click="setActiveTab(item.key)"
       >
         {{ item.label }}
@@ -262,10 +326,10 @@ function formatPanelCell(columnKey: string, value: unknown) {
                  <p class="text-[10px] font-bold text-muted/60 uppercase">{{ t('healthScanner.times') }}</p>
                  <AppInput v-model="scannerTimesInput" type="number" min="1" class="!bg-transparent border-white/10" :placeholder="t('healthScanner.times')" />
               </div>
-              <div class="flex flex-col gap-2">
-                 <p class="text-[10px] font-bold text-primary italic">{{ t('healthScanner.effectiveTimes', { times: parsedTimes }) }}</p>
+                 <div class="flex flex-col gap-2">
+                     <p class="text-[10px] font-bold text-primary italic">{{ t('healthScanner.effectiveTimes', { times: parsedTimes }) }}</p>
                  <AppButton class="rounded-xl" :disabled="runningScanner" @click="triggerScanner">
-                   {{ runningScanner ? t('healthScanner.running') : t('healthScanner.runNow') }}
+                   {{ scannerPrimaryActionLabel }}
                  </AppButton>
               </div>
             </div>
@@ -282,15 +346,15 @@ function formatPanelCell(columnKey: string, value: unknown) {
                    <div v-else class="flex items-center justify-between">
                       <div class="flex items-center gap-4">
                          <div class="h-10 w-10 rounded-xl bg-primary/10 flex items-center justify-center">
-                            <div class="h-2 w-2 rounded-full" :class="health ? getHealthStatusClass(health.status).replace('text-', 'bg-') : 'bg-muted'"></div>
+                            <div class="h-2 w-2 rounded-full" :class="healthStatusDotClass"></div>
                          </div>
                          <div>
-                            <p class="text-sm font-bold text-text">{{ health ? formatFallbackValue(health.name) : '--' }}</p>
-                            <p class="text-[10px] font-mono text-muted">{{ health ? formatDateTime(health.time) : '--' }}</p>
+                            <p class="text-sm font-bold text-text">{{ healthNameText }}</p>
+                            <p class="text-[10px] font-mono text-muted">{{ healthTimeText }}</p>
                          </div>
                       </div>
-                      <span class="text-xs font-black uppercase tracking-tighter" :class="health ? getHealthStatusClass(health.status) : 'text-muted'">
-                        {{ health ? formatFallbackValue(health.status) : '--' }}
+                      <span class="text-xs font-black uppercase tracking-tighter" :class="healthStatusClass">
+                        {{ healthStatusText }}
                       </span>
                    </div>
                 </div>
@@ -302,7 +366,7 @@ function formatPanelCell(columnKey: string, value: unknown) {
                 </div>
                 <div class="space-y-3">
                    <div v-if="scanHistory.length === 0" class="p-10 text-center"><AppEmptyState :title="t('healthScanner.noHistory')" /></div>
-	                   <div v-for="item in scanHistory.slice(0, 5)" :key="item.id" class="panel-scan-log-item group relative flex items-center gap-4 p-4 rounded-2xl bg-surface/10 border border-transparent hover:border-primary/20 transition-all">
+	                   <div v-for="item in limitedScanHistory" :key="item.id" class="panel-scan-log-item group relative flex items-center gap-4 p-4 rounded-2xl bg-surface/10 border border-transparent hover:border-primary/20 transition-all">
                       <div class="shrink-0 h-2 w-2 rounded-full" :class="getHistoryStatusClass(item).replace('text-', 'bg-')"></div>
                       <div class="flex-1 min-w-0">
                          <div class="flex justify-between">
@@ -323,14 +387,8 @@ function formatPanelCell(columnKey: string, value: unknown) {
             <div class="hud-bracket panel-internal-ops rounded-[2rem] p-8 space-y-6">
                <h4 class="text-xs font-black uppercase tracking-widest text-primary/80">{{ t('healthScanner.internalOps') }}</h4>
                <div class="grid gap-3">
-                  <AppButton v-for="btn in [
-                    { label: t('healthScanner.internalEvaluatePriceRules'), action: runEvaluatePriceRules, loading: evaluatingPriceRules },
-                    { label: t('healthScanner.internalFetchFailure'), action: fetchFailureInsights, loading: loadingFailureSummary },
-                    { label: t('healthScanner.internalFetchRuleHitStats'), action: fetchRuleHitStatsData, loading: loadingRuleHitStats },
-                    { label: t('healthScanner.internalRefreshPriceConfig'), action: runRefreshPriceConfig, loading: refreshingPriceConfig },
-                    { label: t('healthScanner.internalRefreshPriceWsConfig'), action: runRefreshPriceWsConfig, loading: refreshingPriceWsConfig },
-                  ]" :key="btn.label" variant="secondary" class="rounded-xl text-left justify-start border border-border/60 hover:bg-primary/10" :disabled="btn.loading" @click="btn.action">
-                    <span class="text-xs font-bold">{{ btn.loading ? t('common.updating') : btn.label }}</span>
+                  <AppButton v-for="btn in internalActionButtons" :key="btn.key" variant="secondary" class="rounded-xl text-left justify-start border border-border/60 hover:bg-primary/10" :disabled="btn.loading" @click="btn.action">
+                    <span class="text-xs font-bold">{{ getActionButtonLabel(btn.loading, t('common.updating'), btn.label) }}</span>
                   </AppButton>
                </div>
             </div>
@@ -361,15 +419,9 @@ function formatPanelCell(columnKey: string, value: unknown) {
       <!-- JSON Payloads: Grid with terminal look -->
       <template v-else-if="activeTab === 'payloads'">
          <div class="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-            <div v-for="panel in [
-              { title: t('healthScanner.internalFailureSummary'), val: failureSummary },
-              { title: t('healthScanner.internalLastFailedAlert'), val: lastFailedAlert },
-              { title: t('healthScanner.internalBatchRetryResult'), val: batchRetryResult },
-              { title: t('healthScanner.internalPriceEvaluateResult'), val: priceRuleEvaluateResult },
-              { title: t('healthScanner.internalRefreshPriceResult'), val: priceRuntimeRefreshResult },
-	            ]" :key="panel.title" class="hud-bracket panel-payload rounded-2xl p-6 bg-slate-950/40">
+            <div v-for="panel in payloadPanelRows" :key="panel.key" class="hud-bracket panel-payload rounded-2xl p-6 bg-slate-950/40">
                <h5 class="text-[10px] font-black uppercase tracking-widest text-primary/60 mb-4">{{ panel.title }}</h5>
-               <pre class="text-[10px] font-mono text-muted overflow-auto max-h-60 custom-scrollbar">{{ JSON.stringify(panel.val, null, 2) }}</pre>
+               <pre class="text-[10px] font-mono text-muted overflow-auto max-h-60 custom-scrollbar">{{ panel.text }}</pre>
             </div>
          </div>
       </template>
@@ -380,12 +432,8 @@ function formatPanelCell(columnKey: string, value: unknown) {
                <div class="flex items-center justify-between mb-8">
                   <h4 class="text-xs font-black uppercase tracking-widest text-primary/80">{{ t('healthScanner.internalFetchPriceTicks') }}</h4>
                   <div class="flex gap-2">
-                     <AppButton v-for="btn in [
-                       { label: t('healthScanner.internalFetchPriceTicks'), action: fetchPriceTicksData, loading: loadingPriceTicks },
-                       { label: t('healthScanner.internalFetchPriceAggregate'), action: fetchPriceTickAggregateData, loading: loadingPriceTickAggregate },
-                       { label: t('healthScanner.internalFetchPriceWsStatus'), action: fetchPriceWsStatusData, loading: loadingPriceWsStatus },
-                     ]" :key="btn.label" variant="secondary" size="sm" class="rounded-xl" :disabled="btn.loading" @click="btn.action">
-                        {{ btn.loading ? t('common.loading') : btn.label }}
+                     <AppButton v-for="btn in dataActionButtons" :key="btn.key" variant="secondary" size="sm" class="rounded-xl" :disabled="btn.loading" @click="btn.action">
+                        {{ getActionButtonLabel(btn.loading, t('common.loading'), btn.label) }}
                      </AppButton>
                   </div>
                </div>
@@ -398,7 +446,7 @@ function formatPanelCell(columnKey: string, value: unknown) {
             </div>
             
 	            <div class="grid gap-6">
-	               <div v-for="panel in dataPanels" :key="panel.key" class="panel-data-result rounded-3xl border border-border/60 bg-surface/15 p-6 backdrop-blur-md">
+	               <div v-for="panel in dataPanelsWithColumns" :key="panel.key" class="panel-data-result rounded-3xl border border-border/60 bg-surface/15 p-6 backdrop-blur-md">
 	                  <div class="mb-4 flex items-center justify-between border-b border-border/60 pb-3">
 	                     <span class="text-[11px] font-black tracking-wide text-primary">{{ panel.title }}</span>
 	                     <span class="text-[10px] font-mono text-muted">{{ panel.data.length }}</span>
@@ -409,7 +457,7 @@ function formatPanelCell(columnKey: string, value: unknown) {
 	                        <thead>
 	                           <tr class="text-[10px] font-black text-muted/70 uppercase border-b border-border/70">
 	                              <th
-	                                v-for="column in resolvePanelColumns(panel.key, panel.data)"
+	                                v-for="column in panel.columns"
 	                                :key="column"
 	                                class="px-3 pb-3 text-left align-middle"
 	                              >
@@ -418,9 +466,9 @@ function formatPanelCell(columnKey: string, value: unknown) {
 	                           </tr>
 	                        </thead>
 	                        <tbody class="text-xs font-mono">
-	                           <tr v-for="(row, ridx) in panel.data.slice(0, 12)" :key="ridx" class="border-b border-border/50 last:border-0">
+	                           <tr v-for="(row, ridx) in panel.previewRows" :key="ridx" class="border-b border-border/50 last:border-0">
 	                              <td
-	                                v-for="column in resolvePanelColumns(panel.key, panel.data)"
+	                                v-for="column in panel.columns"
 	                                :key="`${ridx}-${column}`"
 	                                class="px-3 py-3 align-middle text-text/85 truncate"
 	                              >

@@ -8,6 +8,24 @@ const props = defineProps<{
 }>()
 
 const headers = computed(() => monitorConfigAddressColumns.map((column) => props.model.t(column.headerKey)))
+
+function getColumnTitle(columnKey: string, item: Record<string, unknown>) {
+  if (columnKey === 'address') return item.address as string
+  if (columnKey === 'tag') return item.tag as string
+  return undefined
+}
+
+function getColumnTextClass(columnKey: string) {
+  if (columnKey === 'address') return 'text-text'
+  return 'text-muted'
+}
+
+function getColumnValue(columnKey: string, item: Record<string, unknown>) {
+  if (columnKey === 'chain') return item.chain
+  if (columnKey === 'address') return item.address
+  if (columnKey === 'tag') return item.tag
+  return props.model.getEnabledText(Boolean(item.enabled))
+}
 </script>
 
 <template>
@@ -57,20 +75,12 @@ const headers = computed(() => monitorConfigAddressColumns.map((column) => props
             class="min-w-0"
             :class="[
               column.key === 'address' || column.key === 'tag' ? 'truncate' : '',
-              column.key === 'address' ? 'text-text' : 'text-muted',
+              getColumnTextClass(column.key),
               column.alignClass,
             ]"
-            :title="column.key === 'address' ? item.address : column.key === 'tag' ? item.tag : undefined"
+            :title="getColumnTitle(column.key, item)"
           >
-            {{
-              column.key === 'chain'
-                ? item.chain
-                : column.key === 'address'
-                  ? item.address
-                  : column.key === 'tag'
-                    ? item.tag
-                    : model.getEnabledText(item.enabled)
-            }}
+            {{ getColumnValue(column.key, item) }}
           </span>
         </template>
       </div>

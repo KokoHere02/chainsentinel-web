@@ -8,6 +8,22 @@ const props = defineProps<{
 }>()
 
 const headers = computed(() => monitorConfigChainColumns.map((column) => props.model.t(column.headerKey)))
+const latestChainIdText = computed(() =>
+  props.model.t('monitorConfig.chainLatest', { value: props.model.latestCreatedChain?.id ?? '--' }),
+)
+
+function getColumnTitle(columnKey: string, item: Record<string, unknown>) {
+  if (columnKey === 'rpcUrl') return item.rpcUrl as string
+  return undefined
+}
+
+function getColumnValue(columnKey: string, item: Record<string, unknown>) {
+  if (columnKey === 'chain') return item.chain
+  if (columnKey === 'network') return item.network
+  if (columnKey === 'rpcUrl') return item.rpcUrl
+  if (columnKey === 'confirmRequired') return item.confirmRequired
+  return props.model.getEnabledText(Boolean(item.enabled))
+}
 </script>
 
 <template>
@@ -40,7 +56,7 @@ const headers = computed(() => monitorConfigChainColumns.map((column) => props.m
       <p v-if="model.chainErrorMessage" class="text-sm text-rose-500">{{ model.chainErrorMessage }}</p>
       <p v-if="model.chainSuccessMessage" class="text-sm text-emerald-500">{{ model.chainSuccessMessage }}</p>
       <p class="text-xs text-muted">
-        {{ model.t('monitorConfig.chainLatest', { value: model.latestCreatedChain?.id ?? '--' }) }}
+        {{ latestChainIdText }}
       </p>
     </div>
   </AppCard>
@@ -82,19 +98,9 @@ const headers = computed(() => monitorConfigChainColumns.map((column) => props.m
             v-else
             class="min-w-0 text-muted"
             :class="[column.key === 'chain' ? 'text-text' : '', column.key === 'rpcUrl' ? 'truncate' : '', column.alignClass]"
-            :title="column.key === 'rpcUrl' ? item.rpcUrl : undefined"
+            :title="getColumnTitle(column.key, item)"
           >
-            {{
-              column.key === 'chain'
-                ? item.chain
-                : column.key === 'network'
-                  ? item.network
-                  : column.key === 'rpcUrl'
-                    ? item.rpcUrl
-                    : column.key === 'confirmRequired'
-                      ? item.confirmRequired
-                      : model.getEnabledText(item.enabled)
-            }}
+            {{ getColumnValue(column.key, item) }}
           </span>
         </template>
       </div>
