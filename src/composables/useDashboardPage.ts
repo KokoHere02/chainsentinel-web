@@ -57,6 +57,7 @@ export function useDashboardPage() {
       ...item,
       title: t(item.title),
       detail: t(item.detail),
+      toneLabel: t(item.toneLabel),
     })),
   )
 

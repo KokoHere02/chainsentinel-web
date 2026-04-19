@@ -17,6 +17,7 @@ export type DashboardRecentEvent = {
   title: string
   detail: string
   tone: string
+  toneLabel: string
 }
 
 export type DashboardRuleCoverage = {
@@ -73,18 +74,21 @@ export const dashboardRecentEvents: DashboardRecentEvent[] = [
     title: 'dashboard.eventSpikeTitle',
     detail: 'dashboard.eventSpikeDetail',
     tone: 'border-rose-500/20 bg-rose-500/10 text-rose-600',
+    toneLabel: 'dashboard.eventToneCritical',
   },
   {
     time: '09:18',
     title: 'dashboard.eventTemplateTitle',
     detail: 'dashboard.eventTemplateDetail',
     tone: 'border-sky-500/20 bg-sky-500/10 text-sky-600',
+    toneLabel: 'dashboard.eventToneInfo',
   },
   {
     time: '08:53',
     title: 'dashboard.eventRetryTitle',
     detail: 'dashboard.eventRetryDetail',
     tone: 'border-emerald-500/20 bg-emerald-500/10 text-emerald-600',
+    toneLabel: 'dashboard.eventToneResolved',
   },
 ]
 

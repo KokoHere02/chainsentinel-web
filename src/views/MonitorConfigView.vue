@@ -1,14 +1,21 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import { computed, ref } from 'vue'
 import {
   AppButton,
   AppCard,
   AppEmptyState,
+  FilterBar,
   AppInput,
   AppLoadingState,
   AppSelect,
   DataTableShell,
 } from '../components/ui'
+import {
+  monitorConfigAddressTableLayout,
+  monitorConfigChainTableLayout,
+  monitorConfigPricePullTargetTableLayout,
+  monitorConfigTokenTableLayout,
+} from '../config/tableColumns'
 import { useMonitorConfigPage } from '../composables/useMonitorConfigPage'
 
 const {
@@ -76,6 +83,12 @@ const tabItems = computed(() => [
   { key: 'price' as const, label: t('monitorConfig.pricePullTargetConfig') },
   { key: 'chain' as const, label: t('monitorConfig.chainConfig') },
 ])
+const addressTableHeaders = computed(() => monitorConfigAddressTableLayout.headerKeys.map((key) => t(key)))
+const tokenTableHeaders = computed(() => monitorConfigTokenTableLayout.headerKeys.map((key) => t(key)))
+const pricePullTargetTableHeaders = computed(() =>
+  monitorConfigPricePullTargetTableLayout.headerKeys.map((key) => t(key)),
+)
+const chainTableHeaders = computed(() => monitorConfigChainTableLayout.headerKeys.map((key) => t(key)))
 
 function setActiveTab(key: MonitorConfigTabKey) {
   activeTab.value = key
@@ -226,23 +239,27 @@ const filteredChains = computed(() => {
       <AppCard>
         <div class="space-y-4">
           <p class="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted">{{ t('monitorConfig.addressConfig') }}</p>
-          <div class="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-            <AppInput v-model="addressFilters.q" type="text" :placeholder="t('monitorConfig.keyword')" />
-            <AppInput v-model="addressFilters.chain" type="text" :placeholder="t('monitorConfig.addressChain')" />
-            <AppSelect v-model="addressFilters.enabled" :options="enabledFilterOptions" />
-            <AppInput v-model="addressFilters.limit" type="number" min="1" :placeholder="t('monitorConfig.limit')" />
-          </div>
-          <div class="flex flex-wrap gap-4">
-            <AppButton :disabled="loadingAddresses" @click="fetchAddresses(false)">
-              {{ t('common.search') }}
-            </AppButton>
-            <AppButton variant="accent" :disabled="loadingAddresses" @click="fetchAddresses(true)">
-              {{ t('monitorConfig.searchExact') }}
-            </AppButton>
-            <AppButton variant="secondary" class="border-primary/45 bg-primary/12 text-primary hover:bg-primary/16" @click="openAddressCreateDrawer">
-              {{ t('common.create') }}
-            </AppButton>
-          </div>
+          <FilterBar>
+            <template #filters>
+              <div class="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+                <AppInput v-model="addressFilters.q" type="text" :placeholder="t('monitorConfig.keyword')" />
+                <AppInput v-model="addressFilters.chain" type="text" :placeholder="t('monitorConfig.addressChain')" />
+                <AppSelect v-model="addressFilters.enabled" :options="enabledFilterOptions" />
+                <AppInput v-model="addressFilters.limit" type="number" min="1" :placeholder="t('monitorConfig.limit')" />
+              </div>
+            </template>
+            <template #actions>
+              <AppButton :disabled="loadingAddresses" @click="fetchAddresses(false)">
+                {{ t('common.search') }}
+              </AppButton>
+              <AppButton variant="accent" :disabled="loadingAddresses" @click="fetchAddresses(true)">
+                {{ t('monitorConfig.searchExact') }}
+              </AppButton>
+              <AppButton variant="secondary" class="border-primary/45 bg-primary/12 text-primary hover:bg-primary/16" @click="openAddressCreateDrawer">
+                {{ t('common.create') }}
+              </AppButton>
+            </template>
+          </FilterBar>
           <p v-if="addressErrorMessage" class="text-sm text-rose-500">{{ addressErrorMessage }}</p>
           <p v-if="addressSuccessMessage" class="text-sm text-emerald-500">{{ addressSuccessMessage }}</p>
         </div>
@@ -250,9 +267,8 @@ const filteredChains = computed(() => {
 
       <div class="overflow-x-auto">
         <DataTableShell
-         
-          columns-class="grid min-w-[620px] grid-cols-[100px_minmax(260px,1fr)_140px_100px]"
-          :headers="[t('monitorConfig.chainName'), t('monitorConfig.addressValue'), t('monitorConfig.addressTag'), t('monitorConfig.chainEnabled')]"
+          :columns-class="monitorConfigAddressTableLayout.columnsClass"
+          :headers="addressTableHeaders"
         >
           <AppLoadingState v-if="loadingAddresses" :label="t('common.loading')" />
           <AppEmptyState v-else-if="addresses.length === 0" :title="t('monitorConfig.addressEmpty')" />
@@ -260,7 +276,7 @@ const filteredChains = computed(() => {
             <div
               v-for="item in addresses"
               :key="item.id"
-              class="grid min-w-[620px] grid-cols-[100px_minmax(260px,1fr)_140px_100px] gap-4 border-b border-border/60 px-5 py-4 text-sm last:border-b-0"
+              :class="monitorConfigAddressTableLayout.rowClass"
             >
               <span class="text-muted">{{ item.chain }}</span>
               <span class="truncate text-text" :title="item.address">{{ item.address }}</span>
@@ -332,20 +348,24 @@ const filteredChains = computed(() => {
       <AppCard>
         <div class="space-y-4">
           <p class="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted">{{ t('monitorConfig.tokenConfig') }}</p>
-          <div class="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-            <AppInput v-model="tokenFilters.q" type="text" :placeholder="t('monitorConfig.keyword')" />
-            <AppInput v-model="tokenFilters.chain" type="text" :placeholder="t('monitorConfig.tokenChain')" />
-            <AppSelect v-model="tokenFilters.enabled" :options="enabledFilterOptions" />
-            <AppInput v-model="tokenFilters.limit" type="number" min="1" :placeholder="t('monitorConfig.limit')" />
-          </div>
-          <div class="flex flex-wrap gap-4">
-            <AppButton :disabled="loadingTokens" @click="fetchTokens">
-              {{ t('common.search') }}
-            </AppButton>
-            <AppButton variant="secondary" class="border-primary/45 bg-primary/12 text-primary hover:bg-primary/16" @click="openTokenCreateDrawer">
-              {{ t('common.create') }}
-            </AppButton>
-          </div>
+          <FilterBar>
+            <template #filters>
+              <div class="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+                <AppInput v-model="tokenFilters.q" type="text" :placeholder="t('monitorConfig.keyword')" />
+                <AppInput v-model="tokenFilters.chain" type="text" :placeholder="t('monitorConfig.tokenChain')" />
+                <AppSelect v-model="tokenFilters.enabled" :options="enabledFilterOptions" />
+                <AppInput v-model="tokenFilters.limit" type="number" min="1" :placeholder="t('monitorConfig.limit')" />
+              </div>
+            </template>
+            <template #actions>
+              <AppButton :disabled="loadingTokens" @click="fetchTokens">
+                {{ t('common.search') }}
+              </AppButton>
+              <AppButton variant="secondary" class="border-primary/45 bg-primary/12 text-primary hover:bg-primary/16" @click="openTokenCreateDrawer">
+                {{ t('common.create') }}
+              </AppButton>
+            </template>
+          </FilterBar>
           <p v-if="tokenErrorMessage" class="text-sm text-rose-500">{{ tokenErrorMessage }}</p>
           <p v-if="tokenSuccessMessage" class="text-sm text-emerald-500">{{ tokenSuccessMessage }}</p>
         </div>
@@ -353,9 +373,8 @@ const filteredChains = computed(() => {
 
       <div class="overflow-x-auto">
         <DataTableShell
-         
-          columns-class="grid min-w-[620px] grid-cols-[100px_minmax(260px,1fr)_120px_100px]"
-          :headers="[t('monitorConfig.chainName'), t('monitorConfig.tokenContract'), t('monitorConfig.tokenSymbol'), t('monitorConfig.chainEnabled')]"
+          :columns-class="monitorConfigTokenTableLayout.columnsClass"
+          :headers="tokenTableHeaders"
         >
           <AppLoadingState v-if="loadingTokens" :label="t('common.loading')" />
           <AppEmptyState v-else-if="tokens.length === 0" :title="t('monitorConfig.tokenEmpty')" />
@@ -363,7 +382,7 @@ const filteredChains = computed(() => {
             <div
               v-for="item in tokens"
               :key="item.id"
-              class="grid min-w-[620px] grid-cols-[100px_minmax(260px,1fr)_120px_100px] gap-4 border-b border-border/60 px-5 py-4 text-sm last:border-b-0"
+              :class="monitorConfigTokenTableLayout.rowClass"
             >
               <span class="text-muted">{{ item.chain }}</span>
               <span class="truncate text-text" :title="item.tokenContract">{{ item.tokenContract }}</span>
@@ -435,24 +454,28 @@ const filteredChains = computed(() => {
       <AppCard>
         <div class="space-y-4">
           <p class="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted">{{ t('monitorConfig.pricePullTargetConfig') }}</p>
-          <div class="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-            <AppInput v-model="pricePullTargetFilters.q" type="text" :placeholder="t('monitorConfig.keyword')" />
-            <AppInput v-model="pricePullTargetFilters.chain" type="text" :placeholder="t('monitorConfig.pricePullTargetProviderConfigId')" />
-            <AppSelect v-model="pricePullTargetFilters.enabled" :options="enabledFilterOptions" />
-            <AppInput v-model="pricePullTargetFilters.limit" type="number" min="1" :placeholder="t('monitorConfig.limit')" />
-          </div>
-          <div class="flex flex-wrap gap-4">
-            <AppButton :disabled="loadingPricePullTargets" @click="fetchPricePullTargets">
-              {{ t('common.search') }}
-            </AppButton>
-            <AppButton
-              variant="secondary"
-              class="border-primary/45 bg-primary/12 text-primary hover:bg-primary/16"
-              @click="openPriceCreateDrawer"
-            >
-              {{ t('common.create') }}
-            </AppButton>
-          </div>
+          <FilterBar>
+            <template #filters>
+              <div class="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+                <AppInput v-model="pricePullTargetFilters.q" type="text" :placeholder="t('monitorConfig.keyword')" />
+                <AppInput v-model="pricePullTargetFilters.chain" type="text" :placeholder="t('monitorConfig.pricePullTargetProviderConfigId')" />
+                <AppSelect v-model="pricePullTargetFilters.enabled" :options="enabledFilterOptions" />
+                <AppInput v-model="pricePullTargetFilters.limit" type="number" min="1" :placeholder="t('monitorConfig.limit')" />
+              </div>
+            </template>
+            <template #actions>
+              <AppButton :disabled="loadingPricePullTargets" @click="fetchPricePullTargets">
+                {{ t('common.search') }}
+              </AppButton>
+              <AppButton
+                variant="secondary"
+                class="border-primary/45 bg-primary/12 text-primary hover:bg-primary/16"
+                @click="openPriceCreateDrawer"
+              >
+                {{ t('common.create') }}
+              </AppButton>
+            </template>
+          </FilterBar>
           <p v-if="pricePullTargetErrorMessage" class="text-sm text-rose-500">{{ pricePullTargetErrorMessage }}</p>
           <p v-if="pricePullTargetSuccessMessage" class="text-sm text-emerald-500">{{ pricePullTargetSuccessMessage }}</p>
         </div>
@@ -460,18 +483,8 @@ const filteredChains = computed(() => {
 
       <div class="overflow-x-auto">
         <DataTableShell
-         
-          columns-class="grid min-w-[930px] grid-cols-[70px_90px_100px_120px_160px_110px_90px_190px]"
-          :headers="[
-            'ID',
-            t('monitorConfig.pricePullTargetAssetId'),
-            t('monitorConfig.pricePullTargetProviderConfigId'),
-            t('monitorConfig.pricePullTargetInstType'),
-            t('monitorConfig.pricePullTargetInstId'),
-            t('monitorConfig.pricePullTargetQuoteSymbol'),
-            t('monitorConfig.chainEnabled'),
-            t('alerts.action'),
-          ]"
+          :columns-class="monitorConfigPricePullTargetTableLayout.columnsClass"
+          :headers="pricePullTargetTableHeaders"
         >
           <AppLoadingState v-if="loadingPricePullTargets" :label="t('common.loading')" />
           <AppEmptyState v-else-if="pricePullTargets.length === 0" :title="t('monitorConfig.pricePullTargetEmpty')" />
@@ -479,7 +492,7 @@ const filteredChains = computed(() => {
             <div
               v-for="item in pricePullTargets"
               :key="item.id"
-              class="grid min-w-[930px] grid-cols-[70px_90px_100px_120px_160px_110px_90px_190px] items-center gap-4 border-b border-border/60 px-5 py-4 text-sm transition-colors hover:bg-surface-muted/40 last:border-b-0"
+              :class="monitorConfigPricePullTargetTableLayout.rowClass"
             >
               <span class="text-muted">{{ item.id }}</span>
               <span class="text-muted">{{ item.assetId }}</span>
@@ -601,20 +614,26 @@ const filteredChains = computed(() => {
         <div class="space-y-4">
           <p class="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted">{{ t('monitorConfig.chainConfig') }}</p>
           <p class="text-sm text-muted">{{ t('monitorConfig.chainConfigHint') }}</p>
-          <div class="grid gap-3 md:grid-cols-[minmax(220px,1fr)_180px_auto_auto]">
-            <AppInput
-              v-model="chainFilterDraft.keyword"
-              type="text"
-              :placeholder="`${t('monitorConfig.keyword')}（${t('monitorConfig.chainName')} / ${t('monitorConfig.chainNetwork')} / RPC）`"
-            />
-            <AppSelect v-model="chainFilterDraft.enabled" :options="enabledFilterOptions" />
-            <AppButton @click="applyChainFilter">
-              {{ t('common.search') }}
-            </AppButton>
-            <AppButton variant="secondary" @click="resetChainFilter">
-              {{ t('common.reset') }}
-            </AppButton>
-          </div>
+          <FilterBar>
+            <template #filters>
+              <div class="grid gap-3 md:grid-cols-[minmax(220px,1fr)_180px]">
+                <AppInput
+                  v-model="chainFilterDraft.keyword"
+                  type="text"
+                  :placeholder="`${t('monitorConfig.keyword')} (${t('monitorConfig.chainName')} / ${t('monitorConfig.chainNetwork')} / RPC)`"
+                />
+                <AppSelect v-model="chainFilterDraft.enabled" :options="enabledFilterOptions" />
+              </div>
+            </template>
+            <template #actions>
+              <AppButton @click="applyChainFilter">
+                {{ t('common.search') }}
+              </AppButton>
+              <AppButton variant="secondary" @click="resetChainFilter">
+                {{ t('common.reset') }}
+              </AppButton>
+            </template>
+          </FilterBar>
           <div class="flex flex-wrap gap-4">
             <AppButton :disabled="loadingChains" @click="fetchChains">
               {{ t('monitorConfig.chainListRefresh') }}
@@ -633,16 +652,8 @@ const filteredChains = computed(() => {
 
       <div class="overflow-x-auto">
         <DataTableShell
-         
-          columns-class="grid min-w-[920px] grid-cols-[100px_120px_minmax(220px,1fr)_120px_100px_220px]"
-          :headers="[
-            t('monitorConfig.chainName'),
-            t('monitorConfig.chainNetwork'),
-            t('monitorConfig.chainRpcUrl'),
-            t('monitorConfig.chainConfirmRequired'),
-            t('monitorConfig.chainEnabled'),
-            t('alerts.action'),
-          ]"
+          :columns-class="monitorConfigChainTableLayout.columnsClass"
+          :headers="chainTableHeaders"
         >
           <AppLoadingState v-if="loadingChains" :label="t('common.loading')" />
           <AppEmptyState v-else-if="filteredChains.length === 0" :title="t('monitorConfig.chainEmpty')" />
@@ -650,7 +661,7 @@ const filteredChains = computed(() => {
             <div
               v-for="item in filteredChains"
               :key="item.id"
-              class="grid min-w-[920px] grid-cols-[100px_120px_minmax(220px,1fr)_120px_100px_220px] gap-4 border-b border-border/60 px-5 py-4 text-sm last:border-b-0"
+              :class="monitorConfigChainTableLayout.rowClass"
             >
               <span class="text-text">{{ item.chain }}</span>
               <span class="text-muted">{{ item.network }}</span>

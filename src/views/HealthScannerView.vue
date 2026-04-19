@@ -3,14 +3,12 @@ import { computed, ref } from 'vue'
 import {
   AppAlert,
   AppButton,
-  AppCard,
-  DataTableShell,
   AppEmptyState,
   AppLoadingState,
   AppSelect,
   AppInput,
-  JsonPreviewPanel,
 } from '../components/ui'
+import { healthScannerPanelColumnOrder } from '../config/tableColumns'
 import { useHealthScannerPage } from '../composables/useHealthScannerPage'
 
 const {
@@ -38,13 +36,10 @@ const {
   lastFailedAlert,
   batchRetryResult,
   priceRuntimeRefreshResult,
-  priceWsRuntimeRefreshResult,
   priceRuleEvaluateResult,
-  ruleHitStats,
   priceTicks,
   priceTickAggregate,
   priceWsStatus,
-  retryInternalAlertResult,
   scannerMode,
   scannerTimesInput,
   retryFailedLimitInput,
@@ -52,8 +47,6 @@ const {
   priceQueryForm,
   scannerModeOptions,
   parsedTimes,
-  parsedRetryFailedLimit,
-  parsedRetryInternalAlertId,
   fetchHealthStatus,
   triggerScanner,
   runRefreshPriceConfig,
@@ -67,7 +60,6 @@ const {
   fetchPriceTickAggregateData,
   fetchPriceWsStatusData,
   getHealthStatusClass,
-  getHistoryStatusText,
   getHistoryStatusClass,
   getHistoryModeText,
   getHistoryDetailText,
@@ -93,7 +85,6 @@ function setActiveTab(key: HealthTabKey) {
 const latestHistoryItem = computed(() => scanHistory.value[0] ?? null)
 const totalHistoryCount = computed(() => scanHistory.value.length)
 const successHistoryCount = computed(() => scanHistory.value.filter((item) => item.success).length)
-const failedHistoryCount = computed(() => totalHistoryCount.value - successHistoryCount.value)
 const historySuccessRateText = computed(() => {
   if (totalHistoryCount.value === 0) return '--'
   const rate = (successHistoryCount.value / totalHistoryCount.value) * 100
@@ -104,359 +95,393 @@ const latestExecutedAtText = computed(() => {
   if (latestHistoryItem.value?.executedAt) return formatDateTime(latestHistoryItem.value.executedAt)
   return '--'
 })
+
+const summaryItems = computed(() => [
+  { key: 'run', label: t('healthScanner.summaryLastRun'), value: latestExecutedAtText.value },
+  { key: 'total', label: t('healthScanner.summaryTotalRuns'), value: String(totalHistoryCount.value) },
+  { key: 'rate', label: t('healthScanner.summarySuccessRate'), value: historySuccessRateText.value },
+  { key: 'health', label: t('healthScanner.summaryHealth'), value: health.value ? formatFallbackValue(health.value.status) : '--' },
+])
+
+const dataPanels = computed(() => [
+  {
+    key: 'ticks',
+    title: t('healthScanner.internalFetchPriceTicks'),
+    data: priceTicks.value as Array<Record<string, unknown>>,
+    emptyText: t('healthScanner.internalPriceTicksEmpty'),
+  },
+  {
+    key: 'aggregate',
+    title: t('healthScanner.internalFetchPriceAggregate'),
+    data: priceTickAggregate.value as Array<Record<string, unknown>>,
+    emptyText: t('healthScanner.internalPriceAggregateEmpty'),
+  },
+  {
+    key: 'ws',
+    title: t('healthScanner.internalFetchPriceWsStatus'),
+    data: priceWsStatus.value as Array<Record<string, unknown>>,
+    emptyText: t('healthScanner.internalPriceWsStatusEmpty'),
+  },
+])
+
+function resolvePanelColumns(panelKey: string, rows: Array<Record<string, unknown>>) {
+  const first = rows[0]
+  if (!first) return [] as string[]
+  const keys = Object.keys(first)
+  const preferred = healthScannerPanelColumnOrder[panelKey as keyof typeof healthScannerPanelColumnOrder] ?? []
+  const ordered = preferred.filter((key) => keys.includes(key))
+  const tail = keys.filter((key) => !ordered.includes(key))
+  return [...ordered, ...tail].slice(0, 8)
+}
+
+const dataColumnLabelMap: Record<string, string> = {
+  'ticks.id': 'healthScanner.dataColumns.id',
+  'ticks.providerName': 'healthScanner.dataColumns.providerName',
+  'ticks.instType': 'healthScanner.dataColumns.instType',
+  'ticks.instId': 'healthScanner.dataColumns.instId',
+  'ticks.baseSymbol': 'healthScanner.dataColumns.baseSymbol',
+  'ticks.quoteSymbol': 'healthScanner.dataColumns.quoteSymbol',
+  'ticks.price': 'healthScanner.dataColumns.price',
+  'ticks.quoteTs': 'healthScanner.dataColumns.quoteTs',
+  'ticks.ingestedAt': 'healthScanner.dataColumns.ingestedAt',
+  'aggregate.bucketStartTs': 'healthScanner.dataColumns.bucketStartTs',
+  'aggregate.last': 'healthScanner.dataColumns.last',
+  'aggregate.min': 'healthScanner.dataColumns.min',
+  'aggregate.max': 'healthScanner.dataColumns.max',
+  'aggregate.count': 'healthScanner.dataColumns.count',
+  'ws.provider': 'healthScanner.dataColumns.provider',
+  'ws.started': 'healthScanner.dataColumns.started',
+  'ws.connected': 'healthScanner.dataColumns.connected',
+  'ws.reconnectScheduled': 'healthScanner.dataColumns.reconnectScheduled',
+  'ws.reconnectAttempts': 'healthScanner.dataColumns.reconnectAttempts',
+  'ws.lastReconnectReason': 'healthScanner.dataColumns.lastReconnectReason',
+  'ws.lastReconnectAt': 'healthScanner.dataColumns.lastReconnectAt',
+  'ws.lastErrorType': 'healthScanner.dataColumns.lastErrorType',
+  'ws.lastErrorMessage': 'healthScanner.dataColumns.lastErrorMessage',
+  'ws.lastErrorAt': 'healthScanner.dataColumns.lastErrorAt',
+  'ws.lastResubscribeCount': 'healthScanner.dataColumns.lastResubscribeCount',
+  'ws.lastResubscribeAt': 'healthScanner.dataColumns.lastResubscribeAt',
+  'ws.cachedQueryCount': 'healthScanner.dataColumns.cachedQueryCount',
+}
+
+function getDataColumnLabel(panelKey: string, columnKey: string) {
+  const i18nKey = dataColumnLabelMap[`${panelKey}.${columnKey}`]
+  return i18nKey ? t(i18nKey) : columnKey
+}
+
+function formatPanelCell(columnKey: string, value: unknown) {
+  if (value === null || value === undefined || value === '') return '--'
+  const key = columnKey.toLowerCase()
+  if (typeof value === 'boolean') return value ? t('common.enabled') : t('common.disabled')
+  if (key.includes('time') || key.endsWith('at') || key.endsWith('ts')) return formatDateTime(value)
+  return String(value)
+}
 </script>
 
 <template>
-  <section class="space-y-6">
-    <AppCard class="overflow-hidden">
-      <div class="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-        <div class="max-w-3xl">
-          <p class="text-[11px] font-semibold uppercase tracking-[0.22em] text-primary/80">{{ t('healthScanner.eyebrow') }}</p>
-          <h2 class="mt-3 text-3xl font-semibold tracking-[-0.04em] text-text">{{ t('healthScanner.title') }}</h2>
-          <p class="mt-3 text-sm leading-6 text-muted">{{ t('healthScanner.description') }}</p>
+  <section class="health-scanner space-y-10 pb-10">
+    <!-- Immersive Diagnostic Header -->
+    <header class="relative overflow-hidden rounded-[2.5rem] border border-primary/35 bg-surface/10 p-10 backdrop-blur-3xl cyber-grid">
+      <div class="scanline"></div>
+      <div class="relative z-10 flex flex-col gap-10 lg:flex-row lg:items-center">
+        <!-- Diagnostic Radar/Circle -->
+        <div class="shrink-0 relative flex items-center justify-center">
+           <div class="h-48 w-48 rounded-full border-2 border-primary/20 flex items-center justify-center">
+              <div class="absolute inset-0 rounded-full border-t-2 border-primary animate-spin" :style="{ animationDuration: '3s' }"></div>
+              <div class="absolute inset-4 rounded-full border-b-2 border-accent/30 animate-spin" :style="{ animationDuration: '5s', animationDirection: 'reverse' }"></div>
+              <div class="text-center">
+                 <p class="text-[10px] font-black text-primary/60 uppercase tracking-widest mb-1">{{ t('healthScanner.healthLabel') }}</p>
+                 <p class="text-3xl font-black" :class="health ? getHealthStatusClass(health.status) : 'text-muted'">
+                    {{ health ? formatFallbackValue(health.status).slice(0, 1) : '--' }}
+                 </p>
+              </div>
+           </div>
         </div>
-        <div class="flex flex-wrap gap-2">
-          <AppButton variant="secondary" :disabled="loadingHealth" @click="fetchHealthStatus">
-            {{ t('healthScanner.refreshHealth') }}
+
+        <div class="flex-1">
+          <div class="flex items-center gap-3 mb-4">
+             <div class="h-[1px] w-8 bg-primary/40"></div>
+             <span class="text-[10px] font-black uppercase tracking-[0.4em] text-primary">{{ t('healthScanner.eyebrow') }}</span>
+          </div>
+          <h2 class="text-5xl font-black tracking-tighter text-text">{{ t('healthScanner.title') }}</h2>
+	          <div class="mt-8 grid grid-cols-2 md:grid-cols-4 gap-6">
+	             <div v-for="item in summaryItems" :key="item.key" class="hud-bracket p-4 rounded-2xl">
+	                <p class="text-[10px] font-bold text-muted/60 uppercase tracking-wider">{{ item.label }}</p>
+	                <p class="mt-1 text-lg font-black text-text truncate">{{ item.value }}</p>
+	             </div>
+	          </div>
+        </div>
+
+        <div class="shrink-0 flex flex-col gap-3">
+          <AppButton variant="ghost" class="rounded-2xl border border-border/70 px-8 hover:bg-surface-muted/60" :disabled="loadingHealth" @click="fetchHealthStatus">
+            <span class="text-xs font-bold">{{ t('healthScanner.refreshHealth') }}</span>
           </AppButton>
-          <AppButton :disabled="runningScanner" @click="triggerScanner">
-            {{ runningScanner ? t('healthScanner.running') : t('healthScanner.runNow') }}
+          <AppButton class="rounded-2xl px-8 shadow-lg shadow-primary/20" :disabled="runningScanner" @click="triggerScanner">
+            <span class="text-xs font-bold">{{ runningScanner ? t('healthScanner.running') : t('healthScanner.runNow') }}</span>
           </AppButton>
         </div>
       </div>
-      <div class="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <div class="rounded-[1rem] border border-border/80 bg-surface-muted/70 p-4">
-          <p class="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted">{{ t('healthScanner.healthLabel') }}</p>
-          <p class="mt-2 text-lg font-semibold" :class="health ? getHealthStatusClass(health.status) : 'text-muted'">
-            {{ health ? formatFallbackValue(health.status) : '--' }}
-          </p>
-          <p class="mt-1 text-xs text-muted">{{ t('healthScanner.healthHint') }}</p>
-        </div>
-        <div class="rounded-[1rem] border border-border/80 bg-surface-muted/70 p-4">
-          <p class="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted">{{ t('healthScanner.lastRunLabel') }}</p>
-          <p class="mt-2 text-lg font-semibold text-text">{{ latestExecutedAtText }}</p>
-          <p class="mt-1 text-xs text-muted">{{ t('healthScanner.lastRunHint') }}</p>
-        </div>
-        <div class="rounded-[1rem] border border-border/80 bg-surface-muted/70 p-4">
-          <p class="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted">{{ t('common.total') }}</p>
-          <p class="mt-2 text-lg font-semibold text-text">{{ totalHistoryCount }}</p>
-          <p class="mt-1 text-xs text-muted">{{ t('healthScanner.noHistory') }}</p>
-        </div>
-        <div class="rounded-[1rem] border border-border/80 bg-surface-muted/70 p-4">
-          <p class="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted">{{ t('healthScanner.historyResult') }}</p>
-          <p class="mt-2 text-lg font-semibold text-emerald-600">{{ historySuccessRateText }}</p>
-          <p class="mt-1 text-xs text-muted">
-            {{ t('healthScanner.historySuccess') }} {{ successHistoryCount }} / {{ t('healthScanner.historyFailed') }} {{ failedHistoryCount }}
-          </p>
-        </div>
-      </div>
-    </AppCard>
+    </header>
 
-    <AppAlert v-if="errorMessage">{{ errorMessage }}</AppAlert>
-    <AppAlert v-if="successMessage" variant="info">{{ successMessage }}</AppAlert>
+    <!-- Content Navigator -->
+    <nav class="flex justify-center p-1 rounded-full bg-surface/20 border border-border/60 backdrop-blur-xl max-w-2xl mx-auto">
+      <button
+        v-for="item in tabItems"
+        :key="item.key"
+        class="flex-1 py-2.5 rounded-full text-xs font-bold transition-all"
+        :class="activeTab === item.key ? 'bg-primary text-white shadow-md' : 'text-muted hover:text-text'"
+        @click="setActiveTab(item.key)"
+      >
+        {{ item.label }}
+      </button>
+    </nav>
 
-    <AppCard>
-      <div class="flex flex-wrap gap-2">
-        <AppButton
-          v-for="item in tabItems"
-          :key="item.key"
-          :variant="activeTab === item.key ? 'primary' : 'secondary'"
-          size="sm"
-          @click="setActiveTab(item.key)"
-        >
-          {{ item.label }}
-        </AppButton>
-      </div>
-    </AppCard>
+	    <AppAlert v-if="errorMessage" variant="error" class="rounded-2xl">{{ errorMessage }}</AppAlert>
+	    <AppAlert v-if="successMessage" variant="info" class="rounded-2xl">{{ successMessage }}</AppAlert>
+	    <AppAlert v-if="internalErrorMessage" variant="error" class="rounded-2xl">{{ internalErrorMessage }}</AppAlert>
+	    <AppAlert v-if="internalSuccessMessage" variant="info" class="rounded-2xl">{{ internalSuccessMessage }}</AppAlert>
 
-    <template v-if="activeTab === 'scanner'">
-      <AppCard>
-        <div class="space-y-4">
-          <div>
-            <p class="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted">{{ t('healthScanner.runConfig') }}</p>
-            <p class="mt-2 text-sm text-muted">{{ t('healthScanner.runConfigHint') }}</p>
-          </div>
-          <div class="grid gap-3 sm:grid-cols-2">
-            <AppSelect :model-value="scannerMode" :options="scannerModeOptions" @update:model-value="onScannerModeModelChange" />
-            <AppInput v-model="scannerTimesInput" type="number" min="1" :placeholder="t('healthScanner.times')" />
-          </div>
-          <div class="flex flex-wrap gap-2">
-            <AppButton :disabled="runningScanner" @click="triggerScanner">
-              {{ runningScanner ? t('healthScanner.running') : t('healthScanner.runNow') }}
-            </AppButton>
-            <AppButton variant="secondary" :disabled="loadingHealth" @click="fetchHealthStatus">
-              {{ t('healthScanner.refreshHealth') }}
-            </AppButton>
-          </div>
-          <p class="text-xs text-muted">{{ t('healthScanner.effectiveTimes', { times: parsedTimes }) }}</p>
-        </div>
-      </AppCard>
-
-      <div class="grid gap-4 xl:grid-cols-2">
-        <div class="overflow-x-auto">
-          <DataTableShell
-            columns-class="grid min-w-[640px] grid-cols-[180px_160px_1fr]"
-            :headers="[t('healthScanner.item'), t('healthScanner.status'), t('healthScanner.time')]"
-          >
-            <AppLoadingState v-if="loadingHealth && !health" :label="t('healthScanner.loadingHealth')" />
-            <div
-              v-else
-              class="grid min-w-[640px] grid-cols-[180px_160px_1fr] gap-4 border-b border-border/60 px-5 py-4 text-sm last:border-b-0"
-            >
-              <span class="text-text">{{ health ? formatFallbackValue(health.name) : '--' }}</span>
-              <span class="font-medium" :class="health ? getHealthStatusClass(health.status) : 'text-muted'">
-                {{ health ? formatFallbackValue(health.status) : '--' }}
-              </span>
-              <span class="text-muted">{{ health ? formatDateTime(health.time) : '--' }}</span>
+    <!-- Tab Sections: Borderless HUD style -->
+    <div class="relative">
+      <template v-if="activeTab === 'scanner'">
+        <div class="grid gap-8">
+          <!-- Configuration Console -->
+          <div class="hud-bracket panel-scanner-control rounded-[2rem] p-8">
+            <div class="flex items-center gap-4 mb-8">
+               <div class="h-6 w-1 bg-primary"></div>
+               <h3 class="text-lg font-black text-text uppercase tracking-tight">{{ t('healthScanner.runConfig') }}</h3>
             </div>
-          </DataTableShell>
-        </div>
-
-        <div class="overflow-x-auto">
-          <DataTableShell
-            columns-class="grid min-w-[980px] grid-cols-[220px_160px_100px_120px_minmax(280px,1fr)]"
-            :headers="[
-              t('healthScanner.historyTime'),
-              t('healthScanner.historyMode'),
-              t('healthScanner.historyTimes'),
-              t('healthScanner.historyResult'),
-              t('healthScanner.historyDetail'),
-            ]"
-          >
-            <AppEmptyState v-if="scanHistory.length === 0" :title="t('healthScanner.noHistory')" />
-            <template v-else>
-              <div
-                v-for="item in scanHistory"
-                :key="item.id"
-                class="grid min-w-[980px] grid-cols-[220px_160px_100px_120px_minmax(280px,1fr)] gap-4 border-b border-border/60 px-5 py-4 text-sm last:border-b-0"
-              >
-                <span class="text-muted">{{ formatDateTime(item.executedAt) }}</span>
-                <span class="text-text">{{ getHistoryModeText(item.mode) }}</span>
-                <span class="text-muted">{{ item.times }}</span>
-                <span class="font-medium" :class="getHistoryStatusClass(item)">{{ getHistoryStatusText(item) }}</span>
-                <span class="text-muted">{{ getHistoryDetailText(item) }}</span>
+            <div class="grid gap-6 md:grid-cols-3 items-end">
+              <div class="space-y-2">
+                 <p class="text-[10px] font-bold text-muted/60 uppercase">{{ t('healthScanner.historyMode') }}</p>
+                 <AppSelect :model-value="scannerMode" :options="scannerModeOptions" class="!bg-transparent border-white/10" @update:model-value="onScannerModeModelChange" />
               </div>
-            </template>
-          </DataTableShell>
-        </div>
-      </div>
-    </template>
-
-    <template v-else-if="activeTab === 'internal'">
-      <AppCard>
-        <div class="space-y-5">
-          <div class="grid gap-4 xl:grid-cols-2">
-            <div class="rounded-[1rem] border border-border/70 bg-surface-muted/55 p-4 shadow-sm">
-              <p class="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted">{{ t('healthScanner.internalEvaluatePriceRules') }}</p>
-              <p class="mt-2 text-xs leading-5 text-muted">{{ t('healthScanner.internalOpsHint') }}</p>
-              <div class="mt-3 grid gap-2">
-                <AppButton variant="secondary" :disabled="evaluatingPriceRules" @click="runEvaluatePriceRules">
-                  {{ evaluatingPriceRules ? t('common.updating') : t('healthScanner.internalEvaluatePriceRules') }}
-                </AppButton>
-                <AppButton variant="secondary" :disabled="loadingFailureSummary" @click="fetchFailureInsights">
-                  {{ loadingFailureSummary ? t('common.loading') : t('healthScanner.internalFetchFailure') }}
-                </AppButton>
-                <AppButton variant="secondary" :disabled="loadingRuleHitStats" @click="fetchRuleHitStatsData">
-                  {{ loadingRuleHitStats ? t('common.loading') : t('healthScanner.internalFetchRuleHitStats') }}
-                </AppButton>
-                <AppButton variant="secondary" :disabled="refreshingPriceConfig" @click="runRefreshPriceConfig">
-                  {{ refreshingPriceConfig ? t('common.updating') : t('healthScanner.internalRefreshPriceConfig') }}
-                </AppButton>
-                <AppButton variant="secondary" :disabled="refreshingPriceWsConfig" @click="runRefreshPriceWsConfig">
-                  {{ refreshingPriceWsConfig ? t('common.updating') : t('healthScanner.internalRefreshPriceWsConfig') }}
-                </AppButton>
+              <div class="space-y-2">
+                 <p class="text-[10px] font-bold text-muted/60 uppercase">{{ t('healthScanner.times') }}</p>
+                 <AppInput v-model="scannerTimesInput" type="number" min="1" class="!bg-transparent border-white/10" :placeholder="t('healthScanner.times')" />
+              </div>
+              <div class="flex flex-col gap-2">
+                 <p class="text-[10px] font-bold text-primary italic">{{ t('healthScanner.effectiveTimes', { times: parsedTimes }) }}</p>
+                 <AppButton class="rounded-xl" :disabled="runningScanner" @click="triggerScanner">
+                   {{ runningScanner ? t('healthScanner.running') : t('healthScanner.runNow') }}
+                 </AppButton>
               </div>
             </div>
+          </div>
 
-            <div class="rounded-[1rem] border border-border/70 bg-surface-muted/55 p-4 shadow-sm">
-              <p class="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted">{{ t('healthScanner.internalRetryFailed') }}</p>
-              <div class="mt-3 grid gap-3">
-                <div class="grid gap-3 lg:grid-cols-[160px_auto]">
-                  <AppInput v-model="retryFailedLimitInput" type="number" min="1" :placeholder="t('healthScanner.internalRetryLimit')" />
-                  <AppButton :disabled="retryingFailedAlerts" @click="runRetryFailedAlerts">
-                    {{ retryingFailedAlerts ? t('common.updating') : t('healthScanner.internalRetryFailed') }}
-                  </AppButton>
+          <!-- History Feed -->
+          <div class="grid gap-8 xl:grid-cols-2">
+             <div class="relative space-y-4">
+                <div class="flex items-center justify-between px-2">
+	                   <span class="text-[10px] font-black uppercase tracking-widest opacity-40">{{ t('healthScanner.systemHealth') }}</span>
                 </div>
-                <p class="text-xs text-muted">{{ t('healthScanner.internalRetryLimitEffective', { value: parsedRetryFailedLimit }) }}</p>
-                <div class="grid gap-3 lg:grid-cols-[160px_auto]">
-                  <AppInput v-model="retryInternalAlertIdInput" type="number" min="1" :placeholder="t('healthScanner.internalRetrySingleId')" />
-                  <AppButton :disabled="retryingSingleInternalAlert" @click="runRetryInternalAlert">
-                    {{ retryingSingleInternalAlert ? t('common.updating') : t('healthScanner.internalRetrySingle') }}
-                  </AppButton>
+                <div class="panel-health-card rounded-3xl border border-border/60 bg-surface/15 p-6 backdrop-blur-md">
+                   <div v-if="loadingHealth && !health" class="flex justify-center p-10"><AppLoadingState /></div>
+                   <div v-else class="flex items-center justify-between">
+                      <div class="flex items-center gap-4">
+                         <div class="h-10 w-10 rounded-xl bg-primary/10 flex items-center justify-center">
+                            <div class="h-2 w-2 rounded-full" :class="health ? getHealthStatusClass(health.status).replace('text-', 'bg-') : 'bg-muted'"></div>
+                         </div>
+                         <div>
+                            <p class="text-sm font-bold text-text">{{ health ? formatFallbackValue(health.name) : '--' }}</p>
+                            <p class="text-[10px] font-mono text-muted">{{ health ? formatDateTime(health.time) : '--' }}</p>
+                         </div>
+                      </div>
+                      <span class="text-xs font-black uppercase tracking-tighter" :class="health ? getHealthStatusClass(health.status) : 'text-muted'">
+                        {{ health ? formatFallbackValue(health.status) : '--' }}
+                      </span>
+                   </div>
                 </div>
-                <p class="text-xs text-muted">
-                  {{ t('healthScanner.internalRetrySingleEffective', { value: parsedRetryInternalAlertId ?? '--' }) }}
-                </p>
-              </div>
+             </div>
+
+             <div class="relative space-y-4">
+                <div class="flex items-center justify-between px-2">
+	                   <span class="text-[10px] font-black uppercase tracking-widest opacity-40">{{ t('healthScanner.scanLogs') }}</span>
+                </div>
+                <div class="space-y-3">
+                   <div v-if="scanHistory.length === 0" class="p-10 text-center"><AppEmptyState :title="t('healthScanner.noHistory')" /></div>
+	                   <div v-for="item in scanHistory.slice(0, 5)" :key="item.id" class="panel-scan-log-item group relative flex items-center gap-4 p-4 rounded-2xl bg-surface/10 border border-transparent hover:border-primary/20 transition-all">
+                      <div class="shrink-0 h-2 w-2 rounded-full" :class="getHistoryStatusClass(item).replace('text-', 'bg-')"></div>
+                      <div class="flex-1 min-w-0">
+                         <div class="flex justify-between">
+                            <span class="text-xs font-bold text-text">{{ getHistoryModeText(item.mode) }}</span>
+                            <span class="text-[10px] font-mono text-muted/50">{{ formatDateTime(item.executedAt) }}</span>
+                         </div>
+                         <p class="mt-1 text-[10px] text-muted truncate">{{ getHistoryDetailText(item) }}</p>
+                      </div>
+                   </div>
+                </div>
+             </div>
+          </div>
+        </div>
+      </template>
+
+      <template v-else-if="activeTab === 'internal'">
+         <div class="grid gap-8 lg:grid-cols-2">
+            <div class="hud-bracket panel-internal-ops rounded-[2rem] p-8 space-y-6">
+               <h4 class="text-xs font-black uppercase tracking-widest text-primary/80">{{ t('healthScanner.internalOps') }}</h4>
+               <div class="grid gap-3">
+                  <AppButton v-for="btn in [
+                    { label: t('healthScanner.internalEvaluatePriceRules'), action: runEvaluatePriceRules, loading: evaluatingPriceRules },
+                    { label: t('healthScanner.internalFetchFailure'), action: fetchFailureInsights, loading: loadingFailureSummary },
+                    { label: t('healthScanner.internalFetchRuleHitStats'), action: fetchRuleHitStatsData, loading: loadingRuleHitStats },
+                    { label: t('healthScanner.internalRefreshPriceConfig'), action: runRefreshPriceConfig, loading: refreshingPriceConfig },
+                    { label: t('healthScanner.internalRefreshPriceWsConfig'), action: runRefreshPriceWsConfig, loading: refreshingPriceWsConfig },
+                  ]" :key="btn.label" variant="secondary" class="rounded-xl text-left justify-start border border-border/60 hover:bg-primary/10" :disabled="btn.loading" @click="btn.action">
+                    <span class="text-xs font-bold">{{ btn.loading ? t('common.updating') : btn.label }}</span>
+                  </AppButton>
+               </div>
             </div>
-          </div>
 
-          <AppAlert v-if="internalErrorMessage">{{ internalErrorMessage }}</AppAlert>
-          <AppAlert v-if="internalSuccessMessage" variant="info">{{ internalSuccessMessage }}</AppAlert>
-        </div>
-      </AppCard>
-    </template>
+            <div class="hud-bracket panel-internal-retry rounded-[2rem] p-8 space-y-8">
+               <h4 class="text-xs font-black uppercase tracking-widest text-accent/80">{{ t('healthScanner.internalRetryFailed') }}</h4>
+               <div class="space-y-6">
+                  <div class="space-y-3">
+                     <p class="text-[10px] font-bold text-muted/60 uppercase">{{ t('healthScanner.internalRetryLimit') }}</p>
+                     <div class="flex gap-2">
+                        <AppInput v-model="retryFailedLimitInput" type="number" class="flex-1 !bg-transparent border-white/10" :placeholder="t('healthScanner.internalRetryLimit')" />
+                        <AppButton class="rounded-xl px-6" :disabled="retryingFailedAlerts" @click="runRetryFailedAlerts">{{ t('healthScanner.internalRetryFailed') }}</AppButton>
+                     </div>
+                  </div>
+                  <div class="h-px bg-border/70"></div>
+                  <div class="space-y-3">
+                     <p class="text-[10px] font-bold text-muted/60 uppercase">{{ t('healthScanner.internalRetrySingleId') }}</p>
+                     <div class="flex gap-2">
+                        <AppInput v-model="retryInternalAlertIdInput" type="number" class="flex-1 !bg-transparent border-white/10" :placeholder="t('healthScanner.internalRetrySingleId')" />
+                        <AppButton class="rounded-xl px-6" :disabled="retryingSingleInternalAlert" @click="runRetryInternalAlert">{{ t('healthScanner.internalRetrySingle') }}</AppButton>
+                     </div>
+                  </div>
+               </div>
+            </div>
+         </div>
+      </template>
 
-    <template v-else-if="activeTab === 'payloads'">
-      <div class="grid gap-4 xl:grid-cols-2">
-        <AppCard>
-          <div class="grid gap-4">
-            <JsonPreviewPanel :title="t('healthScanner.internalFailureSummary')" :value="failureSummary" />
-            <JsonPreviewPanel :title="t('healthScanner.internalLastFailedAlert')" :value="lastFailedAlert" />
-            <JsonPreviewPanel :title="t('healthScanner.internalBatchRetryResult')" :value="batchRetryResult" />
-            <JsonPreviewPanel :title="t('healthScanner.internalRetrySingleResult')" :value="retryInternalAlertResult" />
-          </div>
-        </AppCard>
+      <!-- JSON Payloads: Grid with terminal look -->
+      <template v-else-if="activeTab === 'payloads'">
+         <div class="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+            <div v-for="panel in [
+              { title: t('healthScanner.internalFailureSummary'), val: failureSummary },
+              { title: t('healthScanner.internalLastFailedAlert'), val: lastFailedAlert },
+              { title: t('healthScanner.internalBatchRetryResult'), val: batchRetryResult },
+              { title: t('healthScanner.internalPriceEvaluateResult'), val: priceRuleEvaluateResult },
+              { title: t('healthScanner.internalRefreshPriceResult'), val: priceRuntimeRefreshResult },
+	            ]" :key="panel.title" class="hud-bracket panel-payload rounded-2xl p-6 bg-slate-950/40">
+               <h5 class="text-[10px] font-black uppercase tracking-widest text-primary/60 mb-4">{{ panel.title }}</h5>
+               <pre class="text-[10px] font-mono text-muted overflow-auto max-h-60 custom-scrollbar">{{ JSON.stringify(panel.val, null, 2) }}</pre>
+            </div>
+         </div>
+      </template>
 
-        <AppCard>
-          <div class="grid gap-4">
-            <JsonPreviewPanel :title="t('healthScanner.internalPriceEvaluateResult')" :value="priceRuleEvaluateResult" />
-            <JsonPreviewPanel :title="t('healthScanner.internalRefreshPriceResult')" :value="priceRuntimeRefreshResult" />
-            <JsonPreviewPanel :title="t('healthScanner.internalRefreshPriceWsResult')" :value="priceWsRuntimeRefreshResult" />
-          </div>
-        </AppCard>
-      </div>
-
-      <details class="rounded-[1rem] border border-border/80 bg-surface/82 p-4">
-        <summary class="cursor-pointer text-sm font-semibold text-text">{{ t('healthScanner.internalRuleHitPayload') }}</summary>
-        <div class="mt-4 overflow-x-auto">
-          <DataTableShell
-            columns-class="grid min-w-[520px] grid-cols-[80px_minmax(260px,1fr)]"
-            :headers="[t('healthScanner.internalRuleHitIndex'), t('healthScanner.internalRuleHitPayload')]"
-          >
-            <AppEmptyState v-if="ruleHitStats.length === 0" :title="t('healthScanner.internalRuleHitEmpty')" />
-            <template v-else>
-              <div
-                v-for="(item, index) in ruleHitStats"
-                :key="index"
-                class="grid min-w-[520px] grid-cols-[80px_minmax(260px,1fr)] gap-4 border-b border-border/60 px-5 py-4 text-sm last:border-b-0"
-              >
-                <span class="text-muted">{{ index + 1 }}</span>
-                <pre class="overflow-auto rounded-xl border border-slate-800 bg-slate-950 p-3 text-xs leading-6 text-slate-100">{{
-                  JSON.stringify(item, null, 2)
-                }}</pre>
-              </div>
-            </template>
-          </DataTableShell>
-        </div>
-      </details>
-    </template>
-
-    <template v-else>
-      <AppCard>
-        <div class="space-y-4">
-          <p class="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted">{{ t('healthScanner.internalFetchPriceTicks') }}</p>
-          <div class="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-            <AppInput v-model="priceQueryForm.provider" type="text" :placeholder="t('healthScanner.internalPriceProvider')" />
-            <AppInput v-model="priceQueryForm.instId" type="text" :placeholder="t('healthScanner.internalPriceInstId')" />
-            <AppInput v-model="priceQueryForm.from" type="number" :placeholder="t('healthScanner.internalPriceFrom')" />
-            <AppInput v-model="priceQueryForm.to" type="number" :placeholder="t('healthScanner.internalPriceTo')" />
-            <AppInput v-model="priceQueryForm.limit" type="number" min="1" :placeholder="t('healthScanner.internalPriceLimit')" />
-            <AppInput v-model="priceQueryForm.bucketMs" type="number" min="1" :placeholder="t('healthScanner.internalPriceBucketMs')" />
-          </div>
-          <div class="flex flex-wrap gap-2">
-            <AppButton variant="secondary" :disabled="loadingPriceTicks" @click="fetchPriceTicksData">
-              {{ loadingPriceTicks ? t('common.loading') : t('healthScanner.internalFetchPriceTicks') }}
-            </AppButton>
-            <AppButton variant="secondary" :disabled="loadingPriceTickAggregate" @click="fetchPriceTickAggregateData">
-              {{ loadingPriceTickAggregate ? t('common.loading') : t('healthScanner.internalFetchPriceAggregate') }}
-            </AppButton>
-            <AppButton variant="secondary" :disabled="loadingPriceWsStatus" @click="fetchPriceWsStatusData">
-              {{ loadingPriceWsStatus ? t('common.loading') : t('healthScanner.internalFetchPriceWsStatus') }}
-            </AppButton>
-          </div>
-        </div>
-      </AppCard>
-
-      <div class="grid gap-4">
-        <div class="overflow-x-auto">
-          <DataTableShell
-            columns-class="grid min-w-[980px] grid-cols-[140px_140px_140px_140px_140px_1fr]"
-            :headers="[
-              t('healthScanner.internalPriceProvider'),
-              t('healthScanner.internalPriceInstId'),
-              t('healthScanner.internalPriceBase'),
-              t('healthScanner.internalPriceQuote'),
-              t('healthScanner.internalPriceValue'),
-              t('healthScanner.internalPriceIngestedAt'),
-            ]"
-          >
-            <AppEmptyState v-if="priceTicks.length === 0" :title="t('healthScanner.internalPriceTicksEmpty')" />
-            <template v-else>
-              <div
-                v-for="item in priceTicks"
-                :key="item.id"
-                class="grid min-w-[980px] grid-cols-[140px_140px_140px_140px_140px_1fr] gap-4 border-b border-border/60 px-5 py-4 text-sm last:border-b-0"
-              >
-                <span class="text-muted">{{ item.providerName }}</span>
-                <span class="text-muted">{{ item.instId }}</span>
-                <span class="text-muted">{{ item.baseSymbol }}</span>
-                <span class="text-muted">{{ item.quoteSymbol }}</span>
-                <span class="text-text">{{ item.price }}</span>
-                <span class="text-muted">{{ formatDateTime(item.ingestedAt) }}</span>
-              </div>
-            </template>
-          </DataTableShell>
-        </div>
-
-        <div class="overflow-x-auto">
-          <DataTableShell
-            columns-class="grid min-w-[980px] grid-cols-[140px_90px_90px_120px_120px_minmax(220px,1fr)]"
-            :headers="[
-              t('healthScanner.internalPriceWsProvider'),
-              t('healthScanner.internalPriceWsStarted'),
-              t('healthScanner.internalPriceWsConnected'),
-              t('healthScanner.internalPriceWsReconnectAttempts'),
-              t('healthScanner.internalPriceWsCachedQueries'),
-              t('healthScanner.internalPriceWsLastError'),
-            ]"
-          >
-            <AppEmptyState v-if="priceWsStatus.length === 0" :title="t('healthScanner.internalPriceWsStatusEmpty')" />
-            <template v-else>
-              <div
-                v-for="item in priceWsStatus"
-                :key="item.provider"
-                class="grid min-w-[980px] grid-cols-[140px_90px_90px_120px_120px_minmax(220px,1fr)] gap-4 border-b border-border/60 px-5 py-4 text-sm last:border-b-0"
-              >
-                <span class="text-muted">{{ item.provider }}</span>
-                <span class="text-muted">{{ item.started ? 'true' : 'false' }}</span>
-                <span class="text-muted">{{ item.connected ? 'true' : 'false' }}</span>
-                <span class="text-muted">{{ item.reconnectAttempts }}</span>
-                <span class="text-muted">{{ item.cachedQueryCount ?? '--' }}</span>
-                <span class="text-muted">{{ item.lastErrorMessage || '--' }}</span>
-              </div>
-            </template>
-          </DataTableShell>
-        </div>
-
-        <div class="overflow-x-auto">
-          <DataTableShell
-            columns-class="grid min-w-[760px] grid-cols-[180px_140px_140px_140px_120px]"
-            :headers="[
-              t('healthScanner.internalPriceBucketStart'),
-              t('healthScanner.internalPriceLast'),
-              t('healthScanner.internalPriceMin'),
-              t('healthScanner.internalPriceMax'),
-              t('healthScanner.internalPriceCount'),
-            ]"
-          >
-            <AppEmptyState v-if="priceTickAggregate.length === 0" :title="t('healthScanner.internalPriceAggregateEmpty')" />
-            <template v-else>
-              <div
-                v-for="(item, index) in priceTickAggregate"
-                :key="index"
-                class="grid min-w-[760px] grid-cols-[180px_140px_140px_140px_120px] gap-4 border-b border-border/60 px-5 py-4 text-sm last:border-b-0"
-              >
-                <span class="text-muted">{{ item.bucketStartTs }}</span>
-                <span class="text-text">{{ item.last }}</span>
-                <span class="text-muted">{{ item.min }}</span>
-                <span class="text-muted">{{ item.max }}</span>
-                <span class="text-muted">{{ item.count }}</span>
-              </div>
-            </template>
-          </DataTableShell>
-        </div>
-      </div>
-    </template>
+      <template v-else>
+         <div class="space-y-8">
+            <div class="hud-bracket panel-data-query rounded-[2rem] p-8">
+               <div class="flex items-center justify-between mb-8">
+                  <h4 class="text-xs font-black uppercase tracking-widest text-primary/80">{{ t('healthScanner.internalFetchPriceTicks') }}</h4>
+                  <div class="flex gap-2">
+                     <AppButton v-for="btn in [
+                       { label: t('healthScanner.internalFetchPriceTicks'), action: fetchPriceTicksData, loading: loadingPriceTicks },
+                       { label: t('healthScanner.internalFetchPriceAggregate'), action: fetchPriceTickAggregateData, loading: loadingPriceTickAggregate },
+                       { label: t('healthScanner.internalFetchPriceWsStatus'), action: fetchPriceWsStatusData, loading: loadingPriceWsStatus },
+                     ]" :key="btn.label" variant="secondary" size="sm" class="rounded-xl" :disabled="btn.loading" @click="btn.action">
+                        {{ btn.loading ? t('common.loading') : btn.label }}
+                     </AppButton>
+                  </div>
+               </div>
+               <div class="grid gap-4 md:grid-cols-3 xl:grid-cols-6">
+                  <div v-for="field in ['provider', 'instId', 'from', 'to', 'limit', 'bucketMs']" :key="field" class="space-y-1">
+                     <p class="text-[9px] font-bold text-muted/40 uppercase">{{ field }}</p>
+                     <AppInput v-model="(priceQueryForm as any)[field]" class="!bg-transparent border-white/5 text-xs" />
+                  </div>
+               </div>
+            </div>
+            
+	            <div class="grid gap-6">
+	               <div v-for="panel in dataPanels" :key="panel.key" class="panel-data-result rounded-3xl border border-border/60 bg-surface/15 p-6 backdrop-blur-md">
+	                  <div class="mb-4 flex items-center justify-between border-b border-border/60 pb-3">
+	                     <span class="text-[11px] font-black tracking-wide text-primary">{{ panel.title }}</span>
+	                     <span class="text-[10px] font-mono text-muted">{{ panel.data.length }}</span>
+	                  </div>
+	                  <div class="overflow-x-auto">
+	                     <div v-if="panel.data.length === 0" class="p-8 text-center text-xs text-muted">{{ panel.emptyText }}</div>
+	                     <table v-else class="w-full min-w-[720px] table-fixed text-left">
+	                        <thead>
+	                           <tr class="text-[10px] font-black text-muted/70 uppercase border-b border-border/70">
+	                              <th
+	                                v-for="column in resolvePanelColumns(panel.key, panel.data)"
+	                                :key="column"
+	                                class="px-3 pb-3 text-left align-middle"
+	                              >
+	                                {{ getDataColumnLabel(panel.key, column) }}
+	                              </th>
+	                           </tr>
+	                        </thead>
+	                        <tbody class="text-xs font-mono">
+	                           <tr v-for="(row, ridx) in panel.data.slice(0, 12)" :key="ridx" class="border-b border-border/50 last:border-0">
+	                              <td
+	                                v-for="column in resolvePanelColumns(panel.key, panel.data)"
+	                                :key="`${ridx}-${column}`"
+	                                class="px-3 py-3 align-middle text-text/85 truncate"
+	                              >
+	                                {{ formatPanelCell(column, row[column]) }}
+	                              </td>
+	                           </tr>
+	                        </tbody>
+	                     </table>
+	                  </div>
+	               </div>
+	            </div>
+	         </div>
+	      </template>
+    </div>
   </section>
 </template>
+
+<style scoped>
+.health-scanner :deep(.hud-bracket) {
+  border-color: hsl(var(--border-strong) / 0.72);
+  background: hsl(var(--surface) / 0.2);
+}
+
+.health-scanner :deep(.hud-bracket::before),
+.health-scanner :deep(.hud-bracket::after) {
+  border-color: hsl(var(--primary) / 0.82);
+}
+
+.health-scanner :deep(.cyber-grid) {
+  background-image:
+    linear-gradient(hsl(var(--border-strong) / 0.2) 1px, transparent 1px),
+    linear-gradient(90deg, hsl(var(--border-strong) / 0.2) 1px, transparent 1px);
+}
+
+.health-scanner .panel-scanner-control {
+  background: linear-gradient(160deg, hsl(var(--primary) / 0.09), hsl(var(--surface) / 0.2));
+}
+
+.health-scanner .panel-health-card {
+  background: linear-gradient(180deg, hsl(var(--primary) / 0.07), hsl(var(--surface) / 0.2));
+}
+
+.health-scanner .panel-scan-log-item {
+  background: linear-gradient(180deg, hsl(var(--surface) / 0.28), hsl(var(--surface) / 0.12));
+}
+
+.health-scanner .panel-internal-ops {
+  background: linear-gradient(145deg, hsl(var(--primary) / 0.08), hsl(var(--surface) / 0.19));
+}
+
+.health-scanner .panel-internal-retry {
+  background: linear-gradient(145deg, hsl(var(--accent) / 0.08), hsl(var(--surface) / 0.19));
+}
+
+.health-scanner .panel-payload {
+  background: linear-gradient(180deg, hsl(var(--surface) / 0.24), hsl(var(--surface) / 0.14));
+}
+
+.health-scanner .panel-data-query {
+  background: linear-gradient(150deg, hsl(var(--primary) / 0.07), hsl(var(--surface) / 0.2));
+}
+
+.health-scanner .panel-data-result {
+  background: linear-gradient(180deg, hsl(var(--accent) / 0.06), hsl(var(--surface) / 0.18));
+}
+</style>

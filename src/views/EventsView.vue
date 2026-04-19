@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import {
   AppAlert,
   AppButton,
@@ -9,8 +9,10 @@ import {
   FilterBar,
   AppInput,
   AppLoadingState,
+  PaginationBar,
   AppSelect,
 } from '../components/ui'
+import { eventsTableLayout } from '../config/tableColumns'
 import { useEventsPage } from '../composables/useEventsPage'
 
 const {
@@ -40,6 +42,7 @@ const {
 const copiedValue = ref('')
 const copiedLabel = ref('')
 const copiedTimer = ref<number | null>(null)
+const eventTableHeaders = computed(() => eventsTableLayout.headerKeys.map((key) => t(key)))
 
 async function copyText(value: string, label: string) {
   if (!value) {
@@ -141,18 +144,8 @@ async function copyText(value: string, label: string) {
     <div class="overflow-x-auto">
       <DataTableShell
         class="min-w-[1360px]"
-        columns-class="grid grid-cols-[110px_150px_minmax(180px,1fr)_minmax(180px,1fr)_130px_minmax(180px,1fr)_110px_220px_230px] gap-4"
-        :headers="[
-          t('events.status'),
-          t('events.chainNetwork'),
-          t('events.fromAddress'),
-          t('events.toAddress'),
-          t('events.tokenType'),
-          t('events.amount'),
-          t('events.confirmations'),
-          t('events.txHash'),
-          t('events.occurredAt'),
-        ]"
+        :columns-class="eventsTableLayout.columnsClass"
+        :headers="eventTableHeaders"
       >
         <div
           v-if="loading && rows.length > 0"
@@ -171,7 +164,7 @@ async function copyText(value: string, label: string) {
           <div
             v-for="item in rows"
             :key="item.id"
-            class="grid grid-cols-[110px_150px_minmax(180px,1fr)_minmax(180px,1fr)_130px_minmax(180px,1fr)_110px_220px_230px] gap-4 border-b border-border/60 px-5 py-4 text-sm last:border-b-0 transition-colors duration-200 hover:bg-surface-muted/70"
+            :class="eventsTableLayout.rowClass"
           >
             <span class="min-w-0 truncate font-medium" :class="getStatusClass(item)">{{ getStatusText(item) }}</span>
             <span class="min-w-0 truncate text-muted">{{ item.chain }} / {{ item.network }}</span>
@@ -224,17 +217,13 @@ async function copyText(value: string, label: string) {
       {{ t('events.copied', { field: copiedLabel }) }}
     </AppAlert>
 
-    <div class="flex items-center justify-between rounded-[1.2rem] border border-border/80 bg-surface/84 px-4 py-3 text-sm text-muted shadow-soft backdrop-blur-sm">
-      <span>{{ t('events.pageSummary', { page: currentPage, totalPages, total: eventPage.total }) }}</span>
-      <div class="flex gap-2">
-        <AppButton size="sm" variant="secondary" :disabled="!canGoPrevious" @click="previousPage">
-          {{ t('common.previous') }}
-        </AppButton>
-        <AppButton size="sm" variant="secondary" :disabled="!canGoNext" @click="nextPage">
-          {{ t('common.next') }}
-        </AppButton>
-      </div>
-    </div>
+    <PaginationBar
+      :summary="t('events.pageSummary', { page: currentPage, totalPages, total: eventPage.total })"
+      :prev-disabled="!canGoPrevious"
+      :next-disabled="!canGoNext"
+      @previous="previousPage"
+      @next="nextPage"
+    />
   </section>
 </template>
 
