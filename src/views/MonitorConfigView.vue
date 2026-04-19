@@ -35,7 +35,6 @@ const {
   pricePullTargetSuccessMessage,
   addresses,
   tokens,
-  chains,
   pricePullTargets,
   latestCreatedAddress,
   latestCreatedToken,
@@ -48,11 +47,15 @@ const {
   addressFilters,
   tokenFilters,
   pricePullTargetFilters,
+  chainFilterDraft,
+  filteredChains,
   enabledOptions,
   enabledFilterOptions,
   fetchAddresses,
   fetchTokens,
   fetchPricePullTargets,
+  applyChainFilter,
+  resetChainFilter,
   submitAddress,
   submitToken,
   fetchChains,
@@ -95,14 +98,6 @@ const priceDrawerOpen = ref(false)
 const addressDrawerOpen = ref(false)
 const tokenDrawerOpen = ref(false)
 const chainDrawerOpen = ref(false)
-const chainFilterDraft = ref({
-  keyword: '',
-  enabled: '',
-})
-const chainFilterApplied = ref({
-  keyword: '',
-  enabled: '',
-})
 
 function openPriceCreateDrawer() {
   cancelEditPricePullTarget()
@@ -170,42 +165,6 @@ async function submitChainDrawer() {
     chainDrawerOpen.value = false
   }
 }
-
-function applyChainFilter() {
-  chainFilterApplied.value = {
-    keyword: chainFilterDraft.value.keyword.trim(),
-    enabled: chainFilterDraft.value.enabled,
-  }
-}
-
-function resetChainFilter() {
-  chainFilterDraft.value = {
-    keyword: '',
-    enabled: '',
-  }
-  chainFilterApplied.value = {
-    keyword: '',
-    enabled: '',
-  }
-}
-
-const filteredChains = computed(() => {
-  const keyword = chainFilterApplied.value.keyword.toLowerCase()
-  const enabled =
-    chainFilterApplied.value.enabled === ''
-      ? null
-      : chainFilterApplied.value.enabled === 'true'
-
-  return chains.value.filter((item) => {
-    const keywordMatched =
-      keyword === '' ||
-      item.chain.toLowerCase().includes(keyword) ||
-      item.network.toLowerCase().includes(keyword) ||
-      item.rpcUrl.toLowerCase().includes(keyword)
-    const enabledMatched = enabled === null || item.enabled === enabled
-    return keywordMatched && enabledMatched
-  })
-})
 
 function getEnabledText(enabled: boolean) {
   return enabled ? t('common.enabled') : t('common.disabled')

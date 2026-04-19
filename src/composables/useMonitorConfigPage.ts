@@ -108,6 +108,14 @@ export function useMonitorConfigPage() {
     enabled: '',
     limit: '100',
   })
+  const chainFilterDraft = ref({
+    keyword: '',
+    enabled: '',
+  })
+  const chainFilterApplied = ref({
+    keyword: '',
+    enabled: '',
+  })
 
   const enabledOptions = computed(() => [
     { label: t('common.enabled'), value: 'true' },
@@ -124,6 +132,23 @@ export function useMonitorConfigPage() {
       value: `${item.chain}::${item.network}`,
     })),
   )
+  const filteredChains = computed(() => {
+    const keyword = chainFilterApplied.value.keyword.toLowerCase()
+    const enabled =
+      chainFilterApplied.value.enabled === ''
+        ? null
+        : chainFilterApplied.value.enabled === 'true'
+
+    return chains.value.filter((item) => {
+      const keywordMatched =
+        keyword === '' ||
+        item.chain.toLowerCase().includes(keyword) ||
+        item.network.toLowerCase().includes(keyword) ||
+        item.rpcUrl.toLowerCase().includes(keyword)
+      const enabledMatched = enabled === null || item.enabled === enabled
+      return keywordMatched && enabledMatched
+    })
+  })
 
   function resetPricePullTargetForm() {
     pricePullTargetForm.value = {
@@ -258,6 +283,24 @@ export function useMonitorConfigPage() {
       tokenErrorMessage.value = getApiErrorMessage(error, t('monitorConfig.tokenCreateFailed'))
     } finally {
       creatingToken.value = false
+    }
+  }
+
+  function applyChainFilter() {
+    chainFilterApplied.value = {
+      keyword: chainFilterDraft.value.keyword.trim(),
+      enabled: chainFilterDraft.value.enabled,
+    }
+  }
+
+  function resetChainFilter() {
+    chainFilterDraft.value = {
+      keyword: '',
+      enabled: '',
+    }
+    chainFilterApplied.value = {
+      keyword: '',
+      enabled: '',
     }
   }
 
@@ -585,11 +628,16 @@ export function useMonitorConfigPage() {
     addressFilters,
     tokenFilters,
     pricePullTargetFilters,
+    chainFilterDraft,
+    chainFilterApplied,
     enabledOptions,
     enabledFilterOptions,
     selectedChainOptions,
+    filteredChains,
     fetchAddresses,
     fetchTokens,
+    applyChainFilter,
+    resetChainFilter,
     submitAddress,
     submitToken,
     fetchChains,
