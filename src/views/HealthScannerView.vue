@@ -65,6 +65,8 @@ const {
   getHistoryDetailText,
   formatFallbackValue,
   formatDateTime,
+  formatLocalizedNumber,
+  formatRatePercent,
   onScannerModeModelChange,
 } = useHealthScannerPage()
 
@@ -88,7 +90,7 @@ const successHistoryCount = computed(() => scanHistory.value.filter((item) => it
 const historySuccessRateText = computed(() => {
   if (totalHistoryCount.value === 0) return '--'
   const rate = (successHistoryCount.value / totalHistoryCount.value) * 100
-  return `${rate.toFixed(1)}%`
+  return formatRatePercent(rate)
 })
 const latestExecutedAtText = computed(() => {
   if (latestScanResult.value?.executedAt) return formatDateTime(latestScanResult.value.executedAt)
@@ -98,7 +100,7 @@ const latestExecutedAtText = computed(() => {
 
 const summaryItems = computed(() => [
   { key: 'run', label: t('healthScanner.summaryLastRun'), value: latestExecutedAtText.value },
-  { key: 'total', label: t('healthScanner.summaryTotalRuns'), value: String(totalHistoryCount.value) },
+  { key: 'total', label: t('healthScanner.summaryTotalRuns'), value: formatLocalizedNumber(totalHistoryCount.value, { maximumFractionDigits: 0 }) },
   { key: 'rate', label: t('healthScanner.summarySuccessRate'), value: historySuccessRateText.value },
   { key: 'health', label: t('healthScanner.summaryHealth'), value: health.value ? formatFallbackValue(health.value.status) : '--' },
 ])

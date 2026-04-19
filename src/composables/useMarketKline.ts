@@ -1,10 +1,12 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 import { createPriceWebSocketClient, getApiErrorMessage, getPriceHistoryAggregate } from '../api'
 
 import type { PriceWsMessage } from '../api'
 import type { KlineCandle } from '../components/dashboard/PriceKlineChart.vue'
 import type { PriceHistoryAggregateItem } from '../types/domain'
+import { formatDateTime, formatNumber, formatPercent } from '../utils/formatters'
 
 type PriceSocketState = 'connecting' | 'open' | 'closed' | 'error'
 type PriceTick = { price: number; ts: number }
@@ -94,6 +96,7 @@ function getAggregateQueryConfig(intervalKey: KlineIntervalKey) {
 
 export function useMarketKline(options: UseMarketKlineOptions) {
   const { t } = options
+  const { locale } = useI18n()
 
   const priceSocketState = ref<PriceSocketState>('connecting')
   const selectedInstId = ref('')
@@ -184,10 +187,11 @@ export function useMarketKline(options: UseMarketKlineOptions) {
       return '--'
     }
 
-    const formatted = new Intl.NumberFormat(undefined, {
+    const formatted = formatNumber(Number(selectedLatestPrice.value.price), {
+      locale: locale.value,
       minimumFractionDigits: 2,
       maximumFractionDigits: 6,
-    }).format(Number(selectedLatestPrice.value.price))
+    })
 
     return `${selectedLatestPrice.value.instId} ${formatted}`
   })
@@ -205,12 +209,16 @@ export function useMarketKline(options: UseMarketKlineOptions) {
       return `${stateLabel} · ${t('dashboard.priceWaiting')}`
     }
 
-    const formattedTime = new Intl.DateTimeFormat(undefined, {
+    const formattedTime = formatDateTime(selectedLatestPrice.value.ts, {
+      locale: locale.value,
+      year: undefined,
+      month: undefined,
+      day: undefined,
       hour: '2-digit',
       minute: '2-digit',
       second: '2-digit',
       hour12: false,
-    }).format(new Date(selectedLatestPrice.value.ts))
+    })
 
     return `${stateLabel} · ${t('dashboard.priceUpdatedAt', { time: formattedTime })}`
   })
@@ -296,10 +304,24 @@ export function useMarketKline(options: UseMarketKlineOptions) {
     if (value === null || value === undefined || !Number.isFinite(value)) {
       return '--'
     }
-    return new Intl.NumberFormat(undefined, {
+    return formatNumber(value, {
+      locale: locale.value,
       minimumFractionDigits: 2,
       maximumFractionDigits: 6,
-    }).format(value)
+    })
+  }
+
+  function formatKlineChangePercent(value: number | null | undefined) {
+    if (value === null || value === undefined || !Number.isFinite(value)) {
+      return '--'
+    }
+    const sign = value >= 0 ? '+' : ''
+    return `${sign}${formatPercent(value, {
+      locale: locale.value,
+      isRatio: false,
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    })}`
   }
 
   async function fetchHistoryCandles(instId: string) {
@@ -414,6 +436,7 @@ export function useMarketKline(options: UseMarketKlineOptions) {
     latestCandle,
     klineChangePercent,
     formatPrice,
+    formatKlineChangePercent,
     instOptions,
     selectedInstId,
     onSelectedInstIdChange,

@@ -1,6 +1,8 @@
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
 import { PageHeader } from '../components/ui'
 import { useDashboardPage } from '../composables/useDashboardPage'
+import { formatNumber, formatPercent } from '../utils/formatters'
 
 const {
   t,
@@ -10,6 +12,23 @@ const {
   ruleCoverage,
   totalCoverage,
 } = useDashboardPage()
+
+const { locale } = useI18n()
+
+function formatDashboardNumber(value: number) {
+  return formatNumber(value, {
+    locale: locale.value,
+    maximumFractionDigits: 0,
+  })
+}
+
+function formatDashboardPercentFromRatio(value: number) {
+  return formatPercent(value, {
+    locale: locale.value,
+    isRatio: true,
+    maximumFractionDigits: 0,
+  })
+}
 </script>
 
 <template>
@@ -126,14 +145,14 @@ const {
               :key="item.label"
               class="group flex items-center gap-4 rounded-xl border border-transparent bg-surface-muted/30 p-3 hover:bg-surface-muted/50 transition-colors"
             >
-              <div class="h-10 w-10 flex shrink-0 items-center justify-center rounded-lg bg-surface/80 text-xs font-bold text-primary group-hover:scale-110 transition-transform">
-                {{ Math.round((item.value / totalCoverage) * 100) }}%
-              </div>
-              <div class="flex-1 min-w-0">
-                <div class="flex items-center justify-between mb-1.5">
-                  <p class="truncate text-xs font-bold text-text">{{ item.label }}</p>
-                  <p class="text-[10px] font-medium text-muted">{{ item.value }}/{{ totalCoverage }}</p>
-                </div>
+	              <div class="h-10 w-10 flex shrink-0 items-center justify-center rounded-lg bg-surface/80 text-xs font-bold text-primary group-hover:scale-110 transition-transform">
+	                {{ formatDashboardPercentFromRatio(item.value / (totalCoverage || 1)) }}
+	              </div>
+	              <div class="flex-1 min-w-0">
+	                <div class="flex items-center justify-between mb-1.5">
+	                  <p class="truncate text-xs font-bold text-text">{{ item.label }}</p>
+	                  <p class="text-[10px] font-medium text-muted">{{ formatDashboardNumber(item.value) }}/{{ formatDashboardNumber(totalCoverage) }}</p>
+	                </div>
                 <div class="h-1 w-full overflow-hidden rounded-full bg-border/20">
                   <div class="h-full rounded-full transition-all duration-1000" :class="item.tone" :style="{ width: `${(item.value / totalCoverage) * 100}%` }" />
                 </div>

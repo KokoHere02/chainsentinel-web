@@ -3,11 +3,12 @@ import { useI18n } from 'vue-i18n'
 
 import { getApiErrorMessage, getEventTransfers } from '../api'
 import { useEnumLabels } from './useEnumLabels'
+import { formatDateTime, formatNumber } from '../utils/formatters'
 
 import type { EventItem, EventListParams, EventStatus, TablePageResult } from '../types'
 
 export function useEventsPage() {
-  const { t } = useI18n()
+  const { t, locale } = useI18n()
   const { eventStatusLabels, tokenTypeLabels } = useEnumLabels()
 
   const loading = ref(false)
@@ -166,6 +167,24 @@ export function useEventsPage() {
     return `${value.slice(0, 10)}...${value.slice(-8)}`
   }
 
+  function formatEventAmount(value: unknown) {
+    return formatNumber(value, {
+      locale: locale.value,
+      maximumFractionDigits: 6,
+    })
+  }
+
+  function formatEventConfirmations(value: unknown) {
+    return formatNumber(value, {
+      locale: locale.value,
+      maximumFractionDigits: 0,
+    })
+  }
+
+  function formatEventDateTime(value: unknown) {
+    return formatDateTime(value, { locale: locale.value })
+  }
+
   function getStatusText(item: EventItem) {
     return eventStatusLabels.value[item.status]
   }
@@ -211,6 +230,9 @@ export function useEventsPage() {
     nextPage,
     formatAddress,
     formatHash,
+    formatEventAmount,
+    formatEventConfirmations,
+    formatEventDateTime,
     getStatusText,
     getStatusClass,
     getTokenTypeText,

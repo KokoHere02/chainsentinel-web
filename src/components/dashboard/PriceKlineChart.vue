@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, toRef } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useKlineViewport } from '../../composables/useKlineViewport'
+import { formatDateTime, formatNumber } from '../../utils/formatters'
 
 export interface KlineCandle {
   ts: number
@@ -14,6 +16,7 @@ const props = defineProps<{
   candles: KlineCandle[]
   intervalMs: number
 }>()
+const { locale } = useI18n()
 
 const chartWidth = 1200
 const chartHeight = 400
@@ -107,37 +110,41 @@ function formatAxisPrice(value: number) {
     maximumFractionDigits = 3
   }
 
-  return new Intl.NumberFormat(undefined, {
+  return formatNumber(value, {
+    locale: locale.value,
     minimumFractionDigits: 2,
     maximumFractionDigits,
-  }).format(value)
+  })
 }
 
 function formatAxisTime(ts: number) {
   if (props.intervalMs >= 24 * 60 * 60_000) {
-    return new Intl.DateTimeFormat(undefined, {
+    return formatDateTime(ts, {
+      locale: locale.value,
       year: 'numeric',
       month: '2-digit',
       day: '2-digit',
-    }).format(new Date(ts))
+    })
   }
 
   if (props.intervalMs >= 60 * 60_000) {
-    return new Intl.DateTimeFormat(undefined, {
+    return formatDateTime(ts, {
+      locale: locale.value,
       month: '2-digit',
       day: '2-digit',
       hour: '2-digit',
       minute: '2-digit',
       hour12: false,
-    }).format(new Date(ts))
+    })
   }
 
-  return new Intl.DateTimeFormat(undefined, {
+  return formatDateTime(ts, {
+    locale: locale.value,
     hour: '2-digit',
     minute: '2-digit',
     second: props.intervalMs < 60_000 ? '2-digit' : undefined,
     hour12: false,
-  }).format(new Date(ts))
+  })
 }
 
 function toY(price: number) {

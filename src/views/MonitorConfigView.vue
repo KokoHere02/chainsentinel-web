@@ -11,9 +11,13 @@ import {
   DataTableShell,
 } from '../components/ui'
 import {
+  monitorConfigAddressColumns,
   monitorConfigAddressTableLayout,
+  monitorConfigChainColumns,
   monitorConfigChainTableLayout,
+  monitorConfigPricePullTargetColumns,
   monitorConfigPricePullTargetTableLayout,
+  monitorConfigTokenColumns,
   monitorConfigTokenTableLayout,
 } from '../config/tableColumns'
 import { useMonitorConfigPage } from '../composables/useMonitorConfigPage'
@@ -83,12 +87,10 @@ const tabItems = computed(() => [
   { key: 'price' as const, label: t('monitorConfig.pricePullTargetConfig') },
   { key: 'chain' as const, label: t('monitorConfig.chainConfig') },
 ])
-const addressTableHeaders = computed(() => monitorConfigAddressTableLayout.headerKeys.map((key) => t(key)))
-const tokenTableHeaders = computed(() => monitorConfigTokenTableLayout.headerKeys.map((key) => t(key)))
-const pricePullTargetTableHeaders = computed(() =>
-  monitorConfigPricePullTargetTableLayout.headerKeys.map((key) => t(key)),
-)
-const chainTableHeaders = computed(() => monitorConfigChainTableLayout.headerKeys.map((key) => t(key)))
+const addressTableHeaders = computed(() => monitorConfigAddressColumns.map((column) => t(column.headerKey)))
+const tokenTableHeaders = computed(() => monitorConfigTokenColumns.map((column) => t(column.headerKey)))
+const pricePullTargetTableHeaders = computed(() => monitorConfigPricePullTargetColumns.map((column) => t(column.headerKey)))
+const chainTableHeaders = computed(() => monitorConfigChainColumns.map((column) => t(column.headerKey)))
 
 function setActiveTab(key: MonitorConfigTabKey) {
   activeTab.value = key
@@ -209,6 +211,10 @@ const filteredChains = computed(() => {
     return keywordMatched && enabledMatched
   })
 })
+
+function getEnabledText(enabled: boolean) {
+  return enabled ? t('common.enabled') : t('common.disabled')
+}
 </script>
 
 <template>
@@ -278,10 +284,27 @@ const filteredChains = computed(() => {
               :key="item.id"
               :class="monitorConfigAddressTableLayout.rowClass"
             >
-              <span class="text-muted">{{ item.chain }}</span>
-              <span class="truncate text-text" :title="item.address">{{ item.address }}</span>
-              <span class="truncate text-muted" :title="item.tag">{{ item.tag }}</span>
-              <span class="text-muted">{{ item.enabled ? t('common.enabled') : t('common.disabled') }}</span>
+              <template v-for="column in monitorConfigAddressColumns" :key="`${item.id}-${column.key}`">
+                <span
+                  class="min-w-0"
+                  :class="[
+                    column.key === 'address' || column.key === 'tag' ? 'truncate' : '',
+                    column.key === 'address' ? 'text-text' : 'text-muted',
+                    column.alignClass,
+                  ]"
+                  :title="column.key === 'address' ? item.address : column.key === 'tag' ? item.tag : undefined"
+                >
+                  {{
+                    column.key === 'chain'
+                      ? item.chain
+                      : column.key === 'address'
+                        ? item.address
+                        : column.key === 'tag'
+                          ? item.tag
+                          : getEnabledText(item.enabled)
+                  }}
+                </span>
+              </template>
             </div>
           </template>
         </DataTableShell>
@@ -384,10 +407,27 @@ const filteredChains = computed(() => {
               :key="item.id"
               :class="monitorConfigTokenTableLayout.rowClass"
             >
-              <span class="text-muted">{{ item.chain }}</span>
-              <span class="truncate text-text" :title="item.tokenContract">{{ item.tokenContract }}</span>
-              <span class="truncate text-muted" :title="item.symbol">{{ item.symbol }}</span>
-              <span class="text-muted">{{ item.enabled ? t('common.enabled') : t('common.disabled') }}</span>
+              <template v-for="column in monitorConfigTokenColumns" :key="`${item.id}-${column.key}`">
+                <span
+                  class="min-w-0"
+                  :class="[
+                    column.key === 'tokenContract' || column.key === 'symbol' ? 'truncate' : '',
+                    column.key === 'tokenContract' ? 'text-text' : 'text-muted',
+                    column.alignClass,
+                  ]"
+                  :title="column.key === 'tokenContract' ? item.tokenContract : column.key === 'symbol' ? item.symbol : undefined"
+                >
+                  {{
+                    column.key === 'chain'
+                      ? item.chain
+                      : column.key === 'tokenContract'
+                        ? item.tokenContract
+                        : column.key === 'symbol'
+                          ? item.symbol
+                          : getEnabledText(item.enabled)
+                  }}
+                </span>
+              </template>
             </div>
           </template>
         </DataTableShell>
@@ -494,31 +534,52 @@ const filteredChains = computed(() => {
               :key="item.id"
               :class="monitorConfigPricePullTargetTableLayout.rowClass"
             >
-              <span class="text-muted">{{ item.id }}</span>
-              <span class="text-muted">{{ item.assetId }}</span>
-              <span class="text-muted">{{ item.providerConfigId }}</span>
-              <span class="text-muted">{{ item.instType }}</span>
-              <span class="truncate text-text" :title="item.instId">{{ item.instId }}</span>
-              <span class="truncate text-muted" :title="item.quoteSymbol">{{ item.quoteSymbol }}</span>
-              <span class="text-muted">{{ item.enabled ? t('common.enabled') : t('common.disabled') }}</span>
-              <div class="flex items-center gap-2">
-                <AppButton
-                  size="sm"
-                  variant="secondary"
-                  :disabled="pricePullTargetActionKey === String(item.id)"
-                  @click="openPriceEditDrawer(item)"
+              <template v-for="column in monitorConfigPricePullTargetColumns" :key="`${item.id}-${column.key}`">
+                <div v-if="column.key === 'actions'" class="flex items-center gap-2">
+                  <AppButton
+                    size="sm"
+                    variant="secondary"
+                    :disabled="pricePullTargetActionKey === String(item.id)"
+                    @click="openPriceEditDrawer(item)"
+                  >
+                    {{ t('common.edit') }}
+                  </AppButton>
+                  <AppButton
+                    size="sm"
+                    variant="danger"
+                    :disabled="pricePullTargetActionKey === String(item.id)"
+                    @click="removePricePullTarget(item)"
+                  >
+                    {{ t('common.delete') }}
+                  </AppButton>
+                </div>
+                <span
+                  v-else
+                  class="min-w-0 text-muted"
+                  :class="[
+                    column.key === 'instId' ? 'truncate text-text' : '',
+                    column.key === 'quoteSymbol' ? 'truncate' : '',
+                    column.alignClass,
+                  ]"
+                  :title="column.key === 'instId' ? item.instId : column.key === 'quoteSymbol' ? item.quoteSymbol : undefined"
                 >
-                  {{ t('common.edit') }}
-                </AppButton>
-                <AppButton
-                  size="sm"
-                  variant="danger"
-                  :disabled="pricePullTargetActionKey === String(item.id)"
-                  @click="removePricePullTarget(item)"
-                >
-                  {{ t('common.delete') }}
-                </AppButton>
-              </div>
+                  {{
+                    column.key === 'id'
+                      ? item.id
+                      : column.key === 'assetId'
+                        ? item.assetId
+                        : column.key === 'providerConfigId'
+                          ? item.providerConfigId
+                          : column.key === 'instType'
+                            ? item.instType
+                            : column.key === 'instId'
+                              ? item.instId
+                              : column.key === 'quoteSymbol'
+                                ? item.quoteSymbol
+                                : getEnabledText(item.enabled)
+                  }}
+                </span>
+              </template>
             </div>
           </template>
         </DataTableShell>
@@ -663,29 +724,48 @@ const filteredChains = computed(() => {
               :key="item.id"
               :class="monitorConfigChainTableLayout.rowClass"
             >
-              <span class="text-text">{{ item.chain }}</span>
-              <span class="text-muted">{{ item.network }}</span>
-              <span class="truncate text-muted" :title="item.rpcUrl">{{ item.rpcUrl }}</span>
-              <span class="text-muted">{{ item.confirmRequired }}</span>
-              <span class="text-muted">{{ item.enabled ? t('common.enabled') : t('common.disabled') }}</span>
-              <div class="flex gap-2">
-                <AppButton
-                  size="sm"
-                  variant="secondary"
-                  :disabled="chainActionKey === `${item.chain}::${item.network}`"
-                  @click="toggleChainEnabled(item)"
+              <template v-for="column in monitorConfigChainColumns" :key="`${item.id}-${column.key}`">
+                <div v-if="column.key === 'actions'" class="flex gap-2">
+                  <AppButton
+                    size="sm"
+                    variant="secondary"
+                    :disabled="chainActionKey === `${item.chain}::${item.network}`"
+                    @click="toggleChainEnabled(item)"
+                  >
+                    {{ item.enabled ? t('common.disabled') : t('common.enabled') }}
+                  </AppButton>
+                  <AppButton
+                    size="sm"
+                    variant="danger"
+                    :disabled="chainActionKey === `${item.chain}::${item.network}`"
+                    @click="removeChain(item)"
+                  >
+                    {{ t('common.delete') }}
+                  </AppButton>
+                </div>
+                <span
+                  v-else
+                  class="min-w-0 text-muted"
+                  :class="[
+                    column.key === 'chain' ? 'text-text' : '',
+                    column.key === 'rpcUrl' ? 'truncate' : '',
+                    column.alignClass,
+                  ]"
+                  :title="column.key === 'rpcUrl' ? item.rpcUrl : undefined"
                 >
-                  {{ item.enabled ? t('common.disabled') : t('common.enabled') }}
-                </AppButton>
-                <AppButton
-                  size="sm"
-                  variant="danger"
-                  :disabled="chainActionKey === `${item.chain}::${item.network}`"
-                  @click="removeChain(item)"
-                >
-                  {{ t('common.delete') }}
-                </AppButton>
-              </div>
+                  {{
+                    column.key === 'chain'
+                      ? item.chain
+                      : column.key === 'network'
+                        ? item.network
+                        : column.key === 'rpcUrl'
+                          ? item.rpcUrl
+                          : column.key === 'confirmRequired'
+                            ? item.confirmRequired
+                            : getEnabledText(item.enabled)
+                  }}
+                </span>
+              </template>
             </div>
           </template>
         </DataTableShell>

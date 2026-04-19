@@ -16,6 +16,7 @@ const {
   latestCandle,
   klineChangePercent,
   formatPrice,
+  formatKlineChangePercent,
   instOptions,
   selectedInstId,
   onSelectedInstIdChange,
@@ -88,12 +89,12 @@ const {
             <p class="text-[11px] uppercase tracking-[0.16em] text-muted">{{ t('dashboard.klineClose') }}</p>
             <p class="mt-2 text-lg font-semibold text-text">{{ formatPrice(latestCandle?.close) }}</p>
           </div>
-          <div class="rounded-[1.1rem] border border-border/80 bg-surface/82 px-4 py-3">
-            <p class="text-[11px] uppercase tracking-[0.16em] text-muted">{{ t('dashboard.klineChange') }}</p>
-            <p class="mt-2 text-lg font-semibold" :class="klineChangePercent !== null && klineChangePercent >= 0 ? 'text-emerald-600' : 'text-rose-600'">
-              {{ klineChangePercent === null ? '--' : `${klineChangePercent >= 0 ? '+' : ''}${klineChangePercent.toFixed(2)}%` }}
-            </p>
-          </div>
+	          <div class="rounded-[1.1rem] border border-border/80 bg-surface/82 px-4 py-3">
+	            <p class="text-[11px] uppercase tracking-[0.16em] text-muted">{{ t('dashboard.klineChange') }}</p>
+	            <p class="mt-2 text-lg font-semibold" :class="klineChangePercent !== null && klineChangePercent >= 0 ? 'text-emerald-600' : 'text-rose-600'">
+	              {{ formatKlineChangePercent(klineChangePercent) }}
+	            </p>
+	          </div>
         </div>
 
         <p v-if="klineErrorMessage" class="mt-4 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-300">

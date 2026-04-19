@@ -4,6 +4,30 @@ export type I18nTableLayout = {
   headerKeys: string[]
 }
 
+export type EventsColumnRenderType =
+  | 'status'
+  | 'chainNetwork'
+  | 'address'
+  | 'tokenType'
+  | 'amount'
+  | 'confirmations'
+  | 'hash'
+  | 'dateTime'
+
+export type EventsColumnConfig = {
+  key: string
+  headerKey: string
+  renderType: EventsColumnRenderType
+  alignClass?: string
+  copyLabelKey?: string
+}
+
+export type MonitorConfigColumnConfig = {
+  key: string
+  headerKey: string
+  alignClass?: string
+}
+
 export const eventsTableLayout: I18nTableLayout = {
   columnsClass: 'grid grid-cols-[110px_150px_minmax(180px,1fr)_minmax(180px,1fr)_130px_minmax(180px,1fr)_110px_220px_230px] gap-4',
   rowClass:
@@ -21,6 +45,18 @@ export const eventsTableLayout: I18nTableLayout = {
   ],
 }
 
+export const eventsTableColumns: EventsColumnConfig[] = [
+  { key: 'status', headerKey: 'events.status', renderType: 'status' },
+  { key: 'chainNetwork', headerKey: 'events.chainNetwork', renderType: 'chainNetwork' },
+  { key: 'fromAddress', headerKey: 'events.fromAddress', renderType: 'address', copyLabelKey: 'events.fromAddress' },
+  { key: 'toAddress', headerKey: 'events.toAddress', renderType: 'address', copyLabelKey: 'events.toAddress' },
+  { key: 'tokenType', headerKey: 'events.tokenType', renderType: 'tokenType' },
+  { key: 'amount', headerKey: 'events.amount', renderType: 'amount', alignClass: 'text-right', copyLabelKey: 'events.amount' },
+  { key: 'confirmations', headerKey: 'events.confirmations', renderType: 'confirmations', alignClass: 'text-right' },
+  { key: 'txHash', headerKey: 'events.txHash', renderType: 'hash', copyLabelKey: 'events.txHash' },
+  { key: 'occurredAt', headerKey: 'events.occurredAt', renderType: 'dateTime', alignClass: 'text-right' },
+]
+
 export const monitorConfigAddressTableLayout: I18nTableLayout = {
   columnsClass: 'grid min-w-[620px] grid-cols-[100px_minmax(260px,1fr)_140px_100px]',
   rowClass:
@@ -33,6 +69,13 @@ export const monitorConfigAddressTableLayout: I18nTableLayout = {
   ],
 }
 
+export const monitorConfigAddressColumns: MonitorConfigColumnConfig[] = [
+  { key: 'chain', headerKey: 'monitorConfig.chainName' },
+  { key: 'address', headerKey: 'monitorConfig.addressValue' },
+  { key: 'tag', headerKey: 'monitorConfig.addressTag' },
+  { key: 'enabled', headerKey: 'monitorConfig.chainEnabled' },
+]
+
 export const monitorConfigTokenTableLayout: I18nTableLayout = {
   columnsClass: 'grid min-w-[620px] grid-cols-[100px_minmax(260px,1fr)_120px_100px]',
   rowClass:
@@ -44,6 +87,13 @@ export const monitorConfigTokenTableLayout: I18nTableLayout = {
     'monitorConfig.chainEnabled',
   ],
 }
+
+export const monitorConfigTokenColumns: MonitorConfigColumnConfig[] = [
+  { key: 'chain', headerKey: 'monitorConfig.chainName' },
+  { key: 'tokenContract', headerKey: 'monitorConfig.tokenContract' },
+  { key: 'symbol', headerKey: 'monitorConfig.tokenSymbol' },
+  { key: 'enabled', headerKey: 'monitorConfig.chainEnabled' },
+]
 
 export const monitorConfigPricePullTargetTableLayout: I18nTableLayout = {
   columnsClass: 'grid min-w-[930px] grid-cols-[70px_90px_100px_120px_160px_110px_90px_190px]',
@@ -61,6 +111,17 @@ export const monitorConfigPricePullTargetTableLayout: I18nTableLayout = {
   ],
 }
 
+export const monitorConfigPricePullTargetColumns: MonitorConfigColumnConfig[] = [
+  { key: 'id', headerKey: 'common.id', alignClass: 'text-right' },
+  { key: 'assetId', headerKey: 'monitorConfig.pricePullTargetAssetId', alignClass: 'text-right' },
+  { key: 'providerConfigId', headerKey: 'monitorConfig.pricePullTargetProviderConfigId', alignClass: 'text-right' },
+  { key: 'instType', headerKey: 'monitorConfig.pricePullTargetInstType' },
+  { key: 'instId', headerKey: 'monitorConfig.pricePullTargetInstId' },
+  { key: 'quoteSymbol', headerKey: 'monitorConfig.pricePullTargetQuoteSymbol' },
+  { key: 'enabled', headerKey: 'monitorConfig.chainEnabled' },
+  { key: 'actions', headerKey: 'alerts.action' },
+]
+
 export const monitorConfigChainTableLayout: I18nTableLayout = {
   columnsClass: 'grid min-w-[920px] grid-cols-[100px_120px_minmax(220px,1fr)_120px_100px_220px]',
   rowClass:
@@ -74,6 +135,15 @@ export const monitorConfigChainTableLayout: I18nTableLayout = {
     'alerts.action',
   ],
 }
+
+export const monitorConfigChainColumns: MonitorConfigColumnConfig[] = [
+  { key: 'chain', headerKey: 'monitorConfig.chainName' },
+  { key: 'network', headerKey: 'monitorConfig.chainNetwork' },
+  { key: 'rpcUrl', headerKey: 'monitorConfig.chainRpcUrl' },
+  { key: 'confirmRequired', headerKey: 'monitorConfig.chainConfirmRequired', alignClass: 'text-right' },
+  { key: 'enabled', headerKey: 'monitorConfig.chainEnabled' },
+  { key: 'actions', headerKey: 'alerts.action' },
+]
 
 export const healthScannerPanelColumnOrder: Record<'ticks' | 'aggregate' | 'ws', string[]> = {
   ticks: ['providerName', 'instId', 'price', 'quoteTs', 'ingestedAt', 'baseSymbol', 'quoteSymbol', 'instType', 'id'],

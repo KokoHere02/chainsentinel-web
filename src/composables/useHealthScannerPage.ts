@@ -30,6 +30,7 @@ import type {
   RuleHitStatItem,
   RunScannerResult,
 } from '../types'
+import { formatDateTime as formatDateTimeByLocale, formatNumber, formatPercent } from '../utils/formatters'
 
 type ScannerMode = 'incremental' | 'full'
 type ScannerHistoryItem = {
@@ -47,7 +48,7 @@ const HISTORY_STORAGE_KEY = 'chainsentinel:scanner-history'
 const HISTORY_MAX_ITEMS = 20
 
 export function useHealthScannerPage() {
-  const { t } = useI18n()
+  const { t, locale } = useI18n()
 
   const loadingHealth = ref(false)
   const runningScanner = ref(false)
@@ -121,6 +122,10 @@ export function useHealthScannerPage() {
     }
     return parsed
   })
+
+  function formatLocalizedNumber(value: unknown, options: Intl.NumberFormatOptions = {}) {
+    return formatNumber(value, { locale: locale.value, ...options })
+  }
 
   async function fetchHealthStatus() {
     loadingHealth.value = true
@@ -347,19 +352,11 @@ export function useHealthScannerPage() {
   }
 
   function formatDateTime(value: unknown) {
-    if (value === null || value === undefined || value === '') return '--'
-    const text = String(value)
-    const date = new Date(text)
-    if (Number.isNaN(date.getTime())) return text
-    return new Intl.DateTimeFormat(undefined, {
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
-      hour: '2-digit',
-      minute: '2-digit',
-      second: '2-digit',
-      hour12: false,
-    }).format(date)
+    return formatDateTimeByLocale(value, { locale: locale.value })
+  }
+
+  function formatRatePercent(value: unknown) {
+    return formatPercent(value, { locale: locale.value, isRatio: false, maximumFractionDigits: 1 })
   }
 
   function onScannerModeModelChange(value: string) {
@@ -476,6 +473,8 @@ export function useHealthScannerPage() {
     getHistoryDetailText,
     formatFallbackValue,
     formatDateTime,
+    formatLocalizedNumber,
+    formatRatePercent,
     onScannerModeModelChange,
   }
 }

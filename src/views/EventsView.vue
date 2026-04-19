@@ -12,7 +12,7 @@ import {
   PaginationBar,
   AppSelect,
 } from '../components/ui'
-import { eventsTableLayout } from '../config/tableColumns'
+import { eventsTableColumns, eventsTableLayout } from '../config/tableColumns'
 import { useEventsPage } from '../composables/useEventsPage'
 
 const {
@@ -34,6 +34,9 @@ const {
   nextPage,
   formatAddress,
   formatHash,
+  formatEventAmount,
+  formatEventConfirmations,
+  formatEventDateTime,
   getStatusText,
   getStatusClass,
   getTokenTypeText,
@@ -42,7 +45,16 @@ const {
 const copiedValue = ref('')
 const copiedLabel = ref('')
 const copiedTimer = ref<number | null>(null)
-const eventTableHeaders = computed(() => eventsTableLayout.headerKeys.map((key) => t(key)))
+const eventTableHeaders = computed(() => eventsTableColumns.map((column) => t(column.headerKey)))
+
+function resolveAddressByColumn(item: (typeof rows.value)[number], columnKey: string) {
+  return columnKey === 'fromAddress' ? item.fromAddress : item.toAddress
+}
+
+function resolveCopyLabel(columnKey: string, fallbackKey: string | undefined) {
+  if (fallbackKey) return t(fallbackKey)
+  return columnKey
+}
 
 async function copyText(value: string, label: string) {
   if (!value) {
@@ -166,45 +178,62 @@ async function copyText(value: string, label: string) {
             :key="item.id"
             :class="eventsTableLayout.rowClass"
           >
-            <span class="min-w-0 truncate font-medium" :class="getStatusClass(item)">{{ getStatusText(item) }}</span>
-            <span class="min-w-0 truncate text-muted">{{ item.chain }} / {{ item.network }}</span>
-            <button
-              type="button"
-              class="min-w-0 truncate text-left text-muted transition-colors hover:text-text"
-              :title="item.fromAddress"
-              @click="copyText(item.fromAddress, t('events.fromAddress'))"
-            >
-              {{ formatAddress(item.fromAddress) }}
-            </button>
-            <button
-              type="button"
-              class="min-w-0 truncate text-left text-muted transition-colors hover:text-text"
-              :title="item.toAddress"
-              @click="copyText(item.toAddress, t('events.toAddress'))"
-            >
-              {{ formatAddress(item.toAddress) }}
-            </button>
-            <span class="min-w-0 truncate text-text">{{ getTokenTypeText(item) }}</span>
-            <button
-              type="button"
-              class="min-w-0 truncate text-left text-text transition-colors hover:text-primary"
-              :title="`${item.amount} ${item.symbol}`"
-              @click="copyText(String(item.amount), t('events.amount'))"
-            >
-              {{ item.amount }} {{ item.symbol }}
-            </button>
-            <span class="min-w-0 truncate text-muted">{{ item.confirmations }}</span>
-            <button
-              type="button"
-              class="min-w-0 truncate text-left text-muted transition-colors hover:text-text"
-              :title="item.txHash"
-              @click="copyText(item.txHash, t('events.txHash'))"
-            >
-              {{ formatHash(item.txHash) }}
-            </button>
-            <span class="min-w-0 whitespace-nowrap text-muted" :title="item.occurredAt">
-              {{ item.occurredAt }}
-            </span>
+            <template v-for="column in eventsTableColumns" :key="column.key">
+              <span
+                v-if="column.renderType === 'status'"
+                class="min-w-0 truncate font-medium"
+                :class="[getStatusClass(item), column.alignClass]"
+              >
+                {{ getStatusText(item) }}
+              </span>
+              <span v-else-if="column.renderType === 'chainNetwork'" class="min-w-0 truncate text-muted" :class="column.alignClass">
+                {{ item.chain }} / {{ item.network }}
+              </span>
+              <button
+                v-else-if="column.renderType === 'address'"
+                type="button"
+                class="min-w-0 truncate text-left text-muted transition-colors hover:text-text"
+                :class="column.alignClass"
+                :title="resolveAddressByColumn(item, column.key)"
+                @click="copyText(resolveAddressByColumn(item, column.key), resolveCopyLabel(column.key, column.copyLabelKey))"
+              >
+                {{ formatAddress(resolveAddressByColumn(item, column.key)) }}
+              </button>
+              <span v-else-if="column.renderType === 'tokenType'" class="min-w-0 truncate text-text" :class="column.alignClass">
+                {{ getTokenTypeText(item) }}
+              </span>
+              <button
+                v-else-if="column.renderType === 'amount'"
+                type="button"
+                class="min-w-0 truncate text-left text-text transition-colors hover:text-primary"
+                :class="column.alignClass"
+                :title="`${formatEventAmount(item.amount)} ${item.symbol}`"
+                @click="copyText(String(item.amount), resolveCopyLabel(column.key, column.copyLabelKey))"
+              >
+                {{ formatEventAmount(item.amount) }} {{ item.symbol }}
+              </button>
+              <span v-else-if="column.renderType === 'confirmations'" class="min-w-0 truncate text-muted" :class="column.alignClass">
+                {{ formatEventConfirmations(item.confirmations) }}
+              </span>
+              <button
+                v-else-if="column.renderType === 'hash'"
+                type="button"
+                class="min-w-0 truncate text-left text-muted transition-colors hover:text-text"
+                :class="column.alignClass"
+                :title="item.txHash"
+                @click="copyText(item.txHash, resolveCopyLabel(column.key, column.copyLabelKey))"
+              >
+                {{ formatHash(item.txHash) }}
+              </button>
+              <span
+                v-else
+                class="min-w-0 whitespace-nowrap text-muted"
+                :class="column.alignClass"
+                :title="formatEventDateTime(item.occurredAt)"
+              >
+                {{ formatEventDateTime(item.occurredAt) }}
+              </span>
+            </template>
           </div>
         </template>
       </DataTableShell>
