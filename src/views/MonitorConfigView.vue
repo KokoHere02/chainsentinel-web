@@ -7,6 +7,7 @@ import {
   FilterBar,
   AppInput,
   AppLoadingState,
+  SchemaDrawerForm,
   AppSelect,
   DataTableShell,
 } from '../components/ui'
@@ -20,6 +21,12 @@ import {
   monitorConfigTokenColumns,
   monitorConfigTokenTableLayout,
 } from '../config/tableColumns'
+import {
+  addressDrawerSchemaConfig,
+  chainDrawerSchemaConfig,
+  pricePullTargetDrawerSchemaConfig,
+  tokenDrawerSchemaConfig,
+} from '../config/monitorConfigDrawerSchemas'
 import { useMonitorConfigPage } from '../composables/useMonitorConfigPage'
 
 const {
@@ -72,10 +79,6 @@ const {
   toggleChainEnabled,
   removeChain,
   removePricePullTarget,
-  onAddressEnabledModelChange,
-  onTokenEnabledModelChange,
-  onChainEnabledModelChange,
-  onPricePullTargetEnabledModelChange,
 } = useMonitorConfigPage()
 
 type MonitorConfigTabKey = 'address' | 'token' | 'price' | 'chain'
@@ -91,6 +94,18 @@ const addressTableHeaders = computed(() => monitorConfigAddressColumns.map((colu
 const tokenTableHeaders = computed(() => monitorConfigTokenColumns.map((column) => t(column.headerKey)))
 const pricePullTargetTableHeaders = computed(() => monitorConfigPricePullTargetColumns.map((column) => t(column.headerKey)))
 const chainTableHeaders = computed(() => monitorConfigChainColumns.map((column) => t(column.headerKey)))
+const addressDrawerSchema = computed(() =>
+  addressDrawerSchemaConfig.map((field) => ({ ...field, placeholder: t(field.placeholderKey) })),
+)
+const tokenDrawerSchema = computed(() =>
+  tokenDrawerSchemaConfig.map((field) => ({ ...field, placeholder: t(field.placeholderKey) })),
+)
+const pricePullTargetDrawerSchema = computed(() =>
+  pricePullTargetDrawerSchemaConfig.map((field) => ({ ...field, placeholder: t(field.placeholderKey) })),
+)
+const chainDrawerSchema = computed(() =>
+  chainDrawerSchemaConfig.map((field) => ({ ...field, placeholder: t(field.placeholderKey) })),
+)
 
 function setActiveTab(key: MonitorConfigTabKey) {
   activeTab.value = key
@@ -215,6 +230,22 @@ const filteredChains = computed(() => {
 function getEnabledText(enabled: boolean) {
   return enabled ? t('common.enabled') : t('common.disabled')
 }
+
+function onAddressFieldChange(payload: { key: string; value: string | boolean }) {
+  ;(addressForm.value as Record<string, unknown>)[payload.key] = payload.value
+}
+
+function onTokenFieldChange(payload: { key: string; value: string | boolean }) {
+  ;(tokenForm.value as Record<string, unknown>)[payload.key] = payload.value
+}
+
+function onPricePullTargetFieldChange(payload: { key: string; value: string | boolean }) {
+  ;(pricePullTargetForm.value as Record<string, unknown>)[payload.key] = payload.value
+}
+
+function onChainFieldChange(payload: { key: string; value: string | boolean }) {
+  ;(chainForm.value as Record<string, unknown>)[payload.key] = payload.value
+}
 </script>
 
 <template>
@@ -310,61 +341,20 @@ function getEnabledText(enabled: boolean) {
         </DataTableShell>
       </div>
 
-      <div class="pointer-events-none fixed inset-0 z-40">
-        <Transition
-          enter-active-class="transition-opacity duration-300 ease-out"
-          enter-from-class="opacity-0"
-          enter-to-class="opacity-100"
-          leave-active-class="transition-opacity duration-250 ease-in"
-          leave-from-class="opacity-100"
-          leave-to-class="opacity-0"
-        >
-          <div
-            v-if="addressDrawerOpen"
-            class="pointer-events-auto absolute inset-0 bg-slate-950/45 backdrop-blur-[1px]"
-            @click="closeAddressDrawer"
-          />
-        </Transition>
-        <Transition
-          enter-active-class="transform-gpu transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]"
-          enter-from-class="translate-x-full"
-          enter-to-class="translate-x-0"
-          leave-active-class="transform-gpu transition-transform duration-320 ease-in"
-          leave-from-class="translate-x-0"
-          leave-to-class="translate-x-full"
-        >
-          <aside
-            v-if="addressDrawerOpen"
-            class="pointer-events-auto absolute right-0 top-0 h-full w-full max-w-[640px] border-l border-border/80 bg-surface p-5 shadow-soft"
-          >
-            <div class="flex items-center justify-between">
-              <p class="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted">{{ t('monitorConfig.addressConfig') }}</p>
-              <AppButton variant="secondary" size="sm" @click="closeAddressDrawer">{{ t('common.cancel') }}</AppButton>
-            </div>
-            <div class="mt-5 grid gap-3">
-              <AppInput v-model="addressForm.chain" type="text" :placeholder="t('monitorConfig.addressChain')" />
-              <AppInput v-model="addressForm.tag" type="text" :placeholder="t('monitorConfig.addressTag')" />
-              <AppInput v-model="addressForm.address" type="text" :placeholder="t('monitorConfig.addressValue')" />
-              <AppSelect
-                :model-value="addressForm.enabled ? 'true' : 'false'"
-                :options="enabledOptions"
-                @update:model-value="onAddressEnabledModelChange"
-              />
-            </div>
-            <div class="mt-5 flex gap-2">
-              <AppButton :disabled="creatingAddress" @click="submitAddressDrawer">
-                {{ creatingAddress ? t('monitorConfig.addressCreating') : t('common.create') }}
-              </AppButton>
-              <AppButton variant="secondary" :disabled="creatingAddress" @click="closeAddressDrawer">
-                {{ t('common.cancel') }}
-              </AppButton>
-            </div>
-            <p class="mt-3 text-xs text-muted">
-              {{ t('monitorConfig.addressLatest', { value: latestCreatedAddress?.id ?? '--' }) }}
-            </p>
-          </aside>
-        </Transition>
-      </div>
+      <SchemaDrawerForm
+        :open="addressDrawerOpen"
+        :title="t('monitorConfig.addressConfig')"
+        :fields="addressDrawerSchema"
+        :form-value="addressForm as unknown as Record<string, unknown>"
+        :enabled-options="enabledOptions"
+        :submitting="creatingAddress"
+        :submit-label="creatingAddress ? t('monitorConfig.addressCreating') : t('common.create')"
+        :cancel-label="t('common.cancel')"
+        :helper-text="t('monitorConfig.addressLatest', { value: latestCreatedAddress?.id ?? '--' })"
+        @close="closeAddressDrawer"
+        @submit="submitAddressDrawer"
+        @field-change="onAddressFieldChange"
+      />
     </template>
 
     <template v-else-if="activeTab === 'token'">
@@ -433,61 +423,20 @@ function getEnabledText(enabled: boolean) {
         </DataTableShell>
       </div>
 
-      <div class="pointer-events-none fixed inset-0 z-40">
-        <Transition
-          enter-active-class="transition-opacity duration-300 ease-out"
-          enter-from-class="opacity-0"
-          enter-to-class="opacity-100"
-          leave-active-class="transition-opacity duration-250 ease-in"
-          leave-from-class="opacity-100"
-          leave-to-class="opacity-0"
-        >
-          <div
-            v-if="tokenDrawerOpen"
-            class="pointer-events-auto absolute inset-0 bg-slate-950/45 backdrop-blur-[1px]"
-            @click="closeTokenDrawer"
-          />
-        </Transition>
-        <Transition
-          enter-active-class="transform-gpu transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]"
-          enter-from-class="translate-x-full"
-          enter-to-class="translate-x-0"
-          leave-active-class="transform-gpu transition-transform duration-320 ease-in"
-          leave-from-class="translate-x-0"
-          leave-to-class="translate-x-full"
-        >
-          <aside
-            v-if="tokenDrawerOpen"
-            class="pointer-events-auto absolute right-0 top-0 h-full w-full max-w-[640px] border-l border-border/80 bg-surface p-5 shadow-soft"
-          >
-            <div class="flex items-center justify-between">
-              <p class="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted">{{ t('monitorConfig.tokenConfig') }}</p>
-              <AppButton variant="secondary" size="sm" @click="closeTokenDrawer">{{ t('common.cancel') }}</AppButton>
-            </div>
-            <div class="mt-5 grid gap-3">
-              <AppInput v-model="tokenForm.chain" type="text" :placeholder="t('monitorConfig.tokenChain')" />
-              <AppInput v-model="tokenForm.symbol" type="text" :placeholder="t('monitorConfig.tokenSymbol')" />
-              <AppInput v-model="tokenForm.tokenContract" type="text" :placeholder="t('monitorConfig.tokenContract')" />
-              <AppSelect
-                :model-value="tokenForm.enabled ? 'true' : 'false'"
-                :options="enabledOptions"
-                @update:model-value="onTokenEnabledModelChange"
-              />
-            </div>
-            <div class="mt-5 flex gap-2">
-              <AppButton :disabled="creatingToken" @click="submitTokenDrawer">
-                {{ creatingToken ? t('monitorConfig.tokenCreating') : t('common.create') }}
-              </AppButton>
-              <AppButton variant="secondary" :disabled="creatingToken" @click="closeTokenDrawer">
-                {{ t('common.cancel') }}
-              </AppButton>
-            </div>
-            <p class="mt-3 text-xs text-muted">
-              {{ t('monitorConfig.tokenLatest', { value: latestCreatedToken?.id ?? '--' }) }}
-            </p>
-          </aside>
-        </Transition>
-      </div>
+      <SchemaDrawerForm
+        :open="tokenDrawerOpen"
+        :title="t('monitorConfig.tokenConfig')"
+        :fields="tokenDrawerSchema"
+        :form-value="tokenForm as unknown as Record<string, unknown>"
+        :enabled-options="enabledOptions"
+        :submitting="creatingToken"
+        :submit-label="creatingToken ? t('monitorConfig.tokenCreating') : t('common.create')"
+        :cancel-label="t('common.cancel')"
+        :helper-text="t('monitorConfig.tokenLatest', { value: latestCreatedToken?.id ?? '--' })"
+        @close="closeTokenDrawer"
+        @submit="submitTokenDrawer"
+        @field-change="onTokenFieldChange"
+      />
     </template>
 
     <template v-else-if="activeTab === 'price'">
@@ -585,89 +534,33 @@ function getEnabledText(enabled: boolean) {
         </DataTableShell>
       </div>
 
-      <div class="pointer-events-none fixed inset-0 z-40">
-        <Transition
-          enter-active-class="transition-opacity duration-300 ease-out"
-          enter-from-class="opacity-0"
-          enter-to-class="opacity-100"
-          leave-active-class="transition-opacity duration-250 ease-in"
-          leave-from-class="opacity-100"
-          leave-to-class="opacity-0"
-        >
-          <div
-            v-if="priceDrawerOpen"
-            class="pointer-events-auto absolute inset-0 bg-slate-950/45 backdrop-blur-[1px]"
-            @click="closePriceDrawer"
-          />
-        </Transition>
-        <Transition
-          enter-active-class="transform-gpu transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]"
-          enter-from-class="translate-x-full"
-          enter-to-class="translate-x-0"
-          leave-active-class="transform-gpu transition-transform duration-320 ease-in"
-          leave-from-class="translate-x-0"
-          leave-to-class="translate-x-full"
-        >
-          <aside
-            v-if="priceDrawerOpen"
-            class="pointer-events-auto absolute right-0 top-0 h-full w-full max-w-[720px] border-l border-border/80 bg-surface p-5 shadow-soft will-change-transform"
-          >
-          <div class="flex items-center justify-between">
-            <div>
-              <p class="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted">
-                {{ editingPricePullTargetId !== null ? t('monitorConfig.pricePullTargetUpdate') : t('monitorConfig.pricePullTargetCreate') }}
-              </p>
-              <p v-if="editingPricePullTargetId !== null" class="mt-1 text-xs text-primary/90">
-                {{ t('monitorConfig.pricePullTargetEditing', { id: editingPricePullTargetId }) }}
-              </p>
-            </div>
-            <AppButton variant="secondary" size="sm" @click="closePriceDrawer">{{ t('common.cancel') }}</AppButton>
-          </div>
-
-          <div class="mt-5 grid gap-3 md:grid-cols-2">
-            <AppInput v-model="pricePullTargetForm.assetId" type="number" min="1" :placeholder="t('monitorConfig.pricePullTargetAssetId')" />
-            <AppInput
-              v-model="pricePullTargetForm.providerConfigId"
-              type="number"
-              min="1"
-              :placeholder="t('monitorConfig.pricePullTargetProviderConfigId')"
-            />
-            <AppInput v-model="pricePullTargetForm.instType" type="text" :placeholder="t('monitorConfig.pricePullTargetInstType')" />
-            <AppInput v-model="pricePullTargetForm.instId" type="text" :placeholder="t('monitorConfig.pricePullTargetInstId')" />
-            <AppInput v-model="pricePullTargetForm.quoteSymbol" type="text" :placeholder="t('monitorConfig.pricePullTargetQuoteSymbol')" />
-            <AppInput
-              v-model="pricePullTargetForm.pollIntervalMs"
-              type="number"
-              min="1"
-              :placeholder="t('monitorConfig.pricePullTargetPollIntervalMs')"
-            />
-            <AppInput v-model="pricePullTargetForm.priority" type="number" min="0" :placeholder="t('monitorConfig.pricePullTargetPriority')" />
-            <AppSelect
-              :model-value="pricePullTargetForm.enabled ? 'true' : 'false'"
-              :options="enabledOptions"
-              @update:model-value="onPricePullTargetEnabledModelChange"
-            />
-          </div>
-
-          <div class="mt-5 flex gap-2">
-            <AppButton :disabled="creatingPricePullTarget" @click="submitPriceDrawer">
-              {{
-                creatingPricePullTarget
-                  ? editingPricePullTargetId !== null
-                    ? t('monitorConfig.pricePullTargetUpdating')
-                    : t('monitorConfig.pricePullTargetCreating')
-                  : editingPricePullTargetId !== null
-                    ? t('monitorConfig.pricePullTargetUpdate')
-                    : t('monitorConfig.pricePullTargetCreate')
-              }}
-            </AppButton>
-            <AppButton variant="secondary" :disabled="creatingPricePullTarget" @click="closePriceDrawer">
-              {{ t('common.cancel') }}
-            </AppButton>
-          </div>
-          </aside>
-        </Transition>
-      </div>
+      <SchemaDrawerForm
+        :open="priceDrawerOpen"
+        :title="editingPricePullTargetId !== null ? t('monitorConfig.pricePullTargetUpdate') : t('monitorConfig.pricePullTargetCreate')"
+        :subtitle="
+          editingPricePullTargetId !== null
+            ? t('monitorConfig.pricePullTargetEditing', { id: editingPricePullTargetId })
+            : ''
+        "
+        :fields="pricePullTargetDrawerSchema"
+        :form-value="pricePullTargetForm as unknown as Record<string, unknown>"
+        :enabled-options="enabledOptions"
+        :submitting="creatingPricePullTarget"
+        :submit-label="
+          creatingPricePullTarget
+            ? editingPricePullTargetId !== null
+              ? t('monitorConfig.pricePullTargetUpdating')
+              : t('monitorConfig.pricePullTargetCreating')
+            : editingPricePullTargetId !== null
+              ? t('monitorConfig.pricePullTargetUpdate')
+              : t('monitorConfig.pricePullTargetCreate')
+        "
+        :cancel-label="t('common.cancel')"
+        max-width-class="max-w-[720px]"
+        @close="closePriceDrawer"
+        @submit="submitPriceDrawer"
+        @field-change="onPricePullTargetFieldChange"
+      />
     </template>
 
     <template v-else>
@@ -771,59 +664,20 @@ function getEnabledText(enabled: boolean) {
         </DataTableShell>
       </div>
 
-      <div class="pointer-events-none fixed inset-0 z-40">
-        <Transition
-          enter-active-class="transition-opacity duration-300 ease-out"
-          enter-from-class="opacity-0"
-          enter-to-class="opacity-100"
-          leave-active-class="transition-opacity duration-250 ease-in"
-          leave-from-class="opacity-100"
-          leave-to-class="opacity-0"
-        >
-          <div
-            v-if="chainDrawerOpen"
-            class="pointer-events-auto absolute inset-0 bg-slate-950/45 backdrop-blur-[1px]"
-            @click="closeChainDrawer"
-          />
-        </Transition>
-        <Transition
-          enter-active-class="transform-gpu transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]"
-          enter-from-class="translate-x-full"
-          enter-to-class="translate-x-0"
-          leave-active-class="transform-gpu transition-transform duration-320 ease-in"
-          leave-from-class="translate-x-0"
-          leave-to-class="translate-x-full"
-        >
-          <aside
-            v-if="chainDrawerOpen"
-            class="pointer-events-auto absolute right-0 top-0 h-full w-full max-w-[680px] border-l border-border/80 bg-surface p-5 shadow-soft"
-          >
-            <div class="flex items-center justify-between">
-              <p class="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted">{{ t('monitorConfig.chainConfig') }}</p>
-              <AppButton variant="secondary" size="sm" @click="closeChainDrawer">{{ t('common.cancel') }}</AppButton>
-            </div>
-            <div class="mt-5 grid gap-3">
-              <AppInput v-model="chainForm.chain" type="text" :placeholder="t('monitorConfig.chainName')" />
-              <AppInput v-model="chainForm.network" type="text" :placeholder="t('monitorConfig.chainNetwork')" />
-              <AppInput v-model="chainForm.rpcUrl" type="text" :placeholder="t('monitorConfig.chainRpcUrl')" />
-              <AppInput v-model="chainForm.confirmRequired" type="number" min="0" :placeholder="t('monitorConfig.chainConfirmRequired')" />
-              <AppSelect
-                :model-value="chainForm.enabled ? 'true' : 'false'"
-                :options="enabledOptions"
-                @update:model-value="onChainEnabledModelChange"
-              />
-            </div>
-            <div class="mt-5 flex gap-2">
-              <AppButton :disabled="creatingChain" @click="submitChainDrawer">
-                {{ creatingChain ? t('monitorConfig.chainCreating') : t('common.create') }}
-              </AppButton>
-              <AppButton variant="secondary" :disabled="creatingChain" @click="closeChainDrawer">
-                {{ t('common.cancel') }}
-              </AppButton>
-            </div>
-          </aside>
-        </Transition>
-      </div>
+      <SchemaDrawerForm
+        :open="chainDrawerOpen"
+        :title="t('monitorConfig.chainConfig')"
+        :fields="chainDrawerSchema"
+        :form-value="chainForm as unknown as Record<string, unknown>"
+        :enabled-options="enabledOptions"
+        :submitting="creatingChain"
+        :submit-label="creatingChain ? t('monitorConfig.chainCreating') : t('common.create')"
+        :cancel-label="t('common.cancel')"
+        max-width-class="max-w-[680px]"
+        @close="closeChainDrawer"
+        @submit="submitChainDrawer"
+        @field-change="onChainFieldChange"
+      />
     </template>
   </section>
 </template>
