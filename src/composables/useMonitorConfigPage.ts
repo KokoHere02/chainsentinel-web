@@ -10,7 +10,7 @@ import {
   deletePricePullTarget,
   disableChain,
   enableChain,
-  getApiErrorMessage,
+  executeApi,
   getChainDetail,
   getChains,
   getMonitorAddresses,
@@ -167,53 +167,67 @@ export function useMonitorConfigPage() {
     loadingAddresses.value = true
     addressErrorMessage.value = ''
 
-    try {
-      const q = addressFilters.value.q.trim() || undefined
-      const chain = addressFilters.value.chain.trim() || undefined
-      const enabled = addressFilters.value.enabled === '' ? undefined : addressFilters.value.enabled === 'true'
-      const limit = Number.parseInt(addressFilters.value.limit, 10) || 50
+    const q = addressFilters.value.q.trim() || undefined
+    const chain = addressFilters.value.chain.trim() || undefined
+    const enabled = addressFilters.value.enabled === '' ? undefined : addressFilters.value.enabled === 'true'
+    const limit = Number.parseInt(addressFilters.value.limit, 10) || 50
 
-      addresses.value = useSearchEndpoint
-        ? await searchMonitorAddresses({
-            q,
-            chain,
-            limit,
-            enabledOnly: enabled === true ? true : undefined,
-          })
-        : await getMonitorAddresses({
-            q,
-            chain,
-            enabled,
-            limit,
-          })
-    } catch (error) {
-      addressErrorMessage.value = getApiErrorMessage(error, t('monitorConfig.addressLoadFailed'))
-    } finally {
-      loadingAddresses.value = false
-    }
+    await executeApi({
+      request: () =>
+        useSearchEndpoint
+          ? searchMonitorAddresses({
+              q,
+              chain,
+              limit,
+              enabledOnly: enabled === true ? true : undefined,
+            })
+          : getMonitorAddresses({
+              q,
+              chain,
+              enabled,
+              limit,
+            }),
+      fallbackMessage: t('monitorConfig.addressLoadFailed'),
+      onSuccess: (data) => {
+        addresses.value = data
+      },
+      onError: (message) => {
+        addressErrorMessage.value = message
+      },
+      onFinally: () => {
+        loadingAddresses.value = false
+      },
+    })
   }
 
   async function fetchTokens() {
     loadingTokens.value = true
     tokenErrorMessage.value = ''
 
-    try {
-      const q = tokenFilters.value.q.trim() || undefined
-      const chain = tokenFilters.value.chain.trim() || undefined
-      const enabled = tokenFilters.value.enabled === '' ? undefined : tokenFilters.value.enabled === 'true'
-      const limit = Number.parseInt(tokenFilters.value.limit, 10) || 50
+    const q = tokenFilters.value.q.trim() || undefined
+    const chain = tokenFilters.value.chain.trim() || undefined
+    const enabled = tokenFilters.value.enabled === '' ? undefined : tokenFilters.value.enabled === 'true'
+    const limit = Number.parseInt(tokenFilters.value.limit, 10) || 50
 
-      tokens.value = await getMonitorTokens({
-        q,
-        chain,
-        enabled,
-        limit,
-      })
-    } catch (error) {
-      tokenErrorMessage.value = getApiErrorMessage(error, t('monitorConfig.tokenLoadFailed'))
-    } finally {
-      loadingTokens.value = false
-    }
+    await executeApi({
+      request: () =>
+        getMonitorTokens({
+          q,
+          chain,
+          enabled,
+          limit,
+        }),
+      fallbackMessage: t('monitorConfig.tokenLoadFailed'),
+      onSuccess: (data) => {
+        tokens.value = data
+      },
+      onError: (message) => {
+        tokenErrorMessage.value = message
+      },
+      onFinally: () => {
+        loadingTokens.value = false
+      },
+    })
   }
 
   async function submitAddress() {
@@ -231,24 +245,29 @@ export function useMonitorConfigPage() {
     addressErrorMessage.value = ''
     addressSuccessMessage.value = ''
 
-    try {
-      const created = await createMonitorAddress({
-        chain,
-        address,
-        tag,
-        enabled: addressForm.value.enabled,
-      })
-
-      latestCreatedAddress.value = created
-      addressForm.value.address = ''
-      addressForm.value.tag = ''
-      addressSuccessMessage.value = t('monitorConfig.addressCreateSuccess', { id: created.id })
-      await fetchAddresses()
-    } catch (error) {
-      addressErrorMessage.value = getApiErrorMessage(error, t('monitorConfig.addressCreateFailed'))
-    } finally {
-      creatingAddress.value = false
-    }
+    await executeApi({
+      request: () =>
+        createMonitorAddress({
+          chain,
+          address,
+          tag,
+          enabled: addressForm.value.enabled,
+        }),
+      fallbackMessage: t('monitorConfig.addressCreateFailed'),
+      onSuccess: async (created) => {
+        latestCreatedAddress.value = created
+        addressForm.value.address = ''
+        addressForm.value.tag = ''
+        addressSuccessMessage.value = t('monitorConfig.addressCreateSuccess', { id: created.id })
+        await fetchAddresses()
+      },
+      onError: (message) => {
+        addressErrorMessage.value = message
+      },
+      onFinally: () => {
+        creatingAddress.value = false
+      },
+    })
   }
 
   async function submitToken() {
@@ -266,24 +285,29 @@ export function useMonitorConfigPage() {
     tokenErrorMessage.value = ''
     tokenSuccessMessage.value = ''
 
-    try {
-      const created = await createMonitorToken({
-        chain,
-        tokenContract,
-        symbol,
-        enabled: tokenForm.value.enabled,
-      })
-
-      latestCreatedToken.value = created
-      tokenForm.value.tokenContract = ''
-      tokenForm.value.symbol = ''
-      tokenSuccessMessage.value = t('monitorConfig.tokenCreateSuccess', { id: created.id })
-      await fetchTokens()
-    } catch (error) {
-      tokenErrorMessage.value = getApiErrorMessage(error, t('monitorConfig.tokenCreateFailed'))
-    } finally {
-      creatingToken.value = false
-    }
+    await executeApi({
+      request: () =>
+        createMonitorToken({
+          chain,
+          tokenContract,
+          symbol,
+          enabled: tokenForm.value.enabled,
+        }),
+      fallbackMessage: t('monitorConfig.tokenCreateFailed'),
+      onSuccess: async (created) => {
+        latestCreatedToken.value = created
+        tokenForm.value.tokenContract = ''
+        tokenForm.value.symbol = ''
+        tokenSuccessMessage.value = t('monitorConfig.tokenCreateSuccess', { id: created.id })
+        await fetchTokens()
+      },
+      onError: (message) => {
+        tokenErrorMessage.value = message
+      },
+      onFinally: () => {
+        creatingToken.value = false
+      },
+    })
   }
 
   function applyChainFilter() {
@@ -308,47 +332,56 @@ export function useMonitorConfigPage() {
     loadingChains.value = true
     chainErrorMessage.value = ''
 
-    try {
-      const data = await getChains()
-      chains.value = data
+    await executeApi({
+      request: () => getChains(),
+      fallbackMessage: t('monitorConfig.chainLoadFailed'),
+      onSuccess: (data) => {
+        chains.value = data
 
-      if (data.length > 0 && !selectedChainKey.value) {
-        selectedChainKey.value = `${data[0].chain}::${data[0].network}`
-      }
-    } catch (error) {
-      chainErrorMessage.value = getApiErrorMessage(error, t('monitorConfig.chainLoadFailed'))
-    } finally {
-      loadingChains.value = false
-    }
+        if (data.length > 0 && !selectedChainKey.value) {
+          selectedChainKey.value = `${data[0].chain}::${data[0].network}`
+        }
+      },
+      onError: (message) => {
+        chainErrorMessage.value = message
+      },
+      onFinally: () => {
+        loadingChains.value = false
+      },
+    })
   }
 
   async function fetchPricePullTargets() {
     loadingPricePullTargets.value = true
     pricePullTargetErrorMessage.value = ''
 
-    try {
-      const q = pricePullTargetFilters.value.q.trim() || undefined
-      const enabled =
-        pricePullTargetFilters.value.enabled === ''
-          ? undefined
-          : pricePullTargetFilters.value.enabled === 'true'
-      const providerConfigId = Number.parseInt(pricePullTargetFilters.value.chain, 10)
-      const limit = Number.parseInt(pricePullTargetFilters.value.limit, 10) || 100
+    const q = pricePullTargetFilters.value.q.trim() || undefined
+    const enabled =
+      pricePullTargetFilters.value.enabled === ''
+        ? undefined
+        : pricePullTargetFilters.value.enabled === 'true'
+    const providerConfigId = Number.parseInt(pricePullTargetFilters.value.chain, 10)
+    const limit = Number.parseInt(pricePullTargetFilters.value.limit, 10) || 100
 
-      pricePullTargets.value = await getPricePullTargets({
-        q,
-        enabled,
-        providerConfigId: Number.isFinite(providerConfigId) ? providerConfigId : undefined,
-        limit,
-      })
-    } catch (error) {
-      pricePullTargetErrorMessage.value = getApiErrorMessage(
-        error,
-        t('monitorConfig.pricePullTargetLoadFailed'),
-      )
-    } finally {
-      loadingPricePullTargets.value = false
-    }
+    await executeApi({
+      request: () =>
+        getPricePullTargets({
+          q,
+          enabled,
+          providerConfigId: Number.isFinite(providerConfigId) ? providerConfigId : undefined,
+          limit,
+        }),
+      fallbackMessage: t('monitorConfig.pricePullTargetLoadFailed'),
+      onSuccess: (data) => {
+        pricePullTargets.value = data
+      },
+      onError: (message) => {
+        pricePullTargetErrorMessage.value = message
+      },
+      onFinally: () => {
+        loadingPricePullTargets.value = false
+      },
+    })
   }
 
   async function fetchChainDetail() {
@@ -366,13 +399,19 @@ export function useMonitorConfigPage() {
     loadingChainDetail.value = true
     chainErrorMessage.value = ''
 
-    try {
-      selectedChain.value = await getChainDetail(chain, network)
-    } catch (error) {
-      chainErrorMessage.value = getApiErrorMessage(error, t('monitorConfig.chainDetailLoadFailed'))
-    } finally {
-      loadingChainDetail.value = false
-    }
+    await executeApi({
+      request: () => getChainDetail(chain, network),
+      fallbackMessage: t('monitorConfig.chainDetailLoadFailed'),
+      onSuccess: (data) => {
+        selectedChain.value = data
+      },
+      onError: (message) => {
+        chainErrorMessage.value = message
+      },
+      onFinally: () => {
+        loadingChainDetail.value = false
+      },
+    })
   }
 
   async function submitChain() {
@@ -391,25 +430,30 @@ export function useMonitorConfigPage() {
     chainErrorMessage.value = ''
     chainSuccessMessage.value = ''
 
-    try {
-      const created = await createChain({
-        chain,
-        network,
-        rpcUrl,
-        confirmRequired,
-        enabled: chainForm.value.enabled,
-      })
-
-      latestCreatedChain.value = created
-      chainSuccessMessage.value = t('monitorConfig.chainCreateSuccess', { id: created.id })
-      selectedChainKey.value = `${created.chain}::${created.network}`
-      await fetchChains()
-      await fetchChainDetail()
-    } catch (error) {
-      chainErrorMessage.value = getApiErrorMessage(error, t('monitorConfig.chainCreateFailed'))
-    } finally {
-      creatingChain.value = false
-    }
+    await executeApi({
+      request: () =>
+        createChain({
+          chain,
+          network,
+          rpcUrl,
+          confirmRequired,
+          enabled: chainForm.value.enabled,
+        }),
+      fallbackMessage: t('monitorConfig.chainCreateFailed'),
+      onSuccess: async (created) => {
+        latestCreatedChain.value = created
+        chainSuccessMessage.value = t('monitorConfig.chainCreateSuccess', { id: created.id })
+        selectedChainKey.value = `${created.chain}::${created.network}`
+        await fetchChains()
+        await fetchChainDetail()
+      },
+      onError: (message) => {
+        chainErrorMessage.value = message
+      },
+      onFinally: () => {
+        creatingChain.value = false
+      },
+    })
   }
 
   async function submitPricePullTarget() {
@@ -438,7 +482,8 @@ export function useMonitorConfigPage() {
     creatingPricePullTarget.value = true
     pricePullTargetErrorMessage.value = ''
     pricePullTargetSuccessMessage.value = ''
-    try {
+    await executeApi({
+      request: async () => {
       const payload = {
         assetId,
         providerConfigId,
@@ -467,13 +512,18 @@ export function useMonitorConfigPage() {
       resetPricePullTargetForm()
       editingPricePullTargetId.value = null
       await fetchPricePullTargets()
-    } catch (error) {
-      pricePullTargetErrorMessage.value = getApiErrorMessage(error, editingPricePullTargetId.value !== null
-        ? t('monitorConfig.pricePullTargetUpdateFailed')
-        : t('monitorConfig.pricePullTargetCreateFailed'))
-    } finally {
-      creatingPricePullTarget.value = false
-    }
+      },
+      fallbackMessage:
+        editingPricePullTargetId.value !== null
+          ? t('monitorConfig.pricePullTargetUpdateFailed')
+          : t('monitorConfig.pricePullTargetCreateFailed'),
+      onError: (message) => {
+        pricePullTargetErrorMessage.value = message
+      },
+      onFinally: () => {
+        creatingPricePullTarget.value = false
+      },
+    })
   }
 
   function startEditPricePullTarget(item: PricePullTarget) {
@@ -501,22 +551,27 @@ export function useMonitorConfigPage() {
     chainActionKey.value = `${item.chain}::${item.network}`
     chainErrorMessage.value = ''
 
-    try {
-      if (item.enabled) {
-        await disableChain(item.chain, item.network)
-      } else {
-        await enableChain(item.chain, item.network)
-      }
+    await executeApi({
+      request: async () => {
+        if (item.enabled) {
+          await disableChain(item.chain, item.network)
+        } else {
+          await enableChain(item.chain, item.network)
+        }
 
-      await fetchChains()
-      if (selectedChainKey.value === `${item.chain}::${item.network}`) {
-        await fetchChainDetail()
-      }
-    } catch (error) {
-      chainErrorMessage.value = getApiErrorMessage(error, t('monitorConfig.chainToggleFailed'))
-    } finally {
-      chainActionKey.value = ''
-    }
+        await fetchChains()
+        if (selectedChainKey.value === `${item.chain}::${item.network}`) {
+          await fetchChainDetail()
+        }
+      },
+      fallbackMessage: t('monitorConfig.chainToggleFailed'),
+      onError: (message) => {
+        chainErrorMessage.value = message
+      },
+      onFinally: () => {
+        chainActionKey.value = ''
+      },
+    })
   }
 
   async function removeChain(item: ChainConfig) {
@@ -527,18 +582,23 @@ export function useMonitorConfigPage() {
     chainActionKey.value = `${item.chain}::${item.network}`
     chainErrorMessage.value = ''
 
-    try {
-      await deleteChain(item.chain, item.network)
-      if (selectedChainKey.value === `${item.chain}::${item.network}`) {
-        selectedChainKey.value = ''
-        selectedChain.value = null
-      }
-      await fetchChains()
-    } catch (error) {
-      chainErrorMessage.value = getApiErrorMessage(error, t('monitorConfig.chainDeleteFailed'))
-    } finally {
-      chainActionKey.value = ''
-    }
+    await executeApi({
+      request: async () => {
+        await deleteChain(item.chain, item.network)
+        if (selectedChainKey.value === `${item.chain}::${item.network}`) {
+          selectedChainKey.value = ''
+          selectedChain.value = null
+        }
+        await fetchChains()
+      },
+      fallbackMessage: t('monitorConfig.chainDeleteFailed'),
+      onError: (message) => {
+        chainErrorMessage.value = message
+      },
+      onFinally: () => {
+        chainActionKey.value = ''
+      },
+    })
   }
 
   async function removePricePullTarget(item: PricePullTarget) {
@@ -548,20 +608,22 @@ export function useMonitorConfigPage() {
 
     pricePullTargetActionKey.value = String(item.id)
     pricePullTargetErrorMessage.value = ''
-    try {
-      await deletePricePullTarget(item.id)
-      if (editingPricePullTargetId.value === item.id) {
-        cancelEditPricePullTarget()
-      }
-      await fetchPricePullTargets()
-    } catch (error) {
-      pricePullTargetErrorMessage.value = getApiErrorMessage(
-        error,
-        t('monitorConfig.pricePullTargetDeleteFailed'),
-      )
-    } finally {
-      pricePullTargetActionKey.value = ''
-    }
+    await executeApi({
+      request: async () => {
+        await deletePricePullTarget(item.id)
+        if (editingPricePullTargetId.value === item.id) {
+          cancelEditPricePullTarget()
+        }
+        await fetchPricePullTargets()
+      },
+      fallbackMessage: t('monitorConfig.pricePullTargetDeleteFailed'),
+      onError: (message) => {
+        pricePullTargetErrorMessage.value = message
+      },
+      onFinally: () => {
+        pricePullTargetActionKey.value = ''
+      },
+    })
   }
 
   function onAddressEnabledModelChange(value: string) {

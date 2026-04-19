@@ -3,7 +3,7 @@ import axios from 'axios'
 import { API_BASE_URL } from './config'
 
 import type { ApiErrorResponse } from '../../types/api'
-import type { AxiosError, InternalAxiosRequestConfig } from 'axios'
+import type { AxiosError, AxiosRequestConfig, InternalAxiosRequestConfig } from 'axios'
 
 type HttpError = AxiosError & {
   apiMessage?: string
@@ -18,6 +18,13 @@ type RetryConfig = InternalAxiosRequestConfig & {
     retries?: number
     baseDelayMs?: number
   }
+}
+
+type ApiResponseEnvelope<T> = {
+  success?: boolean
+  error?: boolean | string
+  message?: string
+  data?: T
 }
 
 const DEFAULT_TIMEOUT_MS = 15000
@@ -87,6 +94,88 @@ function getRetryDelayMs(config: RetryConfig) {
   return baseDelayMs * 2 ** retryCount
 }
 
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+function isApiResponseEnvelope<T>(value: unknown): value is ApiResponseEnvelope<T> {
+  if (!isPlainObject(value)) {
+    return false
+  }
+
+  return (
+    'success' in value ||
+    'error' in value ||
+    ('data' in value && ('message' in value || 'code' in value || 'status' in value))
+  )
+}
+
+function getEnvelopeMessage(envelope: ApiResponseEnvelope<unknown>) {
+  if (typeof envelope.message === 'string' && envelope.message.trim()) {
+    return envelope.message
+  }
+
+  if (typeof envelope.error === 'string' && envelope.error.trim()) {
+    return envelope.error
+  }
+
+  return ''
+}
+
+export function unwrapResponseData<T>(payload: unknown): T {
+  if (!isApiResponseEnvelope<T>(payload)) {
+    return payload as T
+  }
+
+  const isFailed = payload.success === false || payload.error === true || typeof payload.error === 'string'
+  if (isFailed) {
+    throw new Error(getEnvelopeMessage(payload) || 'Request failed')
+  }
+
+  if ('data' in payload) {
+    return payload.data as T
+  }
+
+  return payload as T
+}
+
+async function requestAndUnwrap<T>(request: () => Promise<{ data: unknown }>) {
+  const response = await request()
+  return unwrapResponseData<T>(response.data)
+}
+
+export function apiGet<T>(url: string, config?: AxiosRequestConfig) {
+  return requestAndUnwrap<T>(() => http.get(url, config))
+}
+
+export function apiPost<T>(
+  url: string,
+  payload?: unknown,
+  config?: AxiosRequestConfig,
+) {
+  return requestAndUnwrap<T>(() => http.post(url, payload, config))
+}
+
+export function apiPut<T>(
+  url: string,
+  payload?: unknown,
+  config?: AxiosRequestConfig,
+) {
+  return requestAndUnwrap<T>(() => http.put(url, payload, config))
+}
+
+export function apiPatch<T>(
+  url: string,
+  payload?: unknown,
+  config?: AxiosRequestConfig,
+) {
+  return requestAndUnwrap<T>(() => http.patch(url, payload, config))
+}
+
+export function apiDelete<T>(url: string, config?: AxiosRequestConfig) {
+  return requestAndUnwrap<T>(() => http.delete(url, config))
+}
+
 export function getApiErrorMessage(error: unknown, fallbackMessage: string) {
   if (typeof error === 'object' && error !== null && 'apiMessage' in error) {
     const apiMessage = (error as { apiMessage?: unknown }).apiMessage
@@ -100,6 +189,28 @@ export function getApiErrorMessage(error: unknown, fallbackMessage: string) {
   }
 
   return fallbackMessage
+}
+
+type ExecuteApiOptions<T> = {
+  request: () => Promise<T>
+  fallbackMessage: string
+  onSuccess?: (data: T) => void | Promise<void>
+  onError?: (message: string, error: unknown) => void | Promise<void>
+  onFinally?: () => void | Promise<void>
+}
+
+export async function executeApi<T>(options: ExecuteApiOptions<T>) {
+  try {
+    const data = await options.request()
+    await options.onSuccess?.(data)
+    return data
+  } catch (error) {
+    const message = getApiErrorMessage(error, options.fallbackMessage)
+    await options.onError?.(message, error)
+    return null
+  } finally {
+    await options.onFinally?.()
+  }
 }
 
 export const http = axios.create({

@@ -1,7 +1,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import { getAlerts, getApiErrorMessage, retryAlert } from '../api'
+import { executeApi, getAlerts, retryAlert } from '../api'
 import { useEnumLabels } from './useEnumLabels'
 
 import type { AlertItem, AlertSeverity, AlertListParams, TablePageResult } from '../types'
@@ -43,27 +43,34 @@ export function useAlertsPage() {
   async function fetchAlerts() {
     loading.value = true
     errorMessage.value = ''
-
-    try {
-      alertPage.value = await getAlerts(filters.value)
-    } catch (error) {
-      errorMessage.value = getApiErrorMessage(error, t('alerts.loadFailed'))
-    } finally {
-      loading.value = false
-    }
+    await executeApi({
+      request: () => getAlerts(filters.value),
+      fallbackMessage: t('alerts.loadFailed'),
+      onSuccess: (data) => {
+        alertPage.value = data
+      },
+      onError: (message) => {
+        errorMessage.value = message
+      },
+      onFinally: () => {
+        loading.value = false
+      },
+    })
   }
 
   async function onRetry(item: AlertItem) {
     retryingAlertId.value = item.id
     errorMessage.value = ''
-
-    try {
-      await retryAlert(item.id)
-    } catch (error) {
-      errorMessage.value = getApiErrorMessage(error, t('alerts.retryFailed'))
-    } finally {
-      retryingAlertId.value = null
-    }
+    await executeApi({
+      request: () => retryAlert(item.id),
+      fallbackMessage: t('alerts.retryFailed'),
+      onError: (message) => {
+        errorMessage.value = message
+      },
+      onFinally: () => {
+        retryingAlertId.value = null
+      },
+    })
   }
 
   function onSeverityModelChange(value: string) {

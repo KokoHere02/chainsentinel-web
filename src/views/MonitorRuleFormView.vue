@@ -5,7 +5,7 @@ import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 import {
   createRule,
   createRuleFromTemplate,
-  getApiErrorMessage,
+  executeApi,
   getRuleTemplates,
   testRuleMatch,
   testRuleMatchBatch,
@@ -365,58 +365,63 @@ async function handleSave() {
   saveError.value = ''
   hasSubmitted.value = true
 
-  try {
-    if (isEditMode.value) {
-      if (!selectedRule.value?.id) {
-        throw new Error(t('rules.saveFailed'))
+  await executeApi({
+    request: async () => {
+      if (isEditMode.value) {
+        if (!selectedRule.value?.id) {
+          throw new Error(t('rules.saveFailed'))
+        }
+
+        const isOnlyConditionUpdate =
+          form.name.trim() === selectedRule.value.name &&
+          form.severity === selectedRule.value.severity &&
+          form.enabled === selectedRule.value.enabled
+
+        const updatedRule = isOnlyConditionUpdate
+          ? await updateRuleCondition(selectedRule.value.id, {
+              condition: parsedConditionPayload.value,
+            })
+          : await updateRule(selectedRule.value.id, {
+              name: form.name.trim(),
+              condition: parsedConditionPayload.value,
+              severity: form.severity,
+              enabled: form.enabled,
+            })
+
+        await fetchRules()
+        await router.replace({
+          name: 'monitor-rule-detail',
+          params: { id: String(updatedRule.id) },
+          query: { saved: '1' },
+        })
+        return
       }
 
-      const isOnlyConditionUpdate =
-        form.name.trim() === selectedRule.value.name &&
-        form.severity === selectedRule.value.severity &&
-        form.enabled === selectedRule.value.enabled
+      const createdRule = await createRule({
+        name: form.name.trim(),
+        type: form.type,
+        condition: parsedConditionPayload.value,
+        severity: form.severity,
+        enabled: form.enabled,
+      })
 
-      const updatedRule = isOnlyConditionUpdate
-        ? await updateRuleCondition(selectedRule.value.id, {
-            condition: parsedConditionPayload.value,
-          })
-        : await updateRule(selectedRule.value.id, {
-            name: form.name.trim(),
-            condition: parsedConditionPayload.value,
-            severity: form.severity,
-            enabled: form.enabled,
-          })
-
+      clearDraft()
       await fetchRules()
       await router.replace({
         name: 'monitor-rule-detail',
-        params: { id: String(updatedRule.id) },
+        params: { id: String(createdRule.id) },
         query: { saved: '1' },
       })
-      return
-    }
-
-    const createdRule = await createRule({
-      name: form.name.trim(),
-      type: form.type,
-      condition: parsedConditionPayload.value,
-      severity: form.severity,
-      enabled: form.enabled,
-    })
-
-    clearDraft()
-    await fetchRules()
-    await router.replace({
-      name: 'monitor-rule-detail',
-      params: { id: String(createdRule.id) },
-      query: { saved: '1' },
-    })
-  } catch (error) {
-    hasSubmitted.value = false
-    saveError.value = getApiErrorMessage(error, t('rules.saveFailed'))
-  } finally {
-    saveLoading.value = false
-  }
+    },
+    fallbackMessage: t('rules.saveFailed'),
+    onError: (message) => {
+      hasSubmitted.value = false
+      saveError.value = message
+    },
+    onFinally: () => {
+      saveLoading.value = false
+    },
+  })
 }
 
 async function handleTestMatchSingle() {
@@ -430,13 +435,21 @@ async function handleTestMatchSingle() {
 
   try {
     const payload = JSON.parse(testSampleJson.value)
-    testResult.value = await testRuleMatch(selectedRule.value.id, payload)
-  } catch (error) {
-    const syntaxError = error instanceof SyntaxError
-    testError.value = syntaxError
-      ? t('rules.testPayloadInvalid')
-      : getApiErrorMessage(error, t('rules.testFailed'))
-  } finally {
+    await executeApi({
+      request: () => testRuleMatch(selectedRule.value!.id, payload),
+      fallbackMessage: t('rules.testFailed'),
+      onSuccess: (data) => {
+        testResult.value = data
+      },
+      onError: (message) => {
+        testError.value = message
+      },
+      onFinally: () => {
+        testSingleLoading.value = false
+      },
+    })
+  } catch {
+    testError.value = t('rules.testPayloadInvalid')
     testSingleLoading.value = false
   }
 }
@@ -452,13 +465,21 @@ async function handleTestMatchBatch() {
 
   try {
     const payload = JSON.parse(testBatchJson.value)
-    testResult.value = await testRuleMatchBatch(selectedRule.value.id, payload)
-  } catch (error) {
-    const syntaxError = error instanceof SyntaxError
-    testError.value = syntaxError
-      ? t('rules.testBatchPayloadInvalid')
-      : getApiErrorMessage(error, t('rules.testFailed'))
-  } finally {
+    await executeApi({
+      request: () => testRuleMatchBatch(selectedRule.value!.id, payload),
+      fallbackMessage: t('rules.testFailed'),
+      onSuccess: (data) => {
+        testResult.value = data
+      },
+      onError: (message) => {
+        testError.value = message
+      },
+      onFinally: () => {
+        testBatchLoading.value = false
+      },
+    })
+  } catch {
+    testError.value = t('rules.testBatchPayloadInvalid')
     testBatchLoading.value = false
   }
 }
@@ -471,13 +492,19 @@ async function fetchRuleTemplates() {
   templatesLoading.value = true
   templateActionError.value = ''
 
-  try {
-    ruleTemplates.value = await getRuleTemplates()
-  } catch (error) {
-    templateActionError.value = getApiErrorMessage(error, t('rules.templateCreateFailed'))
-  } finally {
-    templatesLoading.value = false
-  }
+  await executeApi({
+    request: () => getRuleTemplates(),
+    fallbackMessage: t('rules.templateCreateFailed'),
+    onSuccess: (data) => {
+      ruleTemplates.value = data
+    },
+    onError: (message) => {
+      templateActionError.value = message
+    },
+    onFinally: () => {
+      templatesLoading.value = false
+    },
+  })
 }
 
 async function handleCreateFromTemplate(template: AlertRuleTemplate) {
@@ -488,29 +515,34 @@ async function handleCreateFromTemplate(template: AlertRuleTemplate) {
   templateActionKey.value = template.key
   templateActionError.value = ''
 
-  try {
-    const createdRule = await createRuleFromTemplate({
-      templateKey: template.key,
-      name: form.name.trim() || template.name,
-      severity: form.severity || template.severity,
-      enabled: form.enabled,
-      conditionOverrides: parsedConditionPayload.value
-        ? { condition: parsedConditionPayload.value.condition }
-        : undefined,
-    })
+  await executeApi({
+    request: async () => {
+      const createdRule = await createRuleFromTemplate({
+        templateKey: template.key,
+        name: form.name.trim() || template.name,
+        severity: form.severity || template.severity,
+        enabled: form.enabled,
+        conditionOverrides: parsedConditionPayload.value
+          ? { condition: parsedConditionPayload.value.condition }
+          : undefined,
+      })
 
-    clearDraft()
-    await fetchRules()
-    await router.replace({
-      name: 'monitor-rule-detail',
-      params: { id: String(createdRule.id) },
-      query: { templateCreated: '1' },
-    })
-  } catch (error) {
-    templateActionError.value = getApiErrorMessage(error, t('rules.templateCreateFailed'))
-  } finally {
-    templateActionKey.value = ''
-  }
+      clearDraft()
+      await fetchRules()
+      await router.replace({
+        name: 'monitor-rule-detail',
+        params: { id: String(createdRule.id) },
+        query: { templateCreated: '1' },
+      })
+    },
+    fallbackMessage: t('rules.templateCreateFailed'),
+    onError: (message) => {
+      templateActionError.value = message
+    },
+    onFinally: () => {
+      templateActionKey.value = ''
+    },
+  })
 }
 
 function applyTemplateToForm(template: AlertRuleTemplate) {

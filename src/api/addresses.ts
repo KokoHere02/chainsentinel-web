@@ -1,4 +1,4 @@
-import { http } from './core/http'
+import { apiGet, apiPost } from './core/http'
 
 import type {
   MonitorAddress,
@@ -8,16 +8,13 @@ import type {
 } from '../types/domain'
 
 export async function createMonitorAddress(payload: MonitorAddressCreatePayload) {
-  const { data } = await http.post<MonitorAddress>('/api/addresses', payload)
-  return data
+  return apiPost<MonitorAddress>('/api/addresses', payload)
 }
 
 export async function getMonitorAddresses(params?: MonitorAddressListParams) {
-  const { data } = await http.get<MonitorAddress[]>('/api/addresses', { params })
-  return data
+  return apiGet<MonitorAddress[]>('/api/addresses', { params })
 }
 
 export async function searchMonitorAddresses(params?: MonitorAddressSearchParams) {
-  const { data } = await http.get<MonitorAddress[]>('/api/addresses/search', { params })
-  return data
+  return apiGet<MonitorAddress[]>('/api/addresses/search', { params })
 }

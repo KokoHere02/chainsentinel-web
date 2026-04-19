@@ -1,7 +1,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import { createPriceWebSocketClient, getApiErrorMessage, getPriceHistoryAggregate } from '../api'
+import { createPriceWebSocketClient, executeApi, getPriceHistoryAggregate } from '../api'
 
 import type { PriceWsMessage } from '../api'
 import type { KlineCandle } from '../components/dashboard/PriceKlineChart.vue'
@@ -338,53 +338,60 @@ export function useMarketKline(options: UseMarketKlineOptions) {
 
     klineLoading.value = true
     klineErrorMessage.value = ''
-    try {
-      let rebucketed: KlineCandle[] = []
-      for (const factor of lookbackFactors) {
-        const lookbackMs = intervalMs * target * factor
-        const from = Math.max(to - lookbackMs, 0)
-        const estimatedBuckets = Math.ceil(lookbackMs / intervalMs)
-        const limit = Math.min(API_MAX_LIMIT, Math.max(target * 2, estimatedBuckets + 16))
+    await executeApi({
+      request: async () => {
+        let rebucketed: KlineCandle[] = []
+        for (const factor of lookbackFactors) {
+          const lookbackMs = intervalMs * target * factor
+          const from = Math.max(to - lookbackMs, 0)
+          const estimatedBuckets = Math.ceil(lookbackMs / intervalMs)
+          const limit = Math.min(API_MAX_LIMIT, Math.max(target * 2, estimatedBuckets + 16))
 
-        const rows = await getPriceHistoryAggregate({
-          instId,
-          from,
-          to,
-          bucketMs: intervalMs,
-          limit,
-        })
+          const rows = await getPriceHistoryAggregate({
+            instId,
+            from,
+            to,
+            bucketMs: intervalMs,
+            limit,
+          })
 
-        rebucketed = normalizeAggregateCandles(rows)
-        if (rebucketed.length >= Math.min(target, 120)) {
-          break
+          rebucketed = normalizeAggregateCandles(rows)
+          if (rebucketed.length >= Math.min(target, 120)) {
+            break
+          }
         }
-      }
-
-      if (currentRequestToken !== historyRequestToken.value) {
-        return
-      }
-
-      historyCandlesByKey.value = {
-        ...historyCandlesByKey.value,
-        [cacheKey]: rebucketed.slice(-target),
-      }
-      historyLoadedByKey.value = {
-        ...historyLoadedByKey.value,
-        [cacheKey]: true,
-      }
-    } catch (error) {
-      if (currentRequestToken === historyRequestToken.value) {
-        klineErrorMessage.value = getApiErrorMessage(error, t('dashboard.klineLoadFailed'))
+        return rebucketed
+      },
+      fallbackMessage: t('dashboard.klineLoadFailed'),
+      onSuccess: (rebucketed) => {
+        if (currentRequestToken !== historyRequestToken.value) {
+          return
+        }
+        historyCandlesByKey.value = {
+          ...historyCandlesByKey.value,
+          [cacheKey]: rebucketed.slice(-target),
+        }
+        historyLoadedByKey.value = {
+          ...historyLoadedByKey.value,
+          [cacheKey]: true,
+        }
+      },
+      onError: (message) => {
+        if (currentRequestToken !== historyRequestToken.value) {
+          return
+        }
+        klineErrorMessage.value = message
         historyLoadedByKey.value = {
           ...historyLoadedByKey.value,
           [cacheKey]: false,
         }
-      }
-    } finally {
-      if (currentRequestToken === historyRequestToken.value) {
-        klineLoading.value = false
-      }
-    }
+      },
+      onFinally: () => {
+        if (currentRequestToken === historyRequestToken.value) {
+          klineLoading.value = false
+        }
+      },
+    })
   }
 
   function reconnectPriceSocket() {

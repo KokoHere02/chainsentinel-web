@@ -1,4 +1,4 @@
-import { http } from './core/http'
+import { apiGet, apiPost } from './core/http'
 
 import type {
   MonitorToken,
@@ -7,11 +7,9 @@ import type {
 } from '../types/domain'
 
 export async function createMonitorToken(payload: MonitorTokenCreatePayload) {
-  const { data } = await http.post<MonitorToken>('/api/tokens', payload)
-  return data
+  return apiPost<MonitorToken>('/api/tokens', payload)
 }
 
 export async function getMonitorTokens(params?: MonitorTokenListParams) {
-  const { data } = await http.get<MonitorToken[]>('/api/tokens', { params })
-  return data
+  return apiGet<MonitorToken[]>('/api/tokens', { params })
 }

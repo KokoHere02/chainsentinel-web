@@ -1,4 +1,4 @@
-import { http } from './core/http'
+import { apiGet } from './core/http'
 
 import type {
   PriceHistoryAggregateItem,
@@ -8,11 +8,9 @@ import type {
 } from '../types/domain'
 
 export async function getPriceHistory(params: PriceHistoryQueryParams) {
-  const { data } = await http.get<PriceHistoryTick[]>('/api/prices/history', { params })
-  return data
+  return apiGet<PriceHistoryTick[]>('/api/prices/history', { params })
 }
 
 export async function getPriceHistoryAggregate(params: PriceHistoryAggregateParams) {
-  const { data } = await http.get<PriceHistoryAggregateItem[]>('/api/prices/history/aggregate', { params })
-  return data
+  return apiGet<PriceHistoryAggregateItem[]>('/api/prices/history/aggregate', { params })
 }

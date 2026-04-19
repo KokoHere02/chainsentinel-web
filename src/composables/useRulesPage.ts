@@ -2,7 +2,7 @@ import { computed, inject, onMounted, provide, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 
-import { getApiErrorMessage, getRuleById, getRules, setRuleEnabled } from '../api'
+import { executeApi, getRuleById, getRules, setRuleEnabled } from '../api'
 import { useEnumLabels } from './useEnumLabels'
 
 import type { InjectionKey } from 'vue'
@@ -131,13 +131,19 @@ export function useRulesPage() {
 
     detailLoading.value = true
 
-    try {
-      selectedRule.value = await getRuleById(id)
-    } catch (error) {
-      errorMessage.value = getApiErrorMessage(error, t('rules.loadingRuleDetail'))
-    } finally {
-      detailLoading.value = false
-    }
+    await executeApi({
+      request: () => getRuleById(id),
+      fallbackMessage: t('rules.loadingRuleDetail'),
+      onSuccess: (data) => {
+        selectedRule.value = data
+      },
+      onError: (message) => {
+        errorMessage.value = message
+      },
+      onFinally: () => {
+        detailLoading.value = false
+      },
+    })
   }
 
   async function syncSelectedRuleFromRoute() {
@@ -167,45 +173,50 @@ export function useRulesPage() {
     loading.value = true
     errorMessage.value = ''
 
-    try {
-      const data = await getRules({
-        keyword: filters.value.keyword?.trim() || undefined,
-        type: filters.value.type,
-        enabled: filters.value.enabled,
-      })
+    await executeApi({
+      request: () =>
+        getRules({
+          keyword: filters.value.keyword?.trim() || undefined,
+          type: filters.value.type,
+          enabled: filters.value.enabled,
+        }),
+      fallbackMessage: t('rules.loadingRules'),
+      onSuccess: async (data) => {
+        rules.value = data
 
-      rules.value = data
+        if (data.length === 0) {
+          selectedRule.value = null
 
-      if (data.length === 0) {
-        selectedRule.value = null
+          if (isRuleBoundRoute()) {
+            await router.replace({ name: 'monitor-rules-index' })
+          }
 
-        if (isRuleBoundRoute()) {
-          await router.replace({ name: 'monitor-rules-index' })
+          return
         }
 
-        return
-      }
-
-      if (isCreateRoute()) {
-        return
-      }
-
-      const routeRuleId = parseRuleId(route.params.id)
-
-      if (routeRuleId === null) {
-        if (route.name === 'monitor-rules-index') {
-          await openRuleDetail(data[0].id, true)
+        if (isCreateRoute()) {
+          return
         }
 
-        return
-      }
+        const routeRuleId = parseRuleId(route.params.id)
 
-      await fetchRuleDetail(routeRuleId)
-    } catch (error) {
-      errorMessage.value = getApiErrorMessage(error, t('rules.loadingRules'))
-    } finally {
-      loading.value = false
-    }
+        if (routeRuleId === null) {
+          if (route.name === 'monitor-rules-index') {
+            await openRuleDetail(data[0].id, true)
+          }
+
+          return
+        }
+
+        await fetchRuleDetail(routeRuleId)
+      },
+      onError: (message) => {
+        errorMessage.value = message
+      },
+      onFinally: () => {
+        loading.value = false
+      },
+    })
   }
 
   function selectRule(rule: AlertRule) {
@@ -220,18 +231,23 @@ export function useRulesPage() {
     actionRuleId.value = rule.id
     errorMessage.value = ''
 
-    try {
-      const updatedRule = await setRuleEnabled(rule.id, !rule.enabled)
-      rules.value = rules.value.map((item) => (item.id === updatedRule.id ? updatedRule : item))
+    await executeApi({
+      request: () => setRuleEnabled(rule.id, !rule.enabled),
+      fallbackMessage: t('common.updating'),
+      onSuccess: (updatedRule) => {
+        rules.value = rules.value.map((item) => (item.id === updatedRule.id ? updatedRule : item))
 
-      if (selectedRule.value?.id === updatedRule.id) {
-        selectedRule.value = updatedRule
-      }
-    } catch (error) {
-      errorMessage.value = getApiErrorMessage(error, t('common.updating'))
-    } finally {
-      actionRuleId.value = null
-    }
+        if (selectedRule.value?.id === updatedRule.id) {
+          selectedRule.value = updatedRule
+        }
+      },
+      onError: (message) => {
+        errorMessage.value = message
+      },
+      onFinally: () => {
+        actionRuleId.value = null
+      },
+    })
   }
 
   function onTypeModelChange(value: string) {

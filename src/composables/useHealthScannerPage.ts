@@ -3,8 +3,8 @@ import { useI18n } from 'vue-i18n'
 
 import {
   evaluatePriceRules,
+  executeApi,
   getAlertFailureSummary,
-  getApiErrorMessage,
   getHealthStatus,
   getLastFailedAlert,
   getPriceTickAggregate,
@@ -130,13 +130,19 @@ export function useHealthScannerPage() {
   async function fetchHealthStatus() {
     loadingHealth.value = true
     errorMessage.value = ''
-    try {
-      health.value = await getHealthStatus()
-    } catch (error) {
-      errorMessage.value = getApiErrorMessage(error, t('healthScanner.healthLoadFailed'))
-    } finally {
-      loadingHealth.value = false
-    }
+    await executeApi({
+      request: () => getHealthStatus(),
+      fallbackMessage: t('healthScanner.healthLoadFailed'),
+      onSuccess: (data) => {
+        health.value = data
+      },
+      onError: (message) => {
+        errorMessage.value = message
+      },
+      onFinally: () => {
+        loadingHealth.value = false
+      },
+    })
   }
 
   async function triggerScanner() {
@@ -145,121 +151,160 @@ export function useHealthScannerPage() {
     successMessage.value = ''
     const requestStartedAt = new Date().toISOString()
 
-    try {
-      const result = await runScanner({
-        times: parsedTimes.value,
-        full: scannerMode.value === 'full',
-      })
-
-      latestScanResult.value = result
-      appendHistory({
-        id: `${Date.now()}-ok`,
-        mode: scannerMode.value,
-        times: parsedTimes.value,
-        executedAt: result.executedAt || requestStartedAt,
-        success: true,
-        insertedCount: result.insertedCount,
-        createdCount: result.createdCount,
-      })
-      successMessage.value = t('healthScanner.runSuccess')
-      await fetchHealthStatus()
-    } catch (error) {
-      const message = getApiErrorMessage(error, t('healthScanner.runFailed'))
-      errorMessage.value = message
-      appendHistory({
-        id: `${Date.now()}-failed`,
-        mode: scannerMode.value,
-        times: parsedTimes.value,
-        executedAt: requestStartedAt,
-        success: false,
-        message,
-      })
-    } finally {
-      runningScanner.value = false
-    }
+    await executeApi({
+      request: () =>
+        runScanner({
+          times: parsedTimes.value,
+          full: scannerMode.value === 'full',
+        }),
+      fallbackMessage: t('healthScanner.runFailed'),
+      onSuccess: async (result) => {
+        latestScanResult.value = result
+        appendHistory({
+          id: `${Date.now()}-ok`,
+          mode: scannerMode.value,
+          times: parsedTimes.value,
+          executedAt: result.executedAt || requestStartedAt,
+          success: true,
+          insertedCount: result.insertedCount,
+          createdCount: result.createdCount,
+        })
+        successMessage.value = t('healthScanner.runSuccess')
+        await fetchHealthStatus()
+      },
+      onError: (message) => {
+        errorMessage.value = message
+        appendHistory({
+          id: `${Date.now()}-failed`,
+          mode: scannerMode.value,
+          times: parsedTimes.value,
+          executedAt: requestStartedAt,
+          success: false,
+          message,
+        })
+      },
+      onFinally: () => {
+        runningScanner.value = false
+      },
+    })
   }
 
   async function runRefreshPriceConfig() {
     refreshingPriceConfig.value = true
     internalErrorMessage.value = ''
     internalSuccessMessage.value = ''
-    try {
-      priceRuntimeRefreshResult.value = await refreshPriceRuntimeConfig()
-      internalSuccessMessage.value = t('healthScanner.internalRefreshPriceConfigSuccess')
-    } catch (error) {
-      internalErrorMessage.value = getApiErrorMessage(error, t('healthScanner.internalRefreshPriceConfigFailed'))
-    } finally {
-      refreshingPriceConfig.value = false
-    }
+    await executeApi({
+      request: () => refreshPriceRuntimeConfig(),
+      fallbackMessage: t('healthScanner.internalRefreshPriceConfigFailed'),
+      onSuccess: (data) => {
+        priceRuntimeRefreshResult.value = data
+        internalSuccessMessage.value = t('healthScanner.internalRefreshPriceConfigSuccess')
+      },
+      onError: (message) => {
+        internalErrorMessage.value = message
+      },
+      onFinally: () => {
+        refreshingPriceConfig.value = false
+      },
+    })
   }
 
   async function runRefreshPriceWsConfig() {
     refreshingPriceWsConfig.value = true
     internalErrorMessage.value = ''
     internalSuccessMessage.value = ''
-    try {
-      priceWsRuntimeRefreshResult.value = await refreshPriceWsRuntimeConfig()
-      internalSuccessMessage.value = t('healthScanner.internalRefreshPriceWsConfigSuccess')
-    } catch (error) {
-      internalErrorMessage.value = getApiErrorMessage(error, t('healthScanner.internalRefreshPriceWsConfigFailed'))
-    } finally {
-      refreshingPriceWsConfig.value = false
-    }
+    await executeApi({
+      request: () => refreshPriceWsRuntimeConfig(),
+      fallbackMessage: t('healthScanner.internalRefreshPriceWsConfigFailed'),
+      onSuccess: (data) => {
+        priceWsRuntimeRefreshResult.value = data
+        internalSuccessMessage.value = t('healthScanner.internalRefreshPriceWsConfigSuccess')
+      },
+      onError: (message) => {
+        internalErrorMessage.value = message
+      },
+      onFinally: () => {
+        refreshingPriceWsConfig.value = false
+      },
+    })
   }
 
   async function fetchFailureInsights() {
     loadingFailureSummary.value = true
     internalErrorMessage.value = ''
-    try {
-      const [summary, last] = await Promise.all([getAlertFailureSummary(), getLastFailedAlert()])
-      failureSummary.value = summary
-      lastFailedAlert.value = last
-    } catch (error) {
-      internalErrorMessage.value = getApiErrorMessage(error, t('healthScanner.internalFailureLoadFailed'))
-    } finally {
-      loadingFailureSummary.value = false
-    }
+    await executeApi({
+      request: () => Promise.all([getAlertFailureSummary(), getLastFailedAlert()]),
+      fallbackMessage: t('healthScanner.internalFailureLoadFailed'),
+      onSuccess: ([summary, last]) => {
+        failureSummary.value = summary
+        lastFailedAlert.value = last
+      },
+      onError: (message) => {
+        internalErrorMessage.value = message
+      },
+      onFinally: () => {
+        loadingFailureSummary.value = false
+      },
+    })
   }
 
   async function runRetryFailedAlerts() {
     retryingFailedAlerts.value = true
     internalErrorMessage.value = ''
     internalSuccessMessage.value = ''
-    try {
-      batchRetryResult.value = await retryFailedAlerts(parsedRetryFailedLimit.value)
-      internalSuccessMessage.value = t('healthScanner.internalRetryFailedSuccess')
-      await fetchFailureInsights()
-    } catch (error) {
-      internalErrorMessage.value = getApiErrorMessage(error, t('healthScanner.internalRetryFailedFailed'))
-    } finally {
-      retryingFailedAlerts.value = false
-    }
+    await executeApi({
+      request: () => retryFailedAlerts(parsedRetryFailedLimit.value),
+      fallbackMessage: t('healthScanner.internalRetryFailedFailed'),
+      onSuccess: async (data) => {
+        batchRetryResult.value = data
+        internalSuccessMessage.value = t('healthScanner.internalRetryFailedSuccess')
+        await fetchFailureInsights()
+      },
+      onError: (message) => {
+        internalErrorMessage.value = message
+      },
+      onFinally: () => {
+        retryingFailedAlerts.value = false
+      },
+    })
   }
 
   async function runEvaluatePriceRules() {
     evaluatingPriceRules.value = true
     internalErrorMessage.value = ''
     internalSuccessMessage.value = ''
-    try {
-      priceRuleEvaluateResult.value = await evaluatePriceRules()
-      internalSuccessMessage.value = t('healthScanner.internalEvaluatePriceRulesSuccess')
-    } catch (error) {
-      internalErrorMessage.value = getApiErrorMessage(error, t('healthScanner.internalEvaluatePriceRulesFailed'))
-    } finally {
-      evaluatingPriceRules.value = false
-    }
+    await executeApi({
+      request: () => evaluatePriceRules(),
+      fallbackMessage: t('healthScanner.internalEvaluatePriceRulesFailed'),
+      onSuccess: (data) => {
+        priceRuleEvaluateResult.value = data
+        internalSuccessMessage.value = t('healthScanner.internalEvaluatePriceRulesSuccess')
+      },
+      onError: (message) => {
+        internalErrorMessage.value = message
+      },
+      onFinally: () => {
+        evaluatingPriceRules.value = false
+      },
+    })
   }
 
   async function fetchRuleHitStatsData() {
     loadingRuleHitStats.value = true
     internalErrorMessage.value = ''
-    try {
-      ruleHitStats.value = await getRuleHitStats(true)
-    } catch (error) {
-      internalErrorMessage.value = getApiErrorMessage(error, t('healthScanner.internalRuleHitStatsLoadFailed'))
-    } finally {
-      loadingRuleHitStats.value = false
-    }
+    await executeApi({
+      request: () => getRuleHitStats(true),
+      fallbackMessage: t('healthScanner.internalRuleHitStatsLoadFailed'),
+      onSuccess: (data) => {
+        ruleHitStats.value = data
+      },
+      onError: (message) => {
+        internalErrorMessage.value = message
+      },
+      onFinally: () => {
+        loadingRuleHitStats.value = false
+      },
+    })
   }
 
   async function runRetryInternalAlert() {
@@ -272,33 +317,46 @@ export function useHealthScannerPage() {
     retryingSingleInternalAlert.value = true
     internalErrorMessage.value = ''
     internalSuccessMessage.value = ''
-    try {
-      retryInternalAlertResult.value = await retryInternalAlert(parsedRetryInternalAlertId.value)
-      internalSuccessMessage.value = t('healthScanner.internalRetrySingleSuccess')
-      await fetchFailureInsights()
-    } catch (error) {
-      internalErrorMessage.value = getApiErrorMessage(error, t('healthScanner.internalRetrySingleFailed'))
-    } finally {
-      retryingSingleInternalAlert.value = false
-    }
+    await executeApi({
+      request: () => retryInternalAlert(parsedRetryInternalAlertId.value as number),
+      fallbackMessage: t('healthScanner.internalRetrySingleFailed'),
+      onSuccess: async (data) => {
+        retryInternalAlertResult.value = data
+        internalSuccessMessage.value = t('healthScanner.internalRetrySingleSuccess')
+        await fetchFailureInsights()
+      },
+      onError: (message) => {
+        internalErrorMessage.value = message
+      },
+      onFinally: () => {
+        retryingSingleInternalAlert.value = false
+      },
+    })
   }
 
   async function fetchPriceTicksData() {
     loadingPriceTicks.value = true
     internalErrorMessage.value = ''
-    try {
-      priceTicks.value = await getPriceTicks({
-        provider: priceQueryForm.value.provider.trim() || undefined,
-        instId: priceQueryForm.value.instId.trim() || undefined,
-        from: Number.parseInt(priceQueryForm.value.from, 10) || undefined,
-        to: Number.parseInt(priceQueryForm.value.to, 10) || undefined,
-        limit: Number.parseInt(priceQueryForm.value.limit, 10) || undefined,
-      })
-    } catch (error) {
-      internalErrorMessage.value = getApiErrorMessage(error, t('healthScanner.internalPriceTicksLoadFailed'))
-    } finally {
-      loadingPriceTicks.value = false
-    }
+    await executeApi({
+      request: () =>
+        getPriceTicks({
+          provider: priceQueryForm.value.provider.trim() || undefined,
+          instId: priceQueryForm.value.instId.trim() || undefined,
+          from: Number.parseInt(priceQueryForm.value.from, 10) || undefined,
+          to: Number.parseInt(priceQueryForm.value.to, 10) || undefined,
+          limit: Number.parseInt(priceQueryForm.value.limit, 10) || undefined,
+        }),
+      fallbackMessage: t('healthScanner.internalPriceTicksLoadFailed'),
+      onSuccess: (data) => {
+        priceTicks.value = data
+      },
+      onError: (message) => {
+        internalErrorMessage.value = message
+      },
+      onFinally: () => {
+        loadingPriceTicks.value = false
+      },
+    })
   }
 
   async function fetchPriceTickAggregateData() {
@@ -310,32 +368,45 @@ export function useHealthScannerPage() {
 
     loadingPriceTickAggregate.value = true
     internalErrorMessage.value = ''
-    try {
-      priceTickAggregate.value = await getPriceTickAggregate({
-        provider: priceQueryForm.value.provider.trim() || undefined,
-        instId,
-        from: Number.parseInt(priceQueryForm.value.from, 10) || undefined,
-        to: Number.parseInt(priceQueryForm.value.to, 10) || undefined,
-        bucketMs: Number.parseInt(priceQueryForm.value.bucketMs, 10) || undefined,
-        limit: Number.parseInt(priceQueryForm.value.limit, 10) || undefined,
-      })
-    } catch (error) {
-      internalErrorMessage.value = getApiErrorMessage(error, t('healthScanner.internalPriceAggregateLoadFailed'))
-    } finally {
-      loadingPriceTickAggregate.value = false
-    }
+    await executeApi({
+      request: () =>
+        getPriceTickAggregate({
+          provider: priceQueryForm.value.provider.trim() || undefined,
+          instId,
+          from: Number.parseInt(priceQueryForm.value.from, 10) || undefined,
+          to: Number.parseInt(priceQueryForm.value.to, 10) || undefined,
+          bucketMs: Number.parseInt(priceQueryForm.value.bucketMs, 10) || undefined,
+          limit: Number.parseInt(priceQueryForm.value.limit, 10) || undefined,
+        }),
+      fallbackMessage: t('healthScanner.internalPriceAggregateLoadFailed'),
+      onSuccess: (data) => {
+        priceTickAggregate.value = data
+      },
+      onError: (message) => {
+        internalErrorMessage.value = message
+      },
+      onFinally: () => {
+        loadingPriceTickAggregate.value = false
+      },
+    })
   }
 
   async function fetchPriceWsStatusData() {
     loadingPriceWsStatus.value = true
     internalErrorMessage.value = ''
-    try {
-      priceWsStatus.value = await getPriceWsStatus()
-    } catch (error) {
-      internalErrorMessage.value = getApiErrorMessage(error, t('healthScanner.internalPriceWsStatusLoadFailed'))
-    } finally {
-      loadingPriceWsStatus.value = false
-    }
+    await executeApi({
+      request: () => getPriceWsStatus(),
+      fallbackMessage: t('healthScanner.internalPriceWsStatusLoadFailed'),
+      onSuccess: (data) => {
+        priceWsStatus.value = data
+      },
+      onError: (message) => {
+        internalErrorMessage.value = message
+      },
+      onFinally: () => {
+        loadingPriceWsStatus.value = false
+      },
+    })
   }
 
   function getHealthStatusClass(status: string) {

@@ -1,7 +1,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import { getApiErrorMessage, getEventTransfers } from '../api'
+import { executeApi, getEventTransfers } from '../api'
 import { useEnumLabels } from './useEnumLabels'
 import { formatDateTime, formatNumber } from '../utils/formatters'
 
@@ -38,6 +38,38 @@ export function useEventsPage() {
   const totalPages = computed(() => Math.max(eventPage.value.totalPages, 1))
   const canGoPrevious = computed(() => !loading.value && eventPage.value.page > 0)
   const canGoNext = computed(() => !loading.value && currentPage.value < totalPages.value)
+  const browserTimeZone = computed(() => {
+    try {
+      return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
+    } catch {
+      return 'UTC'
+    }
+  })
+
+  function toDateTimeLocalValue(date: Date) {
+    const offsetMs = date.getTimezoneOffset() * 60_000
+    const local = new Date(date.getTime() - offsetMs)
+    return local.toISOString().slice(0, 16)
+  }
+
+  function applyPresetRange(hours: number) {
+    const end = new Date()
+    const start = new Date(end.getTime() - hours * 60 * 60_000)
+    filters.value.startTime = toDateTimeLocalValue(start)
+    filters.value.endTime = toDateTimeLocalValue(end)
+  }
+
+  function applyLast1Hour() {
+    applyPresetRange(1)
+  }
+
+  function applyLast24Hours() {
+    applyPresetRange(24)
+  }
+
+  function applyLast7Days() {
+    applyPresetRange(24 * 7)
+  }
 
   function normalizeDateTimeInput(value: string | undefined) {
     if (!value) {
@@ -99,13 +131,19 @@ export function useEventsPage() {
     loading.value = true
     errorMessage.value = ''
 
-    try {
-      eventPage.value = await getEventTransfers(params)
-    } catch (error) {
-      errorMessage.value = getApiErrorMessage(error, t('events.loadFailed'))
-    } finally {
-      loading.value = false
-    }
+    await executeApi({
+      request: () => getEventTransfers(params),
+      fallbackMessage: t('events.loadFailed'),
+      onSuccess: (data) => {
+        eventPage.value = data
+      },
+      onError: (message) => {
+        errorMessage.value = message
+      },
+      onFinally: () => {
+        loading.value = false
+      },
+    })
   }
 
   function searchEvents() {
@@ -222,12 +260,16 @@ export function useEventsPage() {
     totalPages,
     canGoPrevious,
     canGoNext,
+    browserTimeZone,
     searchEvents,
     fetchEvents,
     onStatusModelChange,
     resetFilters,
     previousPage,
     nextPage,
+    applyLast1Hour,
+    applyLast24Hours,
+    applyLast7Days,
     formatAddress,
     formatHash,
     formatEventAmount,

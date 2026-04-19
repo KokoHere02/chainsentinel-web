@@ -1,15 +1,14 @@
-import { http } from './core/http'
+import { apiGet, apiPost } from './core/http'
 import { adaptSpringPage } from './core/pagination'
 
 import type { AlertItem, AlertListParams, RetryAlertResponse } from '../types/domain'
+import type { PageResponse } from '../types/api'
 
 export async function getAlerts(params?: AlertListParams) {
-  const { data } = await http.get('/api/alerts', { params })
-  console.log('getAlerts', data)
-  return adaptSpringPage<AlertItem>(data)
+  const page = await apiGet<PageResponse<AlertItem>>('/api/alerts', { params })
+  return adaptSpringPage<AlertItem>(page)
 }
 
 export async function retryAlert(id: number | string) {
-  const { data } = await http.post<RetryAlertResponse>(`/api/alerts/retry/${id}`)
-  return data
+  return apiPost<RetryAlertResponse>(`/api/alerts/retry/${id}`)
 }
