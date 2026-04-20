@@ -1,6 +1,6 @@
 ﻿<script setup lang="ts">
 import { computed, ref } from 'vue'
-import { AppButton, AppCard } from '../components/ui'
+import { AppCard } from '../components/ui'
 import {
   addressDrawerSchemaConfig,
   chainDrawerSchemaConfig,
@@ -51,6 +51,7 @@ const {
   filteredChains,
   enabledOptions,
   enabledFilterOptions,
+  cancelRequestsForTabSwitch,
   fetchAddresses,
   fetchTokens,
   fetchPricePullTargets,
@@ -91,7 +92,14 @@ const chainDrawerSchema = computed(() =>
 )
 
 function setActiveTab(key: MonitorConfigTabKey) {
+  cancelRequestsForTabSwitch(key)
   activeTab.value = key
+}
+
+function getTabButtonClass(key: MonitorConfigTabKey) {
+  return activeTab.value === key
+    ? 'bg-primary text-white shadow-md'
+    : 'text-muted hover:text-text'
 }
 
 const priceDrawerOpen = ref(false)
@@ -293,19 +301,17 @@ const chainPanelModel = computed(() => ({
       </div>
     </AppCard>
 
-    <div class="rounded-[1.15rem] border border-border/80 bg-surface/70 px-4 py-3 shadow-soft">
-      <div class="flex flex-wrap gap-2">
-        <AppButton
-          v-for="item in tabItems"
-          :key="item.key"
-          :variant="activeTab === item.key ? 'primary' : 'secondary'"
-          size="sm"
-          @click="setActiveTab(item.key)"
-        >
-          {{ item.label }}
-        </AppButton>
-      </div>
-    </div>
+    <nav class="mx-auto flex max-w-2xl justify-center rounded-full border border-border/60 bg-surface/20 p-1 backdrop-blur-xl">
+      <button
+        v-for="item in tabItems"
+        :key="item.key"
+        class="flex-1 rounded-full py-2.5 text-xs font-bold transition-all"
+        :class="getTabButtonClass(item.key)"
+        @click="setActiveTab(item.key)"
+      >
+        {{ item.label }}
+      </button>
+    </nav>
 
     <AddressTabPanel v-if="activeTab === 'address'" :model="addressPanelModel" />
     <TokenTabPanel v-else-if="activeTab === 'token'" :model="tokenPanelModel" />

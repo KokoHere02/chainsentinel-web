@@ -1,4 +1,4 @@
-﻿import { computed, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import {
@@ -54,6 +54,19 @@ export function useMonitorConfigPage() {
   const pricePullTargets = ref<PricePullTarget[]>([])
   const selectedChainKey = ref('')
   const editingPricePullTargetId = ref<number | null>(null)
+  const addressRequestController = ref<AbortController | null>(null)
+  const tokenRequestController = ref<AbortController | null>(null)
+  const chainRequestController = ref<AbortController | null>(null)
+  const priceTargetRequestController = ref<AbortController | null>(null)
+
+  const addressCache = new Map<string, MonitorAddress[]>()
+  const tokenCache = new Map<string, MonitorToken[]>()
+  const chainCache = new Map<string, ChainConfig[]>()
+  const priceTargetCache = new Map<string, PricePullTarget[]>()
+  const addressInFlight = new Map<string, Promise<MonitorAddress[]>>()
+  const tokenInFlight = new Map<string, Promise<MonitorToken[]>>()
+  const chainInFlight = new Map<string, Promise<ChainConfig[]>>()
+  const priceTargetInFlight = new Map<string, Promise<PricePullTarget[]>>()
 
   const latestCreatedAddress = ref<MonitorAddress | null>(null)
   const latestCreatedToken = ref<MonitorToken | null>(null)
@@ -150,6 +163,47 @@ export function useMonitorConfigPage() {
     })
   })
 
+  function toCacheKey(value: unknown) {
+    return JSON.stringify(value)
+  }
+
+  function setCache<T>(cache: Map<string, T>, key: string, value: T) {
+    cache.set(key, value)
+    if (cache.size > 40) {
+      const firstKey = cache.keys().next().value
+      if (firstKey) {
+        cache.delete(firstKey)
+      }
+    }
+  }
+
+  function cancelAddressRequest() {
+    addressRequestController.value?.abort()
+    addressRequestController.value = null
+  }
+
+  function cancelTokenRequest() {
+    tokenRequestController.value?.abort()
+    tokenRequestController.value = null
+  }
+
+  function cancelChainRequest() {
+    chainRequestController.value?.abort()
+    chainRequestController.value = null
+  }
+
+  function cancelPriceTargetRequest() {
+    priceTargetRequestController.value?.abort()
+    priceTargetRequestController.value = null
+  }
+
+  function cancelRequestsForTabSwitch(activeTab: 'address' | 'token' | 'price' | 'chain') {
+    if (activeTab !== 'address') cancelAddressRequest()
+    if (activeTab !== 'token') cancelTokenRequest()
+    if (activeTab !== 'price') cancelPriceTargetRequest()
+    if (activeTab !== 'chain') cancelChainRequest()
+  }
+
   function resetPricePullTargetForm() {
     pricePullTargetForm.value = {
       assetId: '1',
@@ -164,68 +218,125 @@ export function useMonitorConfigPage() {
   }
 
   async function fetchAddresses(useSearchEndpoint = false) {
-    loadingAddresses.value = true
-    addressErrorMessage.value = ''
-
     const q = addressFilters.value.q.trim() || undefined
     const chain = addressFilters.value.chain.trim() || undefined
     const enabled = addressFilters.value.enabled === '' ? undefined : addressFilters.value.enabled === 'true'
     const limit = Number.parseInt(addressFilters.value.limit, 10) || 50
+    const queryKey = toCacheKey({ endpoint: useSearchEndpoint ? 'search' : 'list', q, chain, enabled, limit })
+    const cached = addressCache.get(queryKey)
+    if (cached) {
+      addresses.value = cached
+      addressErrorMessage.value = ''
+      return
+    }
+
+    loadingAddresses.value = true
+    addressErrorMessage.value = ''
+    cancelAddressRequest()
+    const controller = new AbortController()
+    addressRequestController.value = controller
 
     await executeApi({
-      request: () =>
-        useSearchEndpoint
-          ? searchMonitorAddresses({
-              q,
-              chain,
-              limit,
-              enabledOnly: enabled === true ? true : undefined,
-            })
-          : getMonitorAddresses({
-              q,
-              chain,
-              enabled,
-              limit,
-            }),
+      request: async () => {
+        const existing = addressInFlight.get(queryKey)
+        if (existing) {
+          return existing
+        }
+        const requestPromise = (
+          useSearchEndpoint
+            ? searchMonitorAddresses(
+                {
+                  q,
+                  chain,
+                  limit,
+                  enabledOnly: enabled === true ? true : undefined,
+                },
+                { signal: controller.signal },
+              )
+            : getMonitorAddresses(
+                {
+                  q,
+                  chain,
+                  enabled,
+                  limit,
+                },
+                { signal: controller.signal },
+              )
+        ).finally(() => {
+          addressInFlight.delete(queryKey)
+        })
+        addressInFlight.set(queryKey, requestPromise)
+        return requestPromise
+      },
       fallbackMessage: t('monitorConfig.addressLoadFailed'),
       onSuccess: (data) => {
+        setCache(addressCache, queryKey, data)
         addresses.value = data
       },
       onError: (message) => {
         addressErrorMessage.value = message
       },
       onFinally: () => {
-        loadingAddresses.value = false
+        if (addressRequestController.value === controller) {
+          addressRequestController.value = null
+          loadingAddresses.value = false
+        }
       },
     })
   }
 
   async function fetchTokens() {
-    loadingTokens.value = true
-    tokenErrorMessage.value = ''
-
     const q = tokenFilters.value.q.trim() || undefined
     const chain = tokenFilters.value.chain.trim() || undefined
     const enabled = tokenFilters.value.enabled === '' ? undefined : tokenFilters.value.enabled === 'true'
     const limit = Number.parseInt(tokenFilters.value.limit, 10) || 50
+    const queryKey = toCacheKey({ q, chain, enabled, limit })
+    const cached = tokenCache.get(queryKey)
+    if (cached) {
+      tokens.value = cached
+      tokenErrorMessage.value = ''
+      return
+    }
+
+    loadingTokens.value = true
+    tokenErrorMessage.value = ''
+    cancelTokenRequest()
+    const controller = new AbortController()
+    tokenRequestController.value = controller
 
     await executeApi({
-      request: () =>
-        getMonitorTokens({
-          q,
-          chain,
-          enabled,
-          limit,
-        }),
+      request: async () => {
+        const existing = tokenInFlight.get(queryKey)
+        if (existing) {
+          return existing
+        }
+        const requestPromise = getMonitorTokens(
+          {
+            q,
+            chain,
+            enabled,
+            limit,
+          },
+          { signal: controller.signal },
+        ).finally(() => {
+          tokenInFlight.delete(queryKey)
+        })
+        tokenInFlight.set(queryKey, requestPromise)
+        return requestPromise
+      },
       fallbackMessage: t('monitorConfig.tokenLoadFailed'),
       onSuccess: (data) => {
+        setCache(tokenCache, queryKey, data)
         tokens.value = data
       },
       onError: (message) => {
         tokenErrorMessage.value = message
       },
       onFinally: () => {
-        loadingTokens.value = false
+        if (tokenRequestController.value === controller) {
+          tokenRequestController.value = null
+          loadingTokens.value = false
+        }
       },
     })
   }
@@ -259,6 +370,7 @@ export function useMonitorConfigPage() {
         addressForm.value.address = ''
         addressForm.value.tag = ''
         addressSuccessMessage.value = t('monitorConfig.addressCreateSuccess', { id: created.id })
+        addressCache.clear()
         await fetchAddresses()
       },
       onError: (message) => {
@@ -299,6 +411,7 @@ export function useMonitorConfigPage() {
         tokenForm.value.tokenContract = ''
         tokenForm.value.symbol = ''
         tokenSuccessMessage.value = t('monitorConfig.tokenCreateSuccess', { id: created.id })
+        tokenCache.clear()
         await fetchTokens()
       },
       onError: (message) => {
@@ -329,13 +442,38 @@ export function useMonitorConfigPage() {
   }
 
   async function fetchChains() {
+    const queryKey = 'list'
+    const cached = chainCache.get(queryKey)
+    if (cached) {
+      chains.value = cached
+      chainErrorMessage.value = ''
+      if (cached.length > 0 && !selectedChainKey.value) {
+        selectedChainKey.value = `${cached[0].chain}::${cached[0].network}`
+      }
+      return
+    }
+
     loadingChains.value = true
     chainErrorMessage.value = ''
+    cancelChainRequest()
+    const controller = new AbortController()
+    chainRequestController.value = controller
 
     await executeApi({
-      request: () => getChains(),
+      request: async () => {
+        const existing = chainInFlight.get(queryKey)
+        if (existing) {
+          return existing
+        }
+        const requestPromise = getChains({ signal: controller.signal }).finally(() => {
+          chainInFlight.delete(queryKey)
+        })
+        chainInFlight.set(queryKey, requestPromise)
+        return requestPromise
+      },
       fallbackMessage: t('monitorConfig.chainLoadFailed'),
       onSuccess: (data) => {
+        setCache(chainCache, queryKey, data)
         chains.value = data
 
         if (data.length > 0 && !selectedChainKey.value) {
@@ -346,15 +484,15 @@ export function useMonitorConfigPage() {
         chainErrorMessage.value = message
       },
       onFinally: () => {
-        loadingChains.value = false
+        if (chainRequestController.value === controller) {
+          chainRequestController.value = null
+          loadingChains.value = false
+        }
       },
     })
   }
 
   async function fetchPricePullTargets() {
-    loadingPricePullTargets.value = true
-    pricePullTargetErrorMessage.value = ''
-
     const q = pricePullTargetFilters.value.q.trim() || undefined
     const enabled =
       pricePullTargetFilters.value.enabled === ''
@@ -362,24 +500,54 @@ export function useMonitorConfigPage() {
         : pricePullTargetFilters.value.enabled === 'true'
     const providerConfigId = Number.parseInt(pricePullTargetFilters.value.chain, 10)
     const limit = Number.parseInt(pricePullTargetFilters.value.limit, 10) || 100
+    const normalizedProviderConfigId = Number.isFinite(providerConfigId) ? providerConfigId : undefined
+    const queryKey = toCacheKey({ q, enabled, providerConfigId: normalizedProviderConfigId, limit })
+    const cached = priceTargetCache.get(queryKey)
+    if (cached) {
+      pricePullTargets.value = cached
+      pricePullTargetErrorMessage.value = ''
+      return
+    }
+
+    loadingPricePullTargets.value = true
+    pricePullTargetErrorMessage.value = ''
+    cancelPriceTargetRequest()
+    const controller = new AbortController()
+    priceTargetRequestController.value = controller
 
     await executeApi({
-      request: () =>
-        getPricePullTargets({
-          q,
-          enabled,
-          providerConfigId: Number.isFinite(providerConfigId) ? providerConfigId : undefined,
-          limit,
-        }),
+      request: async () => {
+        const existing = priceTargetInFlight.get(queryKey)
+        if (existing) {
+          return existing
+        }
+        const requestPromise = getPricePullTargets(
+          {
+            q,
+            enabled,
+            providerConfigId: normalizedProviderConfigId,
+            limit,
+          },
+          { signal: controller.signal },
+        ).finally(() => {
+          priceTargetInFlight.delete(queryKey)
+        })
+        priceTargetInFlight.set(queryKey, requestPromise)
+        return requestPromise
+      },
       fallbackMessage: t('monitorConfig.pricePullTargetLoadFailed'),
       onSuccess: (data) => {
+        setCache(priceTargetCache, queryKey, data)
         pricePullTargets.value = data
       },
       onError: (message) => {
         pricePullTargetErrorMessage.value = message
       },
       onFinally: () => {
-        loadingPricePullTargets.value = false
+        if (priceTargetRequestController.value === controller) {
+          priceTargetRequestController.value = null
+          loadingPricePullTargets.value = false
+        }
       },
     })
   }
@@ -444,6 +612,7 @@ export function useMonitorConfigPage() {
         latestCreatedChain.value = created
         chainSuccessMessage.value = t('monitorConfig.chainCreateSuccess', { id: created.id })
         selectedChainKey.value = `${created.chain}::${created.network}`
+        chainCache.clear()
         await fetchChains()
         await fetchChainDetail()
       },
@@ -511,6 +680,7 @@ export function useMonitorConfigPage() {
 
       resetPricePullTargetForm()
       editingPricePullTargetId.value = null
+      priceTargetCache.clear()
       await fetchPricePullTargets()
       },
       fallbackMessage:
@@ -559,6 +729,7 @@ export function useMonitorConfigPage() {
           await enableChain(item.chain, item.network)
         }
 
+        chainCache.clear()
         await fetchChains()
         if (selectedChainKey.value === `${item.chain}::${item.network}`) {
           await fetchChainDetail()
@@ -589,6 +760,7 @@ export function useMonitorConfigPage() {
           selectedChainKey.value = ''
           selectedChain.value = null
         }
+        chainCache.clear()
         await fetchChains()
       },
       fallbackMessage: t('monitorConfig.chainDeleteFailed'),
@@ -614,6 +786,7 @@ export function useMonitorConfigPage() {
         if (editingPricePullTargetId.value === item.id) {
           cancelEditPricePullTarget()
         }
+        priceTargetCache.clear()
         await fetchPricePullTargets()
       },
       fallbackMessage: t('monitorConfig.pricePullTargetDeleteFailed'),
@@ -649,6 +822,17 @@ export function useMonitorConfigPage() {
 
   onMounted(() => {
     void Promise.all([fetchAddresses(), fetchTokens(), fetchChains(), fetchPricePullTargets()])
+  })
+
+  onBeforeUnmount(() => {
+    cancelAddressRequest()
+    cancelTokenRequest()
+    cancelChainRequest()
+    cancelPriceTargetRequest()
+    addressInFlight.clear()
+    tokenInFlight.clear()
+    chainInFlight.clear()
+    priceTargetInFlight.clear()
   })
 
   return {
@@ -696,6 +880,7 @@ export function useMonitorConfigPage() {
     enabledFilterOptions,
     selectedChainOptions,
     filteredChains,
+    cancelRequestsForTabSwitch,
     fetchAddresses,
     fetchTokens,
     applyChainFilter,
@@ -719,4 +904,6 @@ export function useMonitorConfigPage() {
     onSelectedChainModelChange,
   }
 }
+
+
 

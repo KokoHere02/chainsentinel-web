@@ -11,10 +11,16 @@ export async function createMonitorAddress(payload: MonitorAddressCreatePayload)
   return apiPost<MonitorAddress>('/api/addresses', payload)
 }
 
-export async function getMonitorAddresses(params?: MonitorAddressListParams) {
-  return apiGet<MonitorAddress[]>('/api/addresses', { params })
+export async function getMonitorAddresses(
+  params?: MonitorAddressListParams,
+  options?: { signal?: AbortSignal },
+) {
+  return apiGet<MonitorAddress[]>('/api/addresses', { params, signal: options?.signal })
 }
 
-export async function searchMonitorAddresses(params?: MonitorAddressSearchParams) {
-  return apiGet<MonitorAddress[]>('/api/addresses/search', { params })
+export async function searchMonitorAddresses(
+  params?: MonitorAddressSearchParams,
+  options?: { signal?: AbortSignal },
+) {
+  return apiGet<MonitorAddress[]>('/api/addresses/search', { params, signal: options?.signal })
 }

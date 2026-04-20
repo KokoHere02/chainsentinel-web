@@ -2,8 +2,8 @@ import { apiDelete, apiGet, apiPatch, apiPost } from './core/http'
 
 import type { ChainConfig, ChainConfigCreatePayload } from '../types/domain'
 
-export async function getChains() {
-  return apiGet<ChainConfig[]>('/api/chains')
+export async function getChains(options?: { signal?: AbortSignal }) {
+  return apiGet<ChainConfig[]>('/api/chains', { signal: options?.signal })
 }
 
 export async function getChainDetail(chain: string, network: string) {

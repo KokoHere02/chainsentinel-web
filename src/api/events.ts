@@ -9,7 +9,10 @@ export async function getEvents(params?: EventListParams) {
   return adaptSpringPage<EventItem>(page)
 }
 
-export async function getEventTransfers(params?: EventTransferListParams) {
-  const page = await apiGet<PageResponse<EventItem>>('/api/events/transfers', { params })
+export async function getEventTransfers(
+  params?: EventTransferListParams,
+  options?: { signal?: AbortSignal },
+) {
+  const page = await apiGet<PageResponse<EventItem>>('/api/events/transfers', { params, signal: options?.signal })
   return adaptSpringPage<EventItem>(page)
 }

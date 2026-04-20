@@ -1,4 +1,4 @@
-import { computed, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { executeApi, getEventTransfers } from '../api'
@@ -38,6 +38,9 @@ export function useEventsPage() {
   const totalPages = computed(() => Math.max(eventPage.value.totalPages, 1))
   const canGoPrevious = computed(() => !loading.value && eventPage.value.page > 0)
   const canGoNext = computed(() => !loading.value && currentPage.value < totalPages.value)
+  const eventCache = new Map<string, TablePageResult<EventItem>>()
+  const inFlightRequests = new Map<string, Promise<TablePageResult<EventItem>>>()
+  const activeRequestController = ref<AbortController | null>(null)
   const browserTimeZone = computed(() => {
     try {
       return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
@@ -117,6 +120,10 @@ export function useEventsPage() {
     return next
   }
 
+  function toQueryKey(params: EventListParams) {
+    return JSON.stringify(params)
+  }
+
   async function fetchEvents() {
     const params = normalizedParams()
     if (params.startTime && params.endTime) {
@@ -128,20 +135,51 @@ export function useEventsPage() {
       }
     }
 
+    const queryKey = toQueryKey(params)
+    const cached = eventCache.get(queryKey)
+    if (cached) {
+      eventPage.value = cached
+      errorMessage.value = ''
+      return
+    }
+
     loading.value = true
     errorMessage.value = ''
+    activeRequestController.value?.abort()
+    const controller = new AbortController()
+    activeRequestController.value = controller
 
     await executeApi({
-      request: () => getEventTransfers(params),
+      request: async () => {
+        const existing = inFlightRequests.get(queryKey)
+        if (existing) {
+          return existing
+        }
+        const requestPromise = getEventTransfers(params, { signal: controller.signal }).finally(() => {
+          inFlightRequests.delete(queryKey)
+        })
+        inFlightRequests.set(queryKey, requestPromise)
+        return requestPromise
+      },
       fallbackMessage: t('events.loadFailed'),
       onSuccess: (data) => {
+        eventCache.set(queryKey, data)
+        if (eventCache.size > 40) {
+          const firstKey = eventCache.keys().next().value
+          if (firstKey) {
+            eventCache.delete(firstKey)
+          }
+        }
         eventPage.value = data
       },
       onError: (message) => {
         errorMessage.value = message
       },
       onFinally: () => {
-        loading.value = false
+        if (activeRequestController.value === controller) {
+          activeRequestController.value = null
+          loading.value = false
+        }
       },
     })
   }
@@ -246,6 +284,11 @@ export function useEventsPage() {
 
   onMounted(() => {
     void fetchEvents()
+  })
+
+  onBeforeUnmount(() => {
+    activeRequestController.value?.abort()
+    inFlightRequests.clear()
   })
 
   return {

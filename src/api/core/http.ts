@@ -75,9 +75,14 @@ function shouldRetry(error: AxiosError<ApiErrorResponse>) {
   const status = error.response?.status
   const isNetworkError = !error.response
   const isTimeout = error.code === 'ECONNABORTED'
+  const isCanceled = error.code === 'ERR_CANCELED'
   const isRetryableStatus = status ? RETRYABLE_STATUS_CODES.has(status) : false
 
   if (!enabled || method !== 'GET') {
+    return false
+  }
+
+  if (isCanceled) {
     return false
   }
 
@@ -191,6 +196,15 @@ export function getApiErrorMessage(error: unknown, fallbackMessage: string) {
   return fallbackMessage
 }
 
+export function isAbortError(error: unknown) {
+  if (!error || typeof error !== 'object') {
+    return false
+  }
+
+  const code = (error as { code?: unknown }).code
+  return code === 'ERR_CANCELED'
+}
+
 type ExecuteApiOptions<T> = {
   request: () => Promise<T>
   fallbackMessage: string
@@ -205,6 +219,9 @@ export async function executeApi<T>(options: ExecuteApiOptions<T>) {
     await options.onSuccess?.(data)
     return data
   } catch (error) {
+    if (isAbortError(error)) {
+      return null
+    }
     const message = getApiErrorMessage(error, options.fallbackMessage)
     await options.onError?.(message, error)
     return null

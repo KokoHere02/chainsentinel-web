@@ -6,8 +6,11 @@ import type {
   PricePullTargetRequest,
 } from '../types/domain'
 
-export async function getPricePullTargets(params?: PricePullTargetListParams) {
-  return apiGet<PricePullTarget[]>('/api/price-pull-targets', { params })
+export async function getPricePullTargets(
+  params?: PricePullTargetListParams,
+  options?: { signal?: AbortSignal },
+) {
+  return apiGet<PricePullTarget[]>('/api/price-pull-targets', { params, signal: options?.signal })
 }
 
 export async function getPricePullTargetById(id: number | string) {

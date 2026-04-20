@@ -10,6 +10,9 @@ export async function createMonitorToken(payload: MonitorTokenCreatePayload) {
   return apiPost<MonitorToken>('/api/tokens', payload)
 }
 
-export async function getMonitorTokens(params?: MonitorTokenListParams) {
-  return apiGet<MonitorToken[]>('/api/tokens', { params })
+export async function getMonitorTokens(
+  params?: MonitorTokenListParams,
+  options?: { signal?: AbortSignal },
+) {
+  return apiGet<MonitorToken[]>('/api/tokens', { params, signal: options?.signal })
 }
