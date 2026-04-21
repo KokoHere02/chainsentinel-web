@@ -13,7 +13,7 @@ withDefaults(
 
 <template>
   <section
-    class="rounded-[1.4rem] border border-border/60 shadow-soft backdrop-blur-md transition-all duration-300"
+    class="ui-panel border-border/60 backdrop-blur-md transition-all duration-300"
     :class="[
       muted
         ? 'bg-surface-muted/50'

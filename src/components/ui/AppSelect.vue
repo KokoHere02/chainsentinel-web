@@ -95,7 +95,7 @@ function updateMenuPosition() {
     left: `${rect.left}px`,
     top: `${top}px`,
     width: `${rect.width}px`,
-    zIndex: '1200',
+    zIndex: '2400',
   }
 }
 
@@ -177,7 +177,7 @@ async function onMenuEnter() {
     <button
       ref="triggerRef"
       type="button"
-      class="w-full rounded-[0.95rem] border border-border/80 bg-surface/90 px-4 py-3 pr-10 text-left text-sm text-text shadow-[inset_0_1px_0_rgba(255,255,255,0.16)] transition-[border-color,background-color,box-shadow] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+      class="ui-field pr-10"
       :class="[
         isOpen
           ? 'border-primary/45 bg-surface shadow-[0_0_0_3px_hsl(var(--primary)/0.12)]'
@@ -190,7 +190,12 @@ async function onMenuEnter() {
     >
       <span class="block truncate">{{ selectedLabel }}</span>
       <span class="pointer-events-none absolute inset-y-0 right-3 flex items-center text-muted">
-        <svg viewBox="0 0 20 20" class="h-4 w-4 fill-current transition-transform duration-200" :class="isOpen ? 'rotate-180' : ''" aria-hidden="true">
+        <svg
+          viewBox="0 0 20 20"
+          class="h-4 w-4 fill-current transition-transform duration-200"
+          :class="isOpen ? 'rotate-180' : ''"
+          aria-hidden="true"
+        >
           <path d="M5.47 7.47a.75.75 0 0 1 1.06 0L10 10.94l3.47-3.47a.75.75 0 0 1 1.06 1.06l-4 4a.75.75 0 0 1-1.06 0l-4-4a.75.75 0 0 1 0-1.06Z" />
         </svg>
       </span>
@@ -209,7 +214,7 @@ async function onMenuEnter() {
         <div
           v-if="isOpen"
           ref="menuRef"
-          class="max-h-64 overflow-y-auto rounded-[0.9rem] border border-border/85 bg-surface/98 p-1.5 shadow-[0_18px_38px_rgba(15,23,42,0.14)] backdrop-blur-sm"
+          class="max-h-64 overflow-y-auto rounded-[0.9rem] border border-border bg-surface p-1.5 shadow-[0_18px_38px_rgba(15,23,42,0.2)]"
           :style="menuStyle"
           role="listbox"
         >
@@ -226,7 +231,15 @@ async function onMenuEnter() {
             @click="pickOption(item.value)"
           >
             <span class="truncate">{{ item.label }}</span>
-            <span v-if="String(modelValue ?? '') === String(item.value)" class="ml-3 text-xs font-semibold text-primary">✓</span>
+            <svg
+              v-if="String(modelValue ?? '') === String(item.value)"
+              viewBox="0 0 20 20"
+              class="ml-3 h-3.5 w-3.5 text-primary"
+              fill="currentColor"
+              aria-hidden="true"
+            >
+              <path d="M16.704 5.29a1 1 0 0 1 .006 1.414l-7.03 7.09a1 1 0 0 1-1.42.005L3.29 8.846a1 1 0 1 1 1.42-1.41l4.26 4.294 6.324-6.374a1 1 0 0 1 1.41-.006Z" />
+            </svg>
           </button>
         </div>
       </Transition>

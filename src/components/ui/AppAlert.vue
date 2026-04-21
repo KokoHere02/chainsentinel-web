@@ -17,7 +17,7 @@ const variantClasses = {
 </script>
 
 <template>
-  <div class="rounded-[1.35rem] border px-4 py-3.5 text-sm leading-6 backdrop-blur-sm" :class="variantClasses[variant]">
+  <div class="ui-panel border px-4 py-3.5 text-sm leading-6 backdrop-blur-sm" :class="variantClasses[variant]">
     <div class="flex items-start gap-3">
       <span
         class="mt-1 h-2.5 w-2.5 shrink-0 rounded-full"

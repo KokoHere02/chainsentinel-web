@@ -26,7 +26,7 @@ const nextText = computed(() => t('common.next'))
 </script>
 
 <template>
-  <div class="flex items-center justify-between rounded-[1.2rem] border border-border/80 bg-surface/84 px-4 py-3 text-sm text-muted shadow-soft backdrop-blur-sm">
+  <div class="ui-panel flex items-center justify-between px-4 py-3 text-sm text-muted">
     <div class="flex items-center gap-3">
       <div class="h-1 w-8 rounded-full bg-primary/40" />
       <span>{{ summary }}</span>
