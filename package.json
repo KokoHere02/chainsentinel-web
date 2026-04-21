@@ -9,7 +9,8 @@
     "preview": "vite preview",
     "lint:eslint": "eslint \"src/**/*.{ts,vue}\"",
     "lint:intl": "node scripts/check-intl-usage.mjs",
-    "lint": "npm run lint:eslint && npm run lint:intl"
+    "lint:i18n-keys": "node scripts/check-i18n-missing-keys.mjs",
+    "lint": "npm run lint:eslint && npm run lint:intl && npm run lint:i18n-keys"
   },
   "dependencies": {
     "axios": "^1.13.1",
