@@ -301,11 +301,11 @@ const chainPanelModel = computed(() => ({
       </div>
     </AppCard>
 
-    <nav class="mx-auto flex max-w-2xl justify-center rounded-full border border-border/60 bg-surface/20 p-1 backdrop-blur-xl">
+    <nav class="ui-pill-nav mx-auto flex max-w-2xl justify-center">
       <button
         v-for="item in tabItems"
         :key="item.key"
-        class="flex-1 rounded-full py-2.5 text-xs font-bold transition-all"
+        class="ui-pill-nav-button"
         :class="getTabButtonClass(item.key)"
         @click="setActiveTab(item.key)"
       >

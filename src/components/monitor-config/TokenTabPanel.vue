@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { AppButton, AppCard, FilterBar, AppInput, AppSelect, SchemaDrawerForm, TableRenderer } from '../ui'
+import { AppButton, AppCard, FilterBar, AppInput, AppSelect, SchemaDrawerForm, TableRenderer, VirtualRows } from '../ui'
 import { monitorConfigTokenColumns, monitorConfigTokenTableLayout } from '../../config/tableColumns'
 
 const props = defineProps<{
@@ -31,7 +31,7 @@ function getColumnValue(columnKey: string, item: Record<string, unknown>) {
 <template>
   <AppCard>
     <div class="space-y-4">
-      <p class="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted">{{ model.t('monitorConfig.tokenConfig') }}</p>
+      <p class="ui-section-label">{{ model.t('monitorConfig.tokenConfig') }}</p>
       <FilterBar>
         <template #filters>
           <div class="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
@@ -43,7 +43,7 @@ function getColumnValue(columnKey: string, item: Record<string, unknown>) {
         </template>
         <template #actions>
           <AppButton :disabled="model.loadingTokens" @click="model.fetchTokens">{{ model.t('common.search') }}</AppButton>
-          <AppButton variant="secondary" class="border-primary/45 bg-primary/12 text-primary hover:bg-primary/16" @click="model.openTokenCreateDrawer">
+          <AppButton variant="secondary" class="ui-accent-soft" @click="model.openTokenCreateDrawer">
             {{ model.t('common.create') }}
           </AppButton>
         </template>
@@ -62,25 +62,25 @@ function getColumnValue(columnKey: string, item: Record<string, unknown>) {
       :empty-title="model.t('monitorConfig.tokenEmpty')"
       :rows="model.tokens"
     >
-      <div
-        v-for="item in model.tokens"
-        :key="item.id"
-        :class="monitorConfigTokenTableLayout.rowClass"
-      >
-        <template v-for="column in monitorConfigTokenColumns" :key="`${item.id}-${column.key}`">
-          <span
-            class="min-w-0"
-            :class="[
-              column.key === 'tokenContract' || column.key === 'symbol' ? 'truncate' : '',
-              getColumnTextClass(column.key),
-              column.alignClass,
-            ]"
-            :title="getColumnTitle(column.key, item)"
-          >
-            {{ getColumnValue(column.key, item) }}
-          </span>
+      <VirtualRows :rows="model.tokens" :row-height="56" :max-height="520">
+        <template #row="{ row: item }">
+          <div :class="monitorConfigTokenTableLayout.rowClass">
+            <template v-for="column in monitorConfigTokenColumns" :key="`${item.id}-${column.key}`">
+              <span
+                class="min-w-0"
+                :class="[
+                  column.key === 'tokenContract' || column.key === 'symbol' ? 'truncate' : '',
+                  getColumnTextClass(column.key),
+                  column.alignClass,
+                ]"
+                :title="getColumnTitle(column.key, item)"
+              >
+                {{ getColumnValue(column.key, item) }}
+              </span>
+            </template>
+          </div>
         </template>
-      </div>
+      </VirtualRows>
     </TableRenderer>
   </div>
 

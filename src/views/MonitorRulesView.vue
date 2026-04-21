@@ -157,7 +157,7 @@ const {
               <p class="mt-1 text-sm leading-6 text-muted">{{ t('rules.rulesLoadedFrom') }}</p>
             </div>
             <span class="inline-flex shrink-0 whitespace-nowrap rounded-full border border-border/80 bg-surface/82 px-3 py-1 text-xs font-medium text-muted">
-              {{ rules.length }} {{ t('common.items') }}
+              {{ t('common.itemsCount', { count: rules.length }) }}
             </span>
           </div>
           <div class="mt-4">

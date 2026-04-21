@@ -365,7 +365,8 @@ function formatConditionJson() {
 async function handleSave() {
   strictValidation.value = true
 
-  if (isSaveDisabled.value || !parsedConditionPayload.value) {
+  const conditionPayload = parsedConditionPayload.value
+  if (isSaveDisabled.value || !conditionPayload) {
     saveError.value = validationIssues.value[0] || t('rules.saveFailed')
     return
   }
@@ -388,11 +389,11 @@ async function handleSave() {
 
         const updatedRule = isOnlyConditionUpdate
           ? await updateRuleCondition(selectedRule.value.id, {
-              condition: parsedConditionPayload.value,
+              condition: conditionPayload,
             })
           : await updateRule(selectedRule.value.id, {
               name: form.name.trim(),
-              condition: parsedConditionPayload.value,
+              condition: conditionPayload,
               severity: form.severity,
               enabled: form.enabled,
             })
@@ -409,7 +410,7 @@ async function handleSave() {
       const createdRule = await createRule({
         name: form.name.trim(),
         type: form.type,
-        condition: parsedConditionPayload.value,
+        condition: conditionPayload,
         severity: form.severity,
         enabled: form.enabled,
       })
@@ -717,9 +718,9 @@ onBeforeUnmount(() => {
           <p class="text-[11px] font-semibold uppercase tracking-[0.22em] text-primary/80">{{ t('rules.composerEyebrow') }}</p>
           <h2 class="mt-2 truncate text-2xl font-semibold tracking-[-0.03em] text-text">{{ summaryTitle }}</h2>
           <div class="mt-3 flex flex-wrap items-center gap-2">
-            <span class="rounded-full border border-border/80 bg-surface-muted/70 px-3 py-1 text-xs font-medium text-muted">{{ currentModeLabel }}</span>
-            <span class="rounded-full border border-border/80 bg-surface-muted/70 px-3 py-1 text-xs font-medium text-muted">{{ currentTypeLabel }}</span>
-            <span class="rounded-full border border-border/80 bg-surface-muted/70 px-3 py-1 text-xs font-medium text-muted">{{ currentSeverityLabel }}</span>
+            <span class="ui-chip bg-surface-muted/70">{{ currentModeLabel }}</span>
+            <span class="ui-chip bg-surface-muted/70">{{ currentTypeLabel }}</span>
+            <span class="ui-chip bg-surface-muted/70">{{ currentSeverityLabel }}</span>
             <span class="rounded-full border px-3 py-1 text-xs font-medium" :class="summaryStateClass">{{ summaryStateLabel }}</span>
           </div>
         </div>

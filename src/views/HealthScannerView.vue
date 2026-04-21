@@ -290,11 +290,11 @@ function formatPanelCell(columnKey: string, value: unknown) {
     </header>
 
     <!-- Content Navigator -->
-    <nav class="flex justify-center p-1 rounded-full bg-surface/20 border border-border/60 backdrop-blur-xl max-w-2xl mx-auto">
+    <nav class="ui-pill-nav mx-auto flex max-w-2xl justify-center">
       <button
         v-for="item in tabItems"
         :key="item.key"
-        class="flex-1 py-2.5 rounded-full text-xs font-bold transition-all"
+        class="ui-pill-nav-button"
         :class="getTabButtonClass(item.key)"
         @click="setActiveTab(item.key)"
       >

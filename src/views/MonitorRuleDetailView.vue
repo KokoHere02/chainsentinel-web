@@ -165,7 +165,7 @@ async function handleDelete() {
           <h3 class="mt-2 truncate text-xl font-semibold tracking-[-0.02em] text-text">{{ selectedRule.name }}</h3>
         </div>
         <div class="flex flex-wrap items-center gap-2">
-          <span class="rounded-full border border-border/80 bg-surface px-3 py-1 text-xs font-medium text-muted">
+          <span class="ui-chip">
             ID {{ selectedRule.id }}
           </span>
           <span class="rounded-full border px-3 py-1 text-xs font-medium" :class="statusToneClass">
@@ -202,8 +202,8 @@ async function handleDelete() {
           <p class="text-[11px] font-semibold uppercase tracking-[0.18em] text-primary/80">{{ t('rules.detailParsedView') }}</p>
           <p class="mt-2 text-sm leading-6 text-muted">{{ t('rules.detailParsedDescription') }}</p>
         </div>
-        <span class="rounded-full border border-border/80 bg-surface px-3 py-1 text-xs font-medium text-muted">
-          {{ parsedConditionEntries.length || 1 }} {{ t('rules.detailEntries') }}
+        <span class="ui-chip">
+          {{ t('rules.detailEntriesCount', { count: parsedConditionEntries.length || 1 }) }}
         </span>
       </div>
 

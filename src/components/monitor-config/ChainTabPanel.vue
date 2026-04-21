@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { AppButton, AppCard, FilterBar, AppInput, AppSelect, SchemaDrawerForm, TableRenderer } from '../ui'
+import { AppButton, AppCard, FilterBar, AppInput, AppSelect, SchemaDrawerForm, TableRenderer, VirtualRows } from '../ui'
 import { monitorConfigChainColumns, monitorConfigChainTableLayout } from '../../config/tableColumns'
 
 const props = defineProps<{
@@ -29,7 +29,7 @@ function getColumnValue(columnKey: string, item: Record<string, unknown>) {
 <template>
   <AppCard>
     <div class="space-y-4">
-      <p class="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted">{{ model.t('monitorConfig.chainConfig') }}</p>
+      <p class="ui-section-label">{{ model.t('monitorConfig.chainConfig') }}</p>
       <p class="text-sm text-muted">{{ model.t('monitorConfig.chainConfigHint') }}</p>
       <FilterBar>
         <template #filters>
@@ -49,7 +49,7 @@ function getColumnValue(columnKey: string, item: Record<string, unknown>) {
       </FilterBar>
       <div class="flex flex-wrap gap-4">
         <AppButton :disabled="model.loadingChains" @click="model.fetchChains">{{ model.t('monitorConfig.chainListRefresh') }}</AppButton>
-        <AppButton variant="secondary" class="border-primary/45 bg-primary/12 text-primary hover:bg-primary/16" @click="model.openChainCreateDrawer">
+        <AppButton variant="secondary" class="ui-accent-soft" @click="model.openChainCreateDrawer">
           {{ model.t('common.create') }}
         </AppButton>
       </div>
@@ -70,40 +70,40 @@ function getColumnValue(columnKey: string, item: Record<string, unknown>) {
       :empty-title="model.t('monitorConfig.chainEmpty')"
       :rows="model.filteredChains"
     >
-      <div
-        v-for="item in model.filteredChains"
-        :key="item.id"
-        :class="monitorConfigChainTableLayout.rowClass"
-      >
-        <template v-for="column in monitorConfigChainColumns" :key="`${item.id}-${column.key}`">
-          <div v-if="column.key === 'actions'" class="flex gap-2">
-            <AppButton
-              size="sm"
-              variant="secondary"
-              :disabled="model.chainActionKey === `${item.chain}::${item.network}`"
-              @click="model.toggleChainEnabled(item)"
-            >
-              {{ item.enabled ? model.t('common.disabled') : model.t('common.enabled') }}
-            </AppButton>
-            <AppButton
-              size="sm"
-              variant="danger"
-              :disabled="model.chainActionKey === `${item.chain}::${item.network}`"
-              @click="model.removeChain(item)"
-            >
-              {{ model.t('common.delete') }}
-            </AppButton>
+      <VirtualRows :rows="model.filteredChains" :row-height="56" :max-height="520">
+        <template #row="{ row: item }">
+          <div :class="monitorConfigChainTableLayout.rowClass">
+            <template v-for="column in monitorConfigChainColumns" :key="`${item.id}-${column.key}`">
+              <div v-if="column.key === 'actions'" class="flex gap-2">
+                <AppButton
+                  size="sm"
+                  variant="secondary"
+                  :disabled="model.chainActionKey === `${item.chain}::${item.network}`"
+                  @click="model.toggleChainEnabled(item)"
+                >
+                  {{ item.enabled ? model.t('common.disabled') : model.t('common.enabled') }}
+                </AppButton>
+                <AppButton
+                  size="sm"
+                  variant="danger"
+                  :disabled="model.chainActionKey === `${item.chain}::${item.network}`"
+                  @click="model.removeChain(item)"
+                >
+                  {{ model.t('common.delete') }}
+                </AppButton>
+              </div>
+              <span
+                v-else
+                class="min-w-0 text-muted"
+                :class="[column.key === 'chain' ? 'text-text' : '', column.key === 'rpcUrl' ? 'truncate' : '', column.alignClass]"
+                :title="getColumnTitle(column.key, item)"
+              >
+                {{ getColumnValue(column.key, item) }}
+              </span>
+            </template>
           </div>
-          <span
-            v-else
-            class="min-w-0 text-muted"
-            :class="[column.key === 'chain' ? 'text-text' : '', column.key === 'rpcUrl' ? 'truncate' : '', column.alignClass]"
-            :title="getColumnTitle(column.key, item)"
-          >
-            {{ getColumnValue(column.key, item) }}
-          </span>
         </template>
-      </div>
+      </VirtualRows>
     </TableRenderer>
   </div>
 

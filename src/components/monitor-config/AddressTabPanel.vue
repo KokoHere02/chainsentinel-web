@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { AppButton, AppCard, FilterBar, AppInput, AppSelect, SchemaDrawerForm, TableRenderer } from '../ui'
+import { AppButton, AppCard, FilterBar, AppInput, AppSelect, SchemaDrawerForm, TableRenderer, VirtualRows } from '../ui'
 import { monitorConfigAddressColumns, monitorConfigAddressTableLayout } from '../../config/tableColumns'
 
 const props = defineProps<{
@@ -31,7 +31,7 @@ function getColumnValue(columnKey: string, item: Record<string, unknown>) {
 <template>
   <AppCard>
     <div class="space-y-4">
-      <p class="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted">{{ model.t('monitorConfig.addressConfig') }}</p>
+      <p class="ui-section-label">{{ model.t('monitorConfig.addressConfig') }}</p>
       <FilterBar>
         <template #filters>
           <div class="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
@@ -46,7 +46,7 @@ function getColumnValue(columnKey: string, item: Record<string, unknown>) {
           <AppButton variant="accent" :disabled="model.loadingAddresses" @click="model.fetchAddresses(true)">
             {{ model.t('monitorConfig.searchExact') }}
           </AppButton>
-          <AppButton variant="secondary" class="border-primary/45 bg-primary/12 text-primary hover:bg-primary/16" @click="model.openAddressCreateDrawer">
+          <AppButton variant="secondary" class="ui-accent-soft" @click="model.openAddressCreateDrawer">
             {{ model.t('common.create') }}
           </AppButton>
         </template>
@@ -65,25 +65,25 @@ function getColumnValue(columnKey: string, item: Record<string, unknown>) {
       :empty-title="model.t('monitorConfig.addressEmpty')"
       :rows="model.addresses"
     >
-      <div
-        v-for="item in model.addresses"
-        :key="item.id"
-        :class="monitorConfigAddressTableLayout.rowClass"
-      >
-        <template v-for="column in monitorConfigAddressColumns" :key="`${item.id}-${column.key}`">
-          <span
-            class="min-w-0"
-            :class="[
-              column.key === 'address' || column.key === 'tag' ? 'truncate' : '',
-              getColumnTextClass(column.key),
-              column.alignClass,
-            ]"
-            :title="getColumnTitle(column.key, item)"
-          >
-            {{ getColumnValue(column.key, item) }}
-          </span>
+      <VirtualRows :rows="model.addresses" :row-height="56" :max-height="520">
+        <template #row="{ row: item }">
+          <div :class="monitorConfigAddressTableLayout.rowClass">
+            <template v-for="column in monitorConfigAddressColumns" :key="`${item.id}-${column.key}`">
+              <span
+                class="min-w-0"
+                :class="[
+                  column.key === 'address' || column.key === 'tag' ? 'truncate' : '',
+                  getColumnTextClass(column.key),
+                  column.alignClass,
+                ]"
+                :title="getColumnTitle(column.key, item)"
+              >
+                {{ getColumnValue(column.key, item) }}
+              </span>
+            </template>
+          </div>
         </template>
-      </div>
+      </VirtualRows>
     </TableRenderer>
   </div>
 
