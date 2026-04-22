@@ -1,4 +1,4 @@
-import { apiDelete, apiGet, apiPost, apiPut } from './core/http'
+import { apiDelete, apiGet, apiPatch, apiPost, apiPut } from './core/http'
 
 import type {
   PricePullTarget,
@@ -27,4 +27,12 @@ export async function updatePricePullTarget(id: number | string, payload: PriceP
 
 export async function deletePricePullTarget(id: number | string) {
   return apiDelete<unknown>(`/api/price-pull-targets/${id}`)
+}
+
+export async function enablePricePullTarget(id: number | string) {
+  return apiPatch<PricePullTarget>(`/api/price-pull-targets/${id}/enable`)
+}
+
+export async function disablePricePullTarget(id: number | string) {
+  return apiPatch<PricePullTarget>(`/api/price-pull-targets/${id}/disable`)
 }

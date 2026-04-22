@@ -4,12 +4,14 @@ import { AppCard } from '../components/ui'
 import {
   addressDrawerSchemaConfig,
   chainDrawerSchemaConfig,
+  priceProviderDrawerSchemaConfig,
   pricePullTargetDrawerSchemaConfig,
   tokenDrawerSchemaConfig,
 } from '../config/monitorConfigDrawerSchemas'
 import AddressTabPanel from '../components/monitor-config/AddressTabPanel.vue'
 import TokenTabPanel from '../components/monitor-config/TokenTabPanel.vue'
 import PriceTabPanel from '../components/monitor-config/PriceTabPanel.vue'
+import PriceProviderTabPanel from '../components/monitor-config/PriceProviderTabPanel.vue'
 import ChainTabPanel from '../components/monitor-config/ChainTabPanel.vue'
 import { useMonitorConfigPage } from '../composables/useMonitorConfigPage'
 
@@ -19,12 +21,15 @@ const {
   loadingTokens,
   loadingChains,
   loadingPricePullTargets,
+  loadingPriceProviderConfigs,
   chainActionKey,
   pricePullTargetActionKey,
+  priceProviderConfigActionKey,
   creatingAddress,
   creatingToken,
   creatingChain,
   creatingPricePullTarget,
+  creatingPriceProviderConfig,
   addressErrorMessage,
   addressSuccessMessage,
   tokenErrorMessage,
@@ -33,20 +38,26 @@ const {
   chainSuccessMessage,
   pricePullTargetErrorMessage,
   pricePullTargetSuccessMessage,
+  priceProviderConfigErrorMessage,
+  priceProviderConfigSuccessMessage,
   addresses,
   tokens,
   pricePullTargets,
+  priceProviderConfigs,
   latestCreatedAddress,
   latestCreatedToken,
   latestCreatedChain,
   editingPricePullTargetId,
+  editingPriceProviderConfigId,
   addressForm,
   tokenForm,
   chainForm,
   pricePullTargetForm,
+  priceProviderConfigForm,
   addressFilters,
   tokenFilters,
   pricePullTargetFilters,
+  priceProviderFilters,
   chainFilterDraft,
   filteredChains,
   enabledOptions,
@@ -55,6 +66,7 @@ const {
   fetchAddresses,
   fetchTokens,
   fetchPricePullTargets,
+  fetchPriceProviderConfigs,
   applyChainFilter,
   resetChainFilter,
   submitAddress,
@@ -62,20 +74,26 @@ const {
   fetchChains,
   submitChain,
   submitPricePullTarget,
+  submitPriceProviderConfig,
   startEditPricePullTarget,
   cancelEditPricePullTarget,
+  startEditPriceProviderConfig,
+  cancelEditPriceProviderConfig,
   toggleChainEnabled,
   removeChain,
   removePricePullTarget,
+  togglePriceProviderConfigEnabled,
+  removePriceProviderConfig,
 } = useMonitorConfigPage()
 
-type MonitorConfigTabKey = 'address' | 'token' | 'price' | 'chain'
+type MonitorConfigTabKey = 'address' | 'token' | 'price' | 'provider' | 'chain'
 
 const activeTab = ref<MonitorConfigTabKey>('address')
 const tabItems = computed(() => [
   { key: 'address' as const, label: t('monitorConfig.addressConfig') },
   { key: 'token' as const, label: t('monitorConfig.tokenConfig') },
   { key: 'price' as const, label: t('monitorConfig.pricePullTargetConfig') },
+  { key: 'provider' as const, label: t('monitorConfig.priceProviderConfig') },
   { key: 'chain' as const, label: t('monitorConfig.chainConfig') },
 ])
 const addressDrawerSchema = computed(() =>
@@ -86,6 +104,9 @@ const tokenDrawerSchema = computed(() =>
 )
 const pricePullTargetDrawerSchema = computed(() =>
   pricePullTargetDrawerSchemaConfig.map((field) => ({ ...field, placeholder: t(field.placeholderKey) })),
+)
+const priceProviderDrawerSchema = computed(() =>
+  priceProviderDrawerSchemaConfig.map((field) => ({ ...field, placeholder: t(field.placeholderKey) })),
 )
 const chainDrawerSchema = computed(() =>
   chainDrawerSchemaConfig.map((field) => ({ ...field, placeholder: t(field.placeholderKey) })),
@@ -106,6 +127,7 @@ const priceDrawerOpen = ref(false)
 const addressDrawerOpen = ref(false)
 const tokenDrawerOpen = ref(false)
 const chainDrawerOpen = ref(false)
+const priceProviderDrawerOpen = ref(false)
 
 function openPriceCreateDrawer() {
   cancelEditPricePullTarget()
@@ -126,6 +148,28 @@ async function submitPriceDrawer() {
   await submitPricePullTarget()
   if (!pricePullTargetErrorMessage.value) {
     priceDrawerOpen.value = false
+  }
+}
+
+function openPriceProviderCreateDrawer() {
+  cancelEditPriceProviderConfig()
+  priceProviderDrawerOpen.value = true
+}
+
+function openPriceProviderEditDrawer(item: (typeof priceProviderConfigs.value)[number]) {
+  startEditPriceProviderConfig(item)
+  priceProviderDrawerOpen.value = true
+}
+
+function closePriceProviderDrawer() {
+  cancelEditPriceProviderConfig()
+  priceProviderDrawerOpen.value = false
+}
+
+async function submitPriceProviderDrawer() {
+  await submitPriceProviderConfig()
+  if (!priceProviderConfigErrorMessage.value) {
+    priceProviderDrawerOpen.value = false
   }
 }
 
@@ -188,6 +232,10 @@ function onTokenFieldChange(payload: { key: string; value: string | boolean }) {
 
 function onPricePullTargetFieldChange(payload: { key: string; value: string | boolean }) {
   ;(pricePullTargetForm.value as Record<string, unknown>)[payload.key] = payload.value
+}
+
+function onPriceProviderConfigFieldChange(payload: { key: string; value: string | boolean }) {
+  ;(priceProviderConfigForm.value as Record<string, unknown>)[payload.key] = payload.value
 }
 
 function onChainFieldChange(payload: { key: string; value: string | boolean }) {
@@ -289,6 +337,32 @@ const chainPanelModel = computed(() => ({
   submitChainDrawer,
   onChainFieldChange,
 }))
+
+const providerPanelModel = computed(() => ({
+  t,
+  priceProviderFilters: priceProviderFilters.value,
+  enabledFilterOptions: enabledFilterOptions.value,
+  loadingPriceProviderConfigs: loadingPriceProviderConfigs.value,
+  fetchPriceProviderConfigs,
+  openPriceProviderCreateDrawer,
+  openPriceProviderEditDrawer,
+  priceProviderConfigErrorMessage: priceProviderConfigErrorMessage.value,
+  priceProviderConfigSuccessMessage: priceProviderConfigSuccessMessage.value,
+  priceProviderConfigs: priceProviderConfigs.value,
+  getEnabledText,
+  priceProviderConfigActionKey: priceProviderConfigActionKey.value,
+  togglePriceProviderConfigEnabled,
+  removePriceProviderConfig,
+  priceProviderDrawerOpen: priceProviderDrawerOpen.value,
+  closePriceProviderDrawer,
+  editingPriceProviderConfigId: editingPriceProviderConfigId.value,
+  priceProviderDrawerSchema: priceProviderDrawerSchema.value,
+  priceProviderConfigForm: priceProviderConfigForm.value,
+  enabledOptions: enabledOptions.value,
+  creatingPriceProviderConfig: creatingPriceProviderConfig.value,
+  submitPriceProviderDrawer,
+  onPriceProviderConfigFieldChange,
+}))
 </script>
 
 <template>
@@ -316,6 +390,7 @@ const chainPanelModel = computed(() => ({
     <AddressTabPanel v-if="activeTab === 'address'" :model="addressPanelModel" />
     <TokenTabPanel v-else-if="activeTab === 'token'" :model="tokenPanelModel" />
     <PriceTabPanel v-else-if="activeTab === 'price'" :model="pricePanelModel" />
+    <PriceProviderTabPanel v-else-if="activeTab === 'provider'" :model="providerPanelModel" />
     <ChainTabPanel v-else :model="chainPanelModel" />
   </section>
 </template>

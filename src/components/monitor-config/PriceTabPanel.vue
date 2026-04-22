@@ -10,6 +10,9 @@ const props = defineProps<{
 const headers = computed(() =>
   monitorConfigPricePullTargetColumns.map((column) => props.model.t(column.headerKey)),
 )
+const headerAlignClasses = computed(() =>
+  monitorConfigPricePullTargetColumns.map((column) => column.alignClass ?? ''),
+)
 
 const isEditing = computed(() => props.model.editingPricePullTargetId !== null)
 const drawerTitle = computed(() =>
@@ -83,6 +86,7 @@ function getColumnValue(columnKey: string, item: Record<string, unknown>) {
     <TableRenderer
       :columns-class="monitorConfigPricePullTargetTableLayout.columnsClass"
       :headers="headers"
+      :header-align-classes="headerAlignClasses"
       :loading="model.loadingPricePullTargets"
       :loading-label="model.t('common.loading')"
       :empty-title="model.t('monitorConfig.pricePullTargetEmpty')"

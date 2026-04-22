@@ -96,9 +96,9 @@ export const monitorConfigTokenColumns: MonitorConfigColumnConfig[] = [
 ]
 
 export const monitorConfigPricePullTargetTableLayout: I18nTableLayout = {
-  columnsClass: 'grid min-w-[930px] grid-cols-[70px_90px_100px_120px_160px_110px_90px_190px]',
+  columnsClass: 'grid min-w-[980px] grid-cols-[80px_110px_140px_120px_160px_110px_90px_190px]',
   rowClass:
-    'grid min-w-[930px] grid-cols-[70px_90px_100px_120px_160px_110px_90px_190px] items-center gap-4 border-b border-border/60 px-5 py-4 text-sm transition-colors hover:bg-surface-muted/40 last:border-b-0',
+    'grid min-w-[980px] grid-cols-[80px_110px_140px_120px_160px_110px_90px_190px] items-center gap-4 border-b border-border/60 px-5 py-4 text-sm transition-colors hover:bg-surface-muted/40 last:border-b-0',
   headerKeys: [
     'common.id',
     'monitorConfig.pricePullTargetAssetId',
@@ -141,6 +141,32 @@ export const monitorConfigChainColumns: MonitorConfigColumnConfig[] = [
   { key: 'network', headerKey: 'monitorConfig.chainNetwork' },
   { key: 'rpcUrl', headerKey: 'monitorConfig.chainRpcUrl' },
   { key: 'confirmRequired', headerKey: 'monitorConfig.chainConfirmRequired', alignClass: 'text-right' },
+  { key: 'enabled', headerKey: 'monitorConfig.chainEnabled' },
+  { key: 'actions', headerKey: 'alerts.action' },
+]
+
+export const monitorConfigPriceProviderTableLayout: I18nTableLayout = {
+  columnsClass:
+    'grid min-w-[940px] grid-cols-[72px_minmax(140px,1fr)_minmax(260px,2fr)_96px_110px_90px_220px]',
+  rowClass:
+    'grid min-w-[940px] grid-cols-[72px_minmax(140px,1fr)_minmax(260px,2fr)_96px_110px_90px_220px] items-center gap-3 border-b border-border/60 px-5 py-3.5 text-sm transition-colors hover:bg-surface-muted/40 last:border-b-0',
+  headerKeys: [
+    'common.id',
+    'monitorConfig.priceProviderName',
+    'monitorConfig.priceProviderBaseUrl',
+    'monitorConfig.priceProviderPriority',
+    'monitorConfig.priceProviderTimeoutMs',
+    'monitorConfig.chainEnabled',
+    'alerts.action',
+  ],
+}
+
+export const monitorConfigPriceProviderColumns: MonitorConfigColumnConfig[] = [
+  { key: 'id', headerKey: 'common.id', alignClass: 'text-right' },
+  { key: 'providerName', headerKey: 'monitorConfig.priceProviderName' },
+  { key: 'baseUrl', headerKey: 'monitorConfig.priceProviderBaseUrl' },
+  { key: 'priority', headerKey: 'monitorConfig.priceProviderPriority', alignClass: 'text-right' },
+  { key: 'timeoutMs', headerKey: 'monitorConfig.priceProviderTimeoutMs', alignClass: 'text-right' },
   { key: 'enabled', headerKey: 'monitorConfig.chainEnabled' },
   { key: 'actions', headerKey: 'alerts.action' },
 ]

@@ -107,6 +107,29 @@ export interface PricePullTargetListParams {
   limit?: number
 }
 
+export interface PriceProviderConfig {
+  id: number
+  providerName: string
+  baseUrl: string
+  enabled: boolean
+  priority: number
+  timeoutMs: number
+}
+
+export interface PriceProviderConfigRequest {
+  providerName: string
+  baseUrl: string
+  enabled?: boolean
+  priority?: number
+  timeoutMs?: number
+}
+
+export interface PriceProviderConfigListParams {
+  enabled?: boolean
+  q?: string
+  limit?: number
+}
+
 export interface AlertRuleConditionPayload {
   version: number
   type: string

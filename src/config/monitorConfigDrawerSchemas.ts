@@ -44,3 +44,11 @@ export const chainDrawerSchemaConfig: DrawerSchemaFieldConfig[] = [
   { key: 'confirmRequired', type: 'number', min: 0, placeholderKey: 'monitorConfig.chainConfirmRequired' },
   { key: 'enabled', type: 'boolean', placeholderKey: 'common.enabled' },
 ]
+
+export const priceProviderDrawerSchemaConfig: DrawerSchemaFieldConfig[] = [
+  { key: 'providerName', type: 'text', placeholderKey: 'monitorConfig.priceProviderName' },
+  { key: 'baseUrl', type: 'text', placeholderKey: 'monitorConfig.priceProviderBaseUrl', span: 2 },
+  { key: 'priority', type: 'number', min: 0, placeholderKey: 'monitorConfig.priceProviderPriority' },
+  { key: 'timeoutMs', type: 'number', min: 1, placeholderKey: 'monitorConfig.priceProviderTimeoutMs' },
+  { key: 'enabled', type: 'boolean', placeholderKey: 'common.enabled' },
+]

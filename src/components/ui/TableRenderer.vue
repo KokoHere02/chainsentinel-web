@@ -6,6 +6,8 @@ import DataTableShell from './DataTableShell.vue'
 defineProps<{
   columnsClass: string
   headers: string[]
+  headerAlignClasses?: string[]
+  headerGapClass?: string
   loading: boolean
   loadingLabel: string
   emptyTitle: string
@@ -14,7 +16,12 @@ defineProps<{
 </script>
 
 <template>
-  <DataTableShell :columns-class="columnsClass" :headers="headers">
+  <DataTableShell
+    :columns-class="columnsClass"
+    :headers="headers"
+    :header-align-classes="headerAlignClasses"
+    :header-gap-class="headerGapClass"
+  >
     <AppLoadingState v-if="loading" :label="loadingLabel" />
     <AppEmptyState v-else-if="rows.length === 0" :title="emptyTitle" />
     <template v-else>
