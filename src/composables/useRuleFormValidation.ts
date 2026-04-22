@@ -14,7 +14,9 @@ type UseRuleFormValidationOptions = {
   strict?: Ref<boolean>
 }
 
-const operatorSet = new Set(['gte', 'gt', 'lte', 'lt'])
+const priceOperatorSet = new Set(['gt', 'gte', 'lt', 'lte'])
+const eventOperatorSet = new Set(['eq', 'ne', 'gt', 'gte', 'lt', 'lte', 'in', 'not_in'])
+const forbiddenEventFields = new Set(['from_address', 'to_address'])
 
 function asObject(value: unknown): Record<string, unknown> | null {
   if (!value || typeof value !== 'object' || Array.isArray(value)) {
@@ -54,6 +56,18 @@ function isNonNegativeNumber(value: unknown) {
   return false
 }
 
+function isScalar(value: unknown) {
+  return (
+    typeof value === 'string' ||
+    typeof value === 'number' ||
+    typeof value === 'boolean'
+  )
+}
+
+function isAmountIntegerString(value: unknown) {
+  return typeof value === 'string' && /^(0|[1-9]\d*)$/.test(value)
+}
+
 export function useRuleFormValidation(options: UseRuleFormValidationOptions) {
   const { t, form, strict } = options
 
@@ -90,7 +104,7 @@ export function useRuleFormValidation(options: UseRuleFormValidationOptions) {
       return next
     }
 
-    if (!Number.isInteger(payload.version) || payload.version <= 0) {
+    if (payload.version !== 1) {
       next.push(t('rules.validationVersionInvalid'))
     }
 
@@ -108,13 +122,18 @@ export function useRuleFormValidation(options: UseRuleFormValidationOptions) {
       if (!asNonEmptyString(condition.symbol)) {
         next.push(t('rules.validationSymbolRequired'))
       }
-      if (!asNonEmptyString(condition.op) || !operatorSet.has(String(condition.op))) {
+      if (!asNonEmptyString(condition.op) || !priceOperatorSet.has(String(condition.op))) {
         next.push(t('rules.validationOperatorInvalid'))
       }
       if (!asFiniteNumber(condition.threshold)) {
         next.push(t('rules.validationThresholdInvalid'))
       }
-      if (!isNonNegativeNumber(condition.cooldownSec)) {
+      if (
+        condition.cooldownSec !== undefined &&
+        condition.cooldownSec !== null &&
+        condition.cooldownSec !== '' &&
+        (!isNonNegativeNumber(condition.cooldownSec) || Number(condition.cooldownSec) > 86400)
+      ) {
         next.push(t('rules.validationCooldownInvalid'))
       }
       if (applyStrict && payload.type !== 'PRICE') {
@@ -122,71 +141,49 @@ export function useRuleFormValidation(options: UseRuleFormValidationOptions) {
       }
     }
 
-    if (form.type === 'AMOUNT') {
-      if (!asNonEmptyString(condition.chain)) {
-        next.push(t('rules.validationChainRequired'))
-      }
-      if (!asNonEmptyString(condition.network)) {
-        next.push(t('rules.validationNetworkRequired'))
-      }
-      if (!asNonEmptyString(condition.tokenType)) {
-        next.push(t('rules.validationTokenTypeRequired'))
-      }
-      if (!asNonEmptyString(condition.op) || !operatorSet.has(String(condition.op))) {
-        next.push(t('rules.validationOperatorInvalid'))
-      }
-      if (!asFiniteNumber(condition.threshold)) {
-        next.push(t('rules.validationThresholdInvalid'))
-      }
-      if (!asNonEmptyString(condition.unit)) {
-        next.push(t('rules.validationUnitRequired'))
-      }
-      if (!isNonNegativeNumber(condition.cooldownSec)) {
-        next.push(t('rules.validationCooldownInvalid'))
-      }
-      if (applyStrict && payload.type !== 'AMOUNT') {
-        next.push(t('rules.validationPayloadTypeMismatch'))
-      }
-    }
+    if (form.type === 'EVENT') {
+      const all = Array.isArray(condition.all) ? condition.all : null
+      if (!all || all.length === 0) {
+        next.push(t('rules.validationConditionObjectInvalid'))
+      } else {
+        for (const item of all) {
+          const row = asObject(item)
+          if (!row) {
+            next.push(t('rules.validationConditionObjectInvalid'))
+            continue
+          }
 
-    if (form.type === 'ADDRESS') {
-      if (!asNonEmptyString(condition.chain)) {
-        next.push(t('rules.validationChainRequired'))
-      }
-      if (!asNonEmptyString(condition.network)) {
-        next.push(t('rules.validationNetworkRequired'))
-      }
-      if (!asNonEmptyString(condition.address)) {
-        next.push(t('rules.validationAddressRequired'))
-      }
-      if (!isNonNegativeNumber(condition.cooldownSec)) {
-        next.push(t('rules.validationCooldownInvalid'))
-      }
-      if (applyStrict && payload.type !== 'ADDRESS') {
-        next.push(t('rules.validationPayloadTypeMismatch'))
-      }
-    }
+          const field = typeof row.field === 'string' ? row.field : ''
+          const op = typeof row.op === 'string' ? row.op : ''
+          const value = row.value
 
-    if (form.type === 'FREQUENCY') {
-      if (!asNonEmptyString(condition.chain)) {
-        next.push(t('rules.validationChainRequired'))
+          if (!field || !op || value === undefined) {
+            next.push(t('rules.validationConditionObjectInvalid'))
+            continue
+          }
+
+          if (forbiddenEventFields.has(field)) {
+            next.push(t('rules.validationAddressRequired'))
+          }
+
+          if (!eventOperatorSet.has(op)) {
+            next.push(t('rules.validationOperatorInvalid'))
+          }
+
+          if ((op === 'in' || op === 'not_in') && !Array.isArray(value)) {
+            next.push(t('rules.validationConditionObjectInvalid'))
+          }
+
+          if (op !== 'in' && op !== 'not_in' && !isScalar(value)) {
+            next.push(t('rules.validationConditionObjectInvalid'))
+          }
+
+          if (field === 'amount' && !isAmountIntegerString(value)) {
+            next.push(t('rules.validationThresholdInvalid'))
+          }
+        }
       }
-      if (!asNonEmptyString(condition.network)) {
-        next.push(t('rules.validationNetworkRequired'))
-      }
-      if (!asFiniteNumber(condition.windowSec) || Number(condition.windowSec) <= 0) {
-        next.push(t('rules.validationWindowInvalid'))
-      }
-      if (!asFiniteNumber(condition.threshold) || Number(condition.threshold) <= 0) {
-        next.push(t('rules.validationThresholdInvalid'))
-      }
-      if (!asNonEmptyString(condition.aggregateBy)) {
-        next.push(t('rules.validationAggregateByRequired'))
-      }
-      if (!isNonNegativeNumber(condition.cooldownSec)) {
-        next.push(t('rules.validationCooldownInvalid'))
-      }
-      if (applyStrict && payload.type !== 'FREQUENCY') {
+      if (applyStrict && payload.type !== 'EVENT') {
         next.push(t('rules.validationPayloadTypeMismatch'))
       }
     }

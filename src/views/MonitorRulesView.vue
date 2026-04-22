@@ -2,6 +2,7 @@
 import { computed, watchEffect } from 'vue'
 import { RouterView } from 'vue-router'
 import { useRoute, useRouter } from 'vue-router'
+import type { LocationQuery, LocationQueryRaw } from 'vue-router'
 
 import {
   AppAlert,
@@ -18,13 +19,6 @@ import { provideRulesPageContext, useRulesPage } from '../composables/useRulesPa
 const rulesPage = useRulesPage()
 const route = useRoute()
 const router = useRouter()
-const currentRouteName = computed(() => String(route.name ?? ''))
-const isEditorRoute = computed(
-  () =>
-    currentRouteName.value === 'monitor-rule-create' ||
-    currentRouteName.value === 'monitor-rule-edit',
-)
-const isBrowseRoute = computed(() => !isEditorRoute.value)
 const feedbackMessage = computed(() => {
   if (route.query.deleted === '1') {
     return rulesPage.t('rules.deleteSuccess')
@@ -72,6 +66,30 @@ const {
   alertRuleTypeLabels,
   alertSeverityLabels,
 } = rulesPage
+
+function openCreateDrawer() {
+  void router.push({
+    name: 'monitor-rule-create',
+    query: restQueryWithoutEditor(route.query),
+  })
+}
+
+function openEditDrawer() {
+  if (!selectedRule.value?.id) {
+    return
+  }
+
+  void router.push({
+    name: 'monitor-rule-edit',
+    params: { id: String(selectedRule.value.id) },
+    query: restQueryWithoutEditor(route.query),
+  })
+}
+
+function restQueryWithoutEditor(query: LocationQuery): LocationQueryRaw {
+  const { editor, ...rest } = query
+  return rest as LocationQueryRaw
+}
 </script>
 
 <template>
@@ -133,7 +151,7 @@ const {
               <AppButton
                 variant="secondary"
                 class="border-primary/45 bg-primary/12 text-primary hover:bg-primary/16"
-                @click="router.push({ name: 'monitor-rule-create' })"
+                @click="openCreateDrawer"
               >
                 {{ t('common.create') }}
               </AppButton>
@@ -147,7 +165,7 @@ const {
       {{ errorMessage }}
     </AppAlert>
 
-    <div v-if="isBrowseRoute" class="items-start gap-5 xl:grid xl:grid-cols-[296px_minmax(0,1fr)] 2xl:grid-cols-[312px_minmax(0,1fr)]">
+    <div class="items-start gap-5 xl:grid xl:grid-cols-[296px_minmax(0,1fr)] 2xl:grid-cols-[312px_minmax(0,1fr)]">
       <AppCard class="self-start overflow-hidden rounded-[1.75rem] border-border/80 bg-[linear-gradient(180deg,hsl(var(--surface)/0.96),hsl(var(--surface-muted)/0.78))] shadow-[0_18px_48px_rgba(15,23,42,0.08)] xl:sticky xl:top-24">
         <div class="border-b border-border/80 px-5 py-4">
           <div class="flex items-start justify-between gap-3">
@@ -161,7 +179,7 @@ const {
             </span>
           </div>
           <div class="mt-4">
-            <AppButton block @click="router.push({ name: 'monitor-rule-create' })">
+            <AppButton block @click="openCreateDrawer">
               {{ t('common.create') }}
             </AppButton>
           </div>
@@ -241,61 +259,19 @@ const {
               <span class="rounded-full border border-border/80 bg-surface/82 px-3 py-1 text-xs font-medium text-muted">
                 {{ selectedRule ? selectedRule.name : t('rules.ruleDetail') }}
               </span>
+              <AppButton
+                v-if="selectedRule"
+                size="sm"
+                variant="secondary"
+                @click="openEditDrawer"
+              >
+                {{ t('common.edit') }}
+              </AppButton>
             </div>
           </div>
         </div>
 
         <div class="px-5 py-5 sm:px-6 sm:py-6">
-          <RouterView />
-        </div>
-      </AppCard>
-    </div>
-
-    <div v-else class="space-y-5">
-      <AppCard class="overflow-hidden">
-        <div class="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-          <div class="max-w-2xl">
-            <p class="text-[11px] font-semibold uppercase tracking-[0.22em] text-primary/80">{{ t('rules.editorFocusEyebrow') }}</p>
-            <h3 class="mt-2 text-xl font-semibold tracking-[-0.02em] text-text">
-              {{ t('rules.editorFocusTitle') }}
-            </h3>
-            <p class="mt-2 text-sm leading-6 text-muted">
-              {{ t('rules.editorFocusDescription') }}
-            </p>
-          </div>
-
-          <div class="flex flex-wrap items-center gap-2">
-            <AppButton variant="secondary" @click="router.push({ name: 'monitor-rules-index' })">
-              {{ t('rules.rulesList') }}
-            </AppButton>
-            <span
-              v-if="selectedRule"
-              class="rounded-full border border-border/80 bg-surface/82 px-3 py-1 text-xs font-medium text-muted"
-            >
-              {{ selectedRule.name }}
-            </span>
-          </div>
-        </div>
-      </AppCard>
-
-      <AppCard
-        :padded="false"
-        class="overflow-hidden rounded-[2rem] border-border/80 bg-[linear-gradient(180deg,hsl(var(--surface)/0.98),hsl(var(--surface-muted)/0.72))] shadow-[0_28px_64px_rgba(15,23,42,0.10)]"
-      >
-        <div class="border-b border-border/80 px-5 py-4 sm:px-6">
-          <div class="grid gap-3 md:grid-cols-3">
-            <div
-              v-for="item in stats"
-              :key="item.label"
-              class="rounded-[1.15rem] border border-border/80 bg-surface/78 px-4 py-3"
-            >
-              <p class="text-[11px] uppercase tracking-[0.16em] text-muted">{{ item.label }}</p>
-              <p class="mt-2 text-lg font-semibold text-text">{{ item.value }}</p>
-            </div>
-          </div>
-        </div>
-
-        <div class="px-5 py-5 sm:px-7 sm:py-7">
           <RouterView />
         </div>
       </AppCard>

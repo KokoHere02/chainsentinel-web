@@ -19,6 +19,53 @@ function parseRuleId(value: unknown) {
   return Number.isInteger(id) && id > 0 ? id : null
 }
 
+function normalizeRuleType(value: unknown): AlertRuleType {
+  if (typeof value === 'string') {
+    const normalized = value.toUpperCase()
+    if (normalized === 'PRICE' || normalized === 'PRICE_THRESHOLD') {
+      return 'PRICE_THRESHOLD'
+    }
+  }
+
+  return 'EVENT'
+}
+
+function normalizeRuleSeverity(value: unknown): AlertRule['severity'] {
+  if (value === 'LOW' || value === 'MEDIUM' || value === 'HIGH' || value === 'CRITICAL') {
+    return value
+  }
+
+  return 'MEDIUM'
+}
+
+function normalizeConditionJson(value: unknown): string {
+  if (typeof value === 'string') {
+    return value
+  }
+
+  if (value && typeof value === 'object') {
+    try {
+      return JSON.stringify(value, null, 2)
+    } catch {
+      return '{}'
+    }
+  }
+
+  return '{}'
+}
+
+function normalizeRuleFromApi(rule: AlertRule): AlertRule {
+  const raw = rule as unknown as Record<string, unknown>
+
+  return {
+    ...rule,
+    type: normalizeRuleType(raw.type),
+    severity: normalizeRuleSeverity(raw.severity),
+    enabled: Boolean(raw.enabled),
+    conditionJson: normalizeConditionJson(raw.conditionJson ?? raw.condition),
+  }
+}
+
 export function provideRulesPageContext(context: RulesPageContext) {
   provide(rulesPageContextKey, context)
 }
@@ -96,10 +143,8 @@ export function useRulesPage() {
 
   const typeOptions = computed<Array<{ label: string; value: AlertRuleType | '' }>>(() => [
     { label: t('rules.allTypes'), value: '' },
-    { label: alertRuleTypeLabels.value.ADDRESS, value: 'ADDRESS' },
-    { label: alertRuleTypeLabels.value.AMOUNT, value: 'AMOUNT' },
+    { label: alertRuleTypeLabels.value.EVENT, value: 'EVENT' },
     { label: alertRuleTypeLabels.value.PRICE_THRESHOLD, value: 'PRICE_THRESHOLD' },
-    { label: alertRuleTypeLabels.value.FREQUENCY, value: 'FREQUENCY' },
   ])
 
   const enabledOptions = computed(() => [
@@ -135,7 +180,7 @@ export function useRulesPage() {
       request: () => getRuleById(id),
       fallbackMessage: t('rules.loadingRuleDetail'),
       onSuccess: (data) => {
-        selectedRule.value = data
+        selectedRule.value = normalizeRuleFromApi(data)
       },
       onError: (message) => {
         errorMessage.value = message
@@ -182,9 +227,9 @@ export function useRulesPage() {
         }),
       fallbackMessage: t('rules.loadingRules'),
       onSuccess: async (data) => {
-        rules.value = data
+        rules.value = data.map(normalizeRuleFromApi)
 
-        if (data.length === 0) {
+        if (rules.value.length === 0) {
           selectedRule.value = null
 
           if (isRuleBoundRoute()) {
@@ -202,7 +247,7 @@ export function useRulesPage() {
 
         if (routeRuleId === null) {
           if (route.name === 'monitor-rules-index') {
-            await openRuleDetail(data[0].id, true)
+            await openRuleDetail(rules.value[0].id, true)
           }
 
           return

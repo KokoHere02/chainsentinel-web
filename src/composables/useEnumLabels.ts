@@ -1,17 +1,25 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import type { AlertRuleType, AlertSeverity, EventStatus, TokenType } from '../types'
+import type { AlertSeverity, EventStatus, TokenType } from '../types'
 
 export function useEnumLabels() {
   const { t } = useI18n()
 
-  const alertRuleTypeLabels = computed<Record<AlertRuleType, string>>(() => ({
-    ADDRESS: t('enums.ruleType.address'),
-    AMOUNT: t('enums.ruleType.amount'),
-    PRICE_THRESHOLD: t('enums.ruleType.priceThreshold'),
-    FREQUENCY: t('enums.ruleType.frequency'),
-  }))
+  const alertRuleTypeLabels = computed<Record<string, string>>(() => {
+    const eventLabel = t('enums.ruleType.event')
+    const priceLabel = t('enums.ruleType.price')
+
+    return {
+      EVENT: eventLabel,
+      PRICE_THRESHOLD: priceLabel,
+      // Backward-compatible aliases from historical rule types.
+      PRICE: priceLabel,
+      ADDRESS: eventLabel,
+      AMOUNT: eventLabel,
+      FREQUENCY: eventLabel,
+    }
+  })
 
   const eventStatusLabels = computed<Record<EventStatus, string>>(() => ({
     PENDING: t('enums.eventStatus.pending'),

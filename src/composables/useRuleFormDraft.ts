@@ -27,13 +27,10 @@ type UseRuleFormDraftOptions = {
 
 const defaultStorageKey = 'chainsentinel.rules.formDraft.v1'
 
-function isAlertRuleType(value: unknown): value is AlertRuleType {
-  return (
-    value === 'ADDRESS' ||
-    value === 'AMOUNT' ||
-    value === 'PRICE_THRESHOLD' ||
-    value === 'FREQUENCY'
-  )
+function normalizeAlertRuleType(value: unknown): AlertRuleType | null {
+  if (value === 'EVENT') return 'EVENT'
+  if (value === 'PRICE_THRESHOLD' || value === 'PRICE') return 'PRICE_THRESHOLD'
+  return null
 }
 
 function isAlertRuleSeverity(value: unknown): value is AlertRuleSeverity {
@@ -52,15 +49,19 @@ function parseDraft(raw: string | null): RuleFormDraftPayload | null {
 
   try {
     const parsed = JSON.parse(raw) as Partial<RuleFormDraftPayload>
+    const normalizedType = normalizeAlertRuleType(parsed.type)
     if (
       typeof parsed.name === 'string' &&
-      isAlertRuleType(parsed.type) &&
+      normalizedType &&
       isAlertRuleSeverity(parsed.severity) &&
       typeof parsed.enabled === 'boolean' &&
       typeof parsed.conditionJson === 'string' &&
       typeof parsed.updatedAt === 'number'
     ) {
-      return parsed as RuleFormDraftPayload
+      return {
+        ...(parsed as RuleFormDraftPayload),
+        type: normalizedType,
+      }
     }
   } catch {
     // ignore invalid draft payload

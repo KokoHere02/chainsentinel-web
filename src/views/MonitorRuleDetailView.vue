@@ -52,6 +52,20 @@ const {
   alertSeverityLabels,
 } = useRulesPageContext()
 
+function openEditDrawer() {
+  if (!selectedRule.value?.id) {
+    return
+  }
+
+  const { editor, ...restQuery } = route.query
+
+  void router.push({
+    name: 'monitor-rule-edit',
+    params: { id: String(selectedRule.value.id) },
+    query: restQuery,
+  })
+}
+
 watchEffect(() => {
   if (route.query.saved !== '1') {
     return
@@ -119,7 +133,7 @@ async function handleDelete() {
         <AppButton
           v-if="selectedRule"
           variant="secondary"
-          @click="router.push({ name: 'monitor-rule-edit', params: { id: String(selectedRule.id) } })"
+          @click="openEditDrawer"
         >
           {{ t('common.edit') }}
         </AppButton>

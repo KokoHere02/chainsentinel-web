@@ -1,6 +1,8 @@
 <script setup lang="ts">
+import { ref } from 'vue'
+
 import type { AlertRuleType } from '../../types'
-import { AppButton, AppCard, AppInput } from '../ui'
+import { AppButton, AppCard, AppInput, AppSelect } from '../ui'
 
 type RuleFormModel = {
   type: AlertRuleType
@@ -14,14 +16,11 @@ type PriceThresholdFields = {
   cooldownSec: string
 }
 
-type AmountFields = {
-  chain: string
-  network: string
-  tokenType: string
+type EventConditionRow = {
+  key: number
+  field: string
   op: string
-  threshold: string
-  unit: string
-  cooldownSec: string
+  valueInput: string
 }
 
 const props = defineProps<{
@@ -30,18 +29,27 @@ const props = defineProps<{
   parseError: string
   jsonStatusLabel: string
   jsonLineCount: number
-  isPriceThresholdRule: boolean
-  isAmountRule: boolean
+  isPriceRule: boolean
   priceThresholdFields: PriceThresholdFields
-  amountFields: AmountFields
   operatorOptions: ReadonlyArray<{ label: string; value: string }>
+  eventConditionRows: EventConditionRow[]
+  eventFieldOptions: Array<{ label: string; value: string }>
+  eventOperatorOptions: Array<{ label: string; value: string }>
   normalizedConditionJson: string
+  addEventCondition: () => void
+  removeEventCondition: (index: number) => void
 }>()
 
 const emit = defineEmits<{
   format: []
   reset: []
 }>()
+
+const showJsonEditor = ref(true)
+
+function isArrayOperator(op: string) {
+  return op === 'in' || op === 'not_in'
+}
 </script>
 
 <template>
@@ -64,6 +72,13 @@ const emit = defineEmits<{
             <AppButton size="sm" variant="secondary" @click="emit('reset')">
               {{ props.t('rules.resetTemplate') }}
             </AppButton>
+            <AppButton
+              size="sm"
+              variant="secondary"
+              @click="showJsonEditor = !showJsonEditor"
+            >
+              {{ showJsonEditor ? props.t('rules.jsonEditorToggleClose') : props.t('rules.jsonEditorToggleOpen') }}
+            </AppButton>
             <span
               class="rounded-full border px-3 py-1 text-xs font-medium"
               :class="
@@ -84,7 +99,7 @@ const emit = defineEmits<{
 
     <div class="px-5 pb-5 pt-5 sm:px-6 sm:pb-6">
       <div
-        v-if="props.isPriceThresholdRule"
+        v-if="props.isPriceRule"
         class="mb-5 rounded-[1.35rem] border border-border/80 bg-[linear-gradient(135deg,hsl(var(--surface-muted)/0.78),transparent)] px-4 py-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.35)]"
       >
         <div class="mb-4">
@@ -148,71 +163,65 @@ const emit = defineEmits<{
       </div>
 
       <div
-        v-if="props.isAmountRule"
+        v-else
         class="mb-5 rounded-[1.35rem] border border-border/80 bg-[linear-gradient(135deg,hsl(var(--surface-muted)/0.78),transparent)] px-4 py-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.35)]"
       >
-        <div class="mb-4">
-          <p class="text-[11px] font-semibold uppercase tracking-[0.18em] text-primary/80">{{ props.t('rules.structuredFieldsEyebrow') }}</p>
-          <h4 class="mt-2 text-sm font-semibold text-text">{{ props.t('rules.amountConfig') }}</h4>
-          <p class="mt-1.5 text-sm text-muted">{{ props.t('rules.amountConfigHint') }}</p>
+        <div class="mb-4 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+          <div>
+            <p class="text-[11px] font-semibold uppercase tracking-[0.18em] text-primary/80">{{ props.t('rules.structuredFieldsEyebrow') }}</p>
+            <h4 class="mt-2 text-sm font-semibold text-text">{{ props.t('rules.eventConditionsTitle') }}</h4>
+            <p class="mt-1.5 text-sm text-muted">{{ props.t('rules.eventConditionsHint') }}</p>
+          </div>
+          <AppButton size="sm" @click="props.addEventCondition">
+            {{ props.t('rules.eventAddCondition') }}
+          </AppButton>
         </div>
 
-        <div class="grid gap-4 md:grid-cols-2">
-          <label class="grid grid-cols-[64px_minmax(0,1fr)] items-center gap-3">
-            <span class="text-xs font-medium uppercase tracking-[0.08em] text-muted">{{ props.t('rules.chain') }}</span>
-            <AppInput v-model="props.amountFields.chain" type="text" placeholder="ETH" class="flex-1" />
-          </label>
+        <div class="space-y-3">
+          <div
+            v-for="(row, index) in props.eventConditionRows"
+            :key="row.key"
+            class="rounded-xl border border-border/80 bg-surface/82 px-3 py-3"
+          >
+            <div class="grid gap-3 lg:grid-cols-[1.1fr_1fr_1.35fr_auto] lg:items-end">
+              <label class="space-y-2">
+                <span class="block text-xs font-medium text-muted">{{ props.t('rules.eventField') }}</span>
+                <AppSelect
+                  v-model="row.field"
+                  :options="props.eventFieldOptions"
+                />
+              </label>
 
-          <label class="grid grid-cols-[64px_minmax(0,1fr)] items-center gap-3">
-            <span class="text-xs font-medium uppercase tracking-[0.08em] text-muted">{{ props.t('rules.network') }}</span>
-            <AppInput v-model="props.amountFields.network" type="text" placeholder="sepolia" class="flex-1" />
-          </label>
+              <label class="space-y-2">
+                <span class="block text-xs font-medium text-muted">{{ props.t('rules.eventOperator') }}</span>
+                <AppSelect
+                  v-model="row.op"
+                  :options="props.eventOperatorOptions"
+                />
+              </label>
 
-          <label class="grid grid-cols-[64px_minmax(0,1fr)] items-center gap-3">
-            <span class="text-xs font-medium uppercase tracking-[0.08em] text-muted">{{ props.t('rules.tokenType') }}</span>
-            <AppInput v-model="props.amountFields.tokenType" type="text" placeholder="ETH" class="flex-1" />
-          </label>
+              <label class="space-y-2">
+                <span class="block text-xs font-medium text-muted">{{ props.t('rules.eventValue') }}</span>
+                <AppInput
+                  v-model="row.valueInput"
+                  type="text"
+                  :placeholder="isArrayOperator(row.op) ? 'ETH, BSC' : 'ETH'"
+                  class="w-full"
+                />
+                <span v-if="isArrayOperator(row.op)" class="block text-[11px] text-muted">
+                  {{ props.t('rules.eventValueArrayHint') }}
+                </span>
+              </label>
 
-          <div class="space-y-2.5">
-            <span class="block text-sm font-medium text-text">{{ props.t('rules.operator') }}</span>
-            <div class="grid grid-cols-2 gap-2">
-              <button
-                v-for="option in props.operatorOptions"
-                :key="`amount-${option.value}`"
-                type="button"
-                class="rounded-2xl border px-4 py-3 text-left text-sm font-medium transition-colors"
-                :class="
-                  props.amountFields.op === option.value
-                    ? 'border-primary/30 bg-primary/10 text-text'
-                    : 'border-border bg-surface text-muted hover:bg-surface-muted hover:text-text'
-                "
-                @click="props.amountFields.op = option.value"
+              <AppButton
+                size="sm"
+                variant="danger"
+                @click="props.removeEventCondition(index)"
               >
-                {{ option.label }}
-              </button>
+                {{ props.t('rules.eventRemoveCondition') }}
+              </AppButton>
             </div>
           </div>
-
-          <label class="grid grid-cols-[64px_minmax(0,1fr)] items-center gap-3">
-            <span class="text-xs font-medium uppercase tracking-[0.08em] text-muted">{{ props.t('rules.threshold') }}</span>
-            <AppInput v-model="props.amountFields.threshold" type="text" placeholder="100" class="flex-1" />
-          </label>
-
-          <label class="grid grid-cols-[64px_minmax(0,1fr)] items-center gap-3">
-            <span class="text-xs font-medium uppercase tracking-[0.08em] text-muted">{{ props.t('rules.unit') }}</span>
-            <AppInput v-model="props.amountFields.unit" type="text" placeholder="wei" class="flex-1" />
-          </label>
-
-          <label class="grid grid-cols-[64px_minmax(0,1fr)] items-center gap-3 md:col-span-2">
-            <span class="text-xs font-medium uppercase tracking-[0.08em] text-muted">{{ props.t('rules.cooldownSec') }}</span>
-            <AppInput
-              v-model="props.amountFields.cooldownSec"
-              type="number"
-              min="0"
-              placeholder="300"
-              class="flex-1"
-            />
-          </label>
         </div>
       </div>
 
@@ -229,12 +238,21 @@ const emit = defineEmits<{
             </span>
           </div>
 
-          <textarea
-            v-model="props.form.conditionJson"
-            rows="18"
-            class="min-h-[460px] w-full rounded-[1.15rem] border border-slate-800/0 bg-transparent px-2 py-2 font-mono text-sm leading-7 text-slate-100 transition-colors focus:border-primary/0 focus-visible:outline-none"
-            spellcheck="false"
-          ></textarea>
+          <div v-if="showJsonEditor">
+            <textarea
+              v-model="props.form.conditionJson"
+              rows="18"
+              class="min-h-[460px] w-full rounded-[1.15rem] border border-slate-800/0 bg-transparent px-2 py-2 font-mono text-sm leading-7 text-slate-100 transition-colors focus:border-primary/0 focus-visible:outline-none"
+              spellcheck="false"
+            ></textarea>
+          </div>
+          <div
+            v-else
+            class="rounded-[1.15rem] border border-slate-800/60 bg-slate-950/45 px-4 py-6 text-sm leading-6 text-slate-300"
+          >
+            <p class="mb-3 text-xs text-slate-400">{{ props.t('rules.advancedJsonHiddenHint') }}</p>
+            <pre class="max-h-[460px] overflow-auto rounded-lg border border-slate-800/70 bg-slate-950/60 p-3 text-xs leading-6 text-slate-100">{{ props.form.conditionJson || '{}' }}</pre>
+          </div>
         </div>
 
         <div class="rounded-[1.45rem] border border-border/80 bg-surface-muted/70 p-4">

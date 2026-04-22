@@ -11,8 +11,24 @@ type UseRuleConditionSyncOptions = {
   form: RuleFormLike
   parsedConditionPayload: Ref<AlertRuleConditionPayload | null>
   parseError: Ref<string>
-  isPriceThresholdRule: Ref<boolean>
-  isAmountRule: Ref<boolean>
+  isPriceRule: Ref<boolean>
+}
+
+type EventConditionRow = {
+  key: number
+  field: string
+  op: string
+  valueInput: string
+}
+
+const eventArrayOperators = new Set(['in', 'not_in'])
+
+function asObject(value: unknown): Record<string, unknown> | null {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    return null
+  }
+
+  return value as Record<string, unknown>
 }
 
 export function useRuleConditionSync(options: UseRuleConditionSyncOptions) {
@@ -20,8 +36,7 @@ export function useRuleConditionSync(options: UseRuleConditionSyncOptions) {
     form,
     parsedConditionPayload,
     parseError,
-    isPriceThresholdRule,
-    isAmountRule,
+    isPriceRule,
   } = options
 
   const priceThresholdFields = reactive({
@@ -31,29 +46,32 @@ export function useRuleConditionSync(options: UseRuleConditionSyncOptions) {
     cooldownSec: '300',
   })
 
-  const amountFields = reactive({
-    chain: 'ETH',
-    network: 'sepolia',
-    tokenType: 'ETH',
-    op: 'gte',
-    threshold: '100',
-    unit: 'wei',
-    cooldownSec: '300',
-  })
-
   const operatorOptions = [
     { label: 'GTE', value: 'gte' },
     { label: 'GT', value: 'gt' },
     { label: 'LTE', value: 'lte' },
     { label: 'LT', value: 'lt' },
   ] as const
+  const eventOperatorOptions: Array<{ label: string; value: string }> = [
+    { label: 'EQ', value: 'eq' },
+    { label: 'NE', value: 'ne' },
+    { label: 'GT', value: 'gt' },
+    { label: 'GTE', value: 'gte' },
+    { label: 'LT', value: 'lt' },
+    { label: 'LTE', value: 'lte' },
+    { label: 'IN', value: 'in' },
+    { label: 'NOT_IN', value: 'not_in' },
+  ]
+  const eventConditionRows = reactive<EventConditionRow[]>([])
+  let eventRowKeySeed = 1
+  let syncingEventFromJson = false
 
   function syncPriceThresholdFieldsFromJson() {
-    if (!isPriceThresholdRule.value || !parsedConditionPayload.value) {
+    if (!isPriceRule.value || !parsedConditionPayload.value) {
       return
     }
 
-    const condition = parsedConditionPayload.value.condition as Record<string, unknown>
+    const condition = asObject(parsedConditionPayload.value.condition) ?? {}
 
     priceThresholdFields.symbol =
       typeof condition.symbol === 'string' && condition.symbol ? condition.symbol : 'BTC-USDT'
@@ -70,7 +88,7 @@ export function useRuleConditionSync(options: UseRuleConditionSyncOptions) {
   }
 
   function updatePriceThresholdJsonFromFields() {
-    if (!isPriceThresholdRule.value || parseError.value) {
+    if (!isPriceRule.value || parseError.value) {
       return
     }
 
@@ -92,63 +110,120 @@ export function useRuleConditionSync(options: UseRuleConditionSyncOptions) {
     }
   }
 
-  function syncAmountFieldsFromJson() {
-    if (!isAmountRule.value || !parsedConditionPayload.value) {
-      return
+  function createDefaultEventRow(): EventConditionRow {
+    return {
+      key: eventRowKeySeed++,
+      field: 'chain',
+      op: 'eq',
+      valueInput: 'ETH',
     }
-
-    const condition = parsedConditionPayload.value.condition as Record<string, unknown>
-
-    amountFields.chain =
-      typeof condition.chain === 'string' && condition.chain ? condition.chain : 'ETH'
-    amountFields.network =
-      typeof condition.network === 'string' && condition.network ? condition.network : 'sepolia'
-    amountFields.tokenType =
-      typeof condition.tokenType === 'string' && condition.tokenType ? condition.tokenType : 'ETH'
-    amountFields.op = typeof condition.op === 'string' && condition.op ? condition.op : 'gte'
-    amountFields.threshold =
-      typeof condition.threshold === 'string' || typeof condition.threshold === 'number'
-        ? String(condition.threshold)
-        : '100'
-    amountFields.unit =
-      typeof condition.unit === 'string' && condition.unit ? condition.unit : 'wei'
-    amountFields.cooldownSec =
-      typeof condition.cooldownSec === 'string' || typeof condition.cooldownSec === 'number'
-        ? String(condition.cooldownSec)
-        : '300'
   }
 
-  function updateAmountJsonFromFields() {
-    if (!isAmountRule.value || parseError.value) {
+  function normalizeEventValueInput(value: unknown) {
+    if (Array.isArray(value)) {
+      return value
+        .map((item) => (typeof item === 'string' ? item.trim() : String(item)))
+        .filter(Boolean)
+        .join(', ')
+    }
+
+    if (value === undefined || value === null) {
+      return ''
+    }
+
+    return String(value)
+  }
+
+  function syncEventRowsFromJson() {
+    if (isPriceRule.value || !parsedConditionPayload.value) {
       return
     }
 
-    const nextPayload: AlertRuleConditionPayload = {
+    const condition = asObject(parsedConditionPayload.value.condition) ?? {}
+    const all = Array.isArray(condition.all) ? condition.all : []
+    const nextRows = all
+      .map((item) => {
+        if (!item || typeof item !== 'object' || Array.isArray(item)) {
+          return null
+        }
+
+        const row = item as Record<string, unknown>
+        const field = typeof row.field === 'string' && row.field ? row.field : 'chain'
+        const op = typeof row.op === 'string' && row.op ? row.op : 'eq'
+
+        return {
+          key: eventRowKeySeed++,
+          field,
+          op,
+          valueInput: normalizeEventValueInput(row.value),
+        } satisfies EventConditionRow
+      })
+      .filter((row): row is EventConditionRow => Boolean(row))
+
+    syncingEventFromJson = true
+    eventConditionRows.splice(0, eventConditionRows.length, ...(nextRows.length > 0 ? nextRows : [createDefaultEventRow()]))
+    syncingEventFromJson = false
+  }
+
+  function toEventRowValue(row: EventConditionRow): string | string[] {
+    if (eventArrayOperators.has(row.op)) {
+      return row.valueInput
+        .split(',')
+        .map((item) => item.trim())
+        .filter(Boolean)
+    }
+
+    return row.valueInput
+  }
+
+  function updateEventJsonFromRows() {
+    if (isPriceRule.value || syncingEventFromJson) {
+      return
+    }
+
+    const rows = eventConditionRows.length > 0 ? eventConditionRows : [createDefaultEventRow()]
+    const payload: AlertRuleConditionPayload = {
       version: 1,
-      type: 'AMOUNT',
+      type: 'EVENT',
       condition: {
-        chain: amountFields.chain || 'ETH',
-        network: amountFields.network || 'sepolia',
-        tokenType: amountFields.tokenType || 'ETH',
-        op: amountFields.op || 'gte',
-        threshold: amountFields.threshold || '100',
-        unit: amountFields.unit || 'wei',
-        cooldownSec: Number(amountFields.cooldownSec) || 300,
+        all: rows.map((row) => ({
+          field: row.field || 'chain',
+          op: row.op || 'eq',
+          value: toEventRowValue(row),
+        })),
       },
     }
 
-    const nextJson = JSON.stringify(nextPayload, null, 2)
-
+    const nextJson = JSON.stringify(payload, null, 2)
     if (form.conditionJson !== nextJson) {
       form.conditionJson = nextJson
     }
+  }
+
+  function addEventCondition() {
+    eventConditionRows.push({
+      key: eventRowKeySeed++,
+      field: 'chain',
+      op: 'eq',
+      valueInput: '',
+    })
+  }
+
+  function removeEventCondition(index: number) {
+    if (eventConditionRows.length <= 1) {
+      eventConditionRows[0] = createDefaultEventRow()
+      updateEventJsonFromRows()
+      return
+    }
+
+    eventConditionRows.splice(index, 1)
   }
 
   watch(
     () => form.conditionJson,
     () => {
       syncPriceThresholdFieldsFromJson()
-      syncAmountFieldsFromJson()
+      syncEventRowsFromJson()
     },
     { immediate: true },
   )
@@ -166,23 +241,19 @@ export function useRuleConditionSync(options: UseRuleConditionSyncOptions) {
   )
 
   watch(
-    () => [
-      amountFields.chain,
-      amountFields.network,
-      amountFields.tokenType,
-      amountFields.op,
-      amountFields.threshold,
-      amountFields.unit,
-      amountFields.cooldownSec,
-    ],
+    () => eventConditionRows.map((row) => `${row.field}::${row.op}::${row.valueInput}`),
     () => {
-      updateAmountJsonFromFields()
+      updateEventJsonFromRows()
     },
+    { deep: true },
   )
 
   return {
     priceThresholdFields,
-    amountFields,
     operatorOptions,
+    eventOperatorOptions,
+    eventConditionRows,
+    addEventCondition,
+    removeEventCondition,
   }
 }

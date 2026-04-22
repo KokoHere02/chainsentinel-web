@@ -20,6 +20,10 @@ const emit = defineEmits<{
   'apply-template': [template: AlertRuleTemplate]
   'create-from-template': [template: AlertRuleTemplate]
 }>()
+
+function getTemplateTypeLabel(template: AlertRuleTemplate) {
+  return props.alertRuleTypeLabels[template.type] || String(template.type || '--')
+}
 </script>
 
 <template>
@@ -114,7 +118,7 @@ const emit = defineEmits<{
           <div class="flex items-start justify-between gap-4">
             <div class="min-w-0">
               <div class="inline-flex rounded-full bg-surface-muted px-2.5 py-1 text-[11px] font-medium uppercase tracking-[0.12em] text-muted">
-                {{ props.alertRuleTypeLabels[template.type] }}
+                {{ getTemplateTypeLabel(template) }}
               </div>
               <p class="mt-3 text-sm font-semibold text-text">{{ template.name }}</p>
               <p class="mt-2 line-clamp-2 text-sm leading-6 text-muted">{{ template.description }}</p>

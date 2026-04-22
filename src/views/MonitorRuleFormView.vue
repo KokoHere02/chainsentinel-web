@@ -15,7 +15,7 @@ import {
 import RuleBasicSettingsSection from '../components/rules/RuleBasicSettingsSection.vue'
 import RuleConditionEditorSection from '../components/rules/RuleConditionEditorSection.vue'
 import RuleTemplatePanel from '../components/rules/RuleTemplatePanel.vue'
-import { AppAlert, AppButton, AppCard, PageHeader } from '../components/ui'
+import { AppAlert, AppButton, AppCard } from '../components/ui'
 import { useRuleConditionSync } from '../composables/useRuleConditionSync'
 import { useRuleFormDraft } from '../composables/useRuleFormDraft'
 import { useRuleFormValidation } from '../composables/useRuleFormValidation'
@@ -23,6 +23,7 @@ import { useRulesPageContext } from '../composables/useRulesPage'
 import { useEnumLabels } from '../composables/useEnumLabels'
 
 import type {
+  AlertRuleConditionPayload,
   AlertRuleCreatePayload,
   AlertRuleSeverity,
   AlertRuleTemplate,
@@ -48,31 +49,17 @@ const { t, selectedRule, fetchRules } = useRulesPageContext()
 const { alertRuleTypeLabels, alertSeverityLabels } = useEnumLabels()
 
 const isEditMode = computed(() => route.name === 'monitor-rule-edit')
-const defaultTemplate = '{\n  \n}'
+const defaultTemplate = '{\n}'
 
 const conditionTemplates: Record<AlertRuleType, Record<string, unknown>> = {
-  ADDRESS: {
+  EVENT: {
     version: 1,
-    type: 'ADDRESS',
+    type: 'EVENT',
     condition: {
-      chain: 'ETH',
-      network: 'sepolia',
-      address: '0xabc...',
-      direction: 'INBOUND',
-      cooldownSec: 300,
-    },
-  },
-  AMOUNT: {
-    version: 1,
-    type: 'AMOUNT',
-    condition: {
-      chain: 'ETH',
-      network: 'sepolia',
-      tokenType: 'ETH',
-      op: 'gte',
-      threshold: '100',
-      unit: 'wei',
-      cooldownSec: 300,
+      all: [
+        { field: 'chain', op: 'eq', value: 'ETH' },
+        { field: 'network', op: 'eq', value: 'mainnet' },
+      ],
     },
   },
   PRICE_THRESHOLD: {
@@ -85,23 +72,11 @@ const conditionTemplates: Record<AlertRuleType, Record<string, unknown>> = {
       cooldownSec: 300,
     },
   },
-  FREQUENCY: {
-    version: 1,
-    type: 'FREQUENCY',
-    condition: {
-      chain: 'ETH',
-      network: 'sepolia',
-      windowSec: 300,
-      threshold: 10,
-      aggregateBy: 'address',
-      cooldownSec: 300,
-    },
-  },
 }
 
 const form = reactive<RuleFormModel>({
   name: '',
-  type: 'ADDRESS',
+  type: 'EVENT',
   severity: 'MEDIUM',
   enabled: true,
   conditionJson: defaultTemplate,
@@ -119,52 +94,20 @@ const templateActionKey = ref('')
 const templateActionError = ref('')
 const ruleTemplates = ref<AlertRuleTemplate[]>([])
 const templateAppliedMessage = ref(false)
-const testSampleJson = ref(
-  JSON.stringify(
-    {
-      sample: {
-        chain: 'ETH',
-        network: 'sepolia',
-        fromAddress: '0xabc...',
-        toAddress: '0xdef...',
-        amount: '100',
-      },
-    },
-    null,
-    2,
-  ),
-)
-const testBatchJson = ref(
-  JSON.stringify(
-    {
-      samples: [
-        {
-          chain: 'ETH',
-          network: 'sepolia',
-          fromAddress: '0xabc...',
-          toAddress: '0xdef...',
-          amount: '100',
-        },
-      ],
-      onlyFailed: false,
-    },
-    null,
-    2,
-  ),
-)
+const testSampleJson = ref('')
+const testBatchJson = ref('')
+const lastAutoTestSampleJson = ref('')
+const lastAutoTestBatchJson = ref('')
 const testSingleLoading = ref(false)
 const testBatchLoading = ref(false)
 const testError = ref('')
 const testResult = ref<unknown>(null)
 
-const isPriceThresholdRule = computed(() => form.type === 'PRICE_THRESHOLD')
-const isAmountRule = computed(() => form.type === 'AMOUNT')
+const isPriceRule = computed(() => form.type === 'PRICE_THRESHOLD')
 
 const typeOptions = computed<Array<{ label: string; value: AlertRuleType }>>(() => [
-  { label: alertRuleTypeLabels.value.ADDRESS, value: 'ADDRESS' },
-  { label: alertRuleTypeLabels.value.AMOUNT, value: 'AMOUNT' },
+  { label: alertRuleTypeLabels.value.EVENT, value: 'EVENT' },
   { label: alertRuleTypeLabels.value.PRICE_THRESHOLD, value: 'PRICE_THRESHOLD' },
-  { label: alertRuleTypeLabels.value.FREQUENCY, value: 'FREQUENCY' },
 ])
 
 const severityOptions = computed<Array<{ label: string; value: AlertRuleSeverity }>>(() => [
@@ -188,10 +131,8 @@ function handleEnabledModelChange(value: string) {
 }
 
 const typeHints: Record<AlertRuleType, string> = {
-  ADDRESS: 'rules.typeHintAddress',
-  AMOUNT: 'rules.typeHintAmount',
-  PRICE_THRESHOLD: 'rules.typeHintPriceThreshold',
-  FREQUENCY: 'rules.typeHintFrequency',
+  EVENT: 'rules.typeHintEvent',
+  PRICE_THRESHOLD: 'rules.typeHintPrice',
 }
 
 const helperTitle = computed(() =>
@@ -211,28 +152,34 @@ const {
   form,
   strict: strictValidation,
 })
-const { priceThresholdFields, amountFields, operatorOptions } = useRuleConditionSync({
+const {
+  priceThresholdFields,
+  operatorOptions,
+  eventOperatorOptions,
+  eventConditionRows,
+  addEventCondition,
+  removeEventCondition,
+} = useRuleConditionSync({
   form,
   parsedConditionPayload,
   parseError,
-  isPriceThresholdRule,
-  isAmountRule,
+  isPriceRule,
 })
 const { restoreDraftIfAny, clearDraft } = useRuleFormDraft({
   form,
   isEditMode,
 })
 
-const jsonLineCount = computed(() => form.conditionJson.split('\n').length)
+const jsonLineCount = computed(() => normalizeConditionJsonText(form.conditionJson).split('\n').length)
 const jsonStatusLabel = computed(() =>
   parseError.value ? t('rules.invalidJson') : t('rules.validJson'),
 )
 const currentModeLabel = computed(() =>
   isEditMode.value ? t('rules.editMode') : t('rules.createMode'),
 )
-const currentTypeLabel = computed(() => alertRuleTypeLabels.value[form.type])
+const currentTypeLabel = computed(() => alertRuleTypeLabels.value[form.type] || alertRuleTypeLabels.value.EVENT)
 const currentSeverityLabel = computed(() => alertSeverityLabels.value[form.severity])
-const currentTypeHint = computed(() => t(typeHints[form.type]))
+const currentTypeHint = computed(() => t(typeHints[form.type] || typeHints.EVENT))
 const summaryTitle = computed(() => form.name.trim() || t('rules.untitledRule'))
 const summaryStateLabel = computed(() => {
   if (parseError.value) {
@@ -304,6 +251,15 @@ const normalizedConditionJson = computed(() => {
 const payloadPreviewHint = computed(() =>
   isEditMode.value ? t('rules.updatePayloadPreviewHint') : t('rules.createPayloadPreviewHint'),
 )
+const eventFieldOptions = computed(() => [
+  { label: t('rules.eventFieldChain'), value: 'chain' },
+  { label: t('rules.eventFieldNetwork'), value: 'network' },
+  { label: t('rules.eventFieldTokenType'), value: 'token_type' },
+  { label: t('rules.eventFieldTokenContract'), value: 'token_contract' },
+  { label: t('rules.eventFieldSymbol'), value: 'symbol' },
+  { label: t('rules.eventFieldAmount'), value: 'amount' },
+  { label: t('rules.eventFieldStatus'), value: 'status' },
+])
 const requestMethodLabel = computed(() => (isEditMode.value ? 'PUT' : 'POST'))
 const isSaveDisabled = computed(
   () => hasBlockingIssue.value || saveLoading.value,
@@ -334,6 +290,156 @@ const isDirty = computed(
 
 function getTemplateString(type: AlertRuleType) {
   return JSON.stringify(conditionTemplates[type], null, 2)
+}
+
+function normalizeRuleType(type: unknown): AlertRuleType {
+  if (typeof type === 'string') {
+    const normalized = type.toUpperCase()
+    if (normalized === 'PRICE' || normalized === 'PRICE_THRESHOLD') return 'PRICE_THRESHOLD'
+  }
+  return 'EVENT'
+}
+
+function normalizeConditionJsonText(value: unknown): string {
+  if (typeof value === 'string') {
+    return value
+  }
+
+  if (value && typeof value === 'object') {
+    try {
+      return JSON.stringify(value, null, 2)
+    } catch {
+      return defaultTemplate
+    }
+  }
+
+  return defaultTemplate
+}
+
+function buildDefaultTestSinglePayload(type: AlertRuleType) {
+  if (type === 'PRICE_THRESHOLD') {
+    return JSON.stringify(
+      {
+        sample: {
+          currentPrice: '100000',
+        },
+      },
+      null,
+      2,
+    )
+  }
+
+  return JSON.stringify(
+    {
+      sample: {
+        chain: 'ETH',
+        network: 'mainnet',
+        tokenType: 'ETH',
+        symbol: 'ETH',
+        amount: '1000000000000000000',
+        status: 'CONFIRMED',
+        fromAddress: '0x1111111111111111111111111111111111111111',
+        toAddress: '0x2222222222222222222222222222222222222222',
+      },
+    },
+    null,
+    2,
+  )
+}
+
+function buildDefaultTestBatchPayload(type: AlertRuleType) {
+  if (type === 'PRICE_THRESHOLD') {
+    return JSON.stringify(
+      {
+        samples: [
+          { currentPrice: '90000' },
+          { currentPrice: '120000' },
+        ],
+        onlyFailed: false,
+      },
+      null,
+      2,
+    )
+  }
+
+  return JSON.stringify(
+    {
+      samples: [
+        {
+          chain: 'ETH',
+          network: 'mainnet',
+          tokenType: 'ETH',
+          symbol: 'ETH',
+          amount: '1000000000000000000',
+          status: 'CONFIRMED',
+          fromAddress: '0x1111111111111111111111111111111111111111',
+          toAddress: '0x2222222222222222222222222222222222222222',
+        },
+        {
+          chain: 'ETH',
+          network: 'mainnet',
+          tokenType: 'ERC20',
+          symbol: 'USDT',
+          amount: '1000000',
+          status: 'CONFIRMED',
+          fromAddress: '0x3333333333333333333333333333333333333333',
+          toAddress: '0x4444444444444444444444444444444444444444',
+        },
+      ],
+      onlyFailed: false,
+    },
+    null,
+    2,
+  )
+}
+
+function syncDefaultTestPayloads(type: AlertRuleType, force = false) {
+  const nextSingle = buildDefaultTestSinglePayload(type)
+  const nextBatch = buildDefaultTestBatchPayload(type)
+
+  if (force || !testSampleJson.value.trim() || testSampleJson.value === lastAutoTestSampleJson.value) {
+    testSampleJson.value = nextSingle
+  }
+
+  if (force || !testBatchJson.value.trim() || testBatchJson.value === lastAutoTestBatchJson.value) {
+    testBatchJson.value = nextBatch
+  }
+
+  lastAutoTestSampleJson.value = nextSingle
+  lastAutoTestBatchJson.value = nextBatch
+}
+
+function normalizeTemplateConditionPayload(
+  template: AlertRuleTemplate,
+  normalizedType: AlertRuleType,
+): AlertRuleConditionPayload {
+  const source = template.condition as Record<string, unknown>
+  const nestedCondition =
+    source &&
+    typeof source === 'object' &&
+    !Array.isArray(source) &&
+    source.condition &&
+    typeof source.condition === 'object' &&
+    !Array.isArray(source.condition)
+      ? (source.condition as Record<string, unknown>)
+      : source
+
+  const payloadType =
+    normalizedType === 'PRICE_THRESHOLD' ? 'PRICE' : 'EVENT'
+
+  const version =
+    source &&
+    typeof source.version === 'number' &&
+    Number.isInteger(source.version) &&
+    source.version > 0
+      ? source.version
+      : 1
+
+  return {
+    version,
+    type: payloadType,
+    condition: nestedCondition ?? {},
+  }
 }
 
 function syncTemplateType(type: AlertRuleType) {
@@ -564,13 +670,16 @@ function applyTemplateToForm(template: AlertRuleTemplate) {
     return
   }
 
+  const normalizedType = normalizeRuleType(template.type)
+  const normalizedPayload = normalizeTemplateConditionPayload(template, normalizedType)
+
   form.name = template.name
-  form.type = template.type
+  form.type = normalizedType
   form.severity = template.severity
   form.enabled = template.enabled
-  form.conditionJson = JSON.stringify(template.condition, null, 2)
+  form.conditionJson = JSON.stringify(normalizedPayload, null, 2)
 
-  syncTemplateType(template.type)
+  syncTemplateType(normalizedType)
   templateMessage.value = ''
   templateAppliedMessage.value = true
 }
@@ -588,12 +697,13 @@ function fillFormFromRule() {
     const restored = restoreDraftIfAny()
     if (!restored) {
       form.name = ''
-      form.type = 'ADDRESS'
+      form.type = 'EVENT'
       form.severity = 'MEDIUM'
       form.enabled = true
-      form.conditionJson = getTemplateString('ADDRESS')
-      syncTemplateType('ADDRESS')
+      form.conditionJson = getTemplateString('EVENT')
+      syncTemplateType('EVENT')
     } else {
+      form.type = normalizeRuleType(form.type)
       syncTemplateType(form.type)
     }
 
@@ -610,18 +720,23 @@ function fillFormFromRule() {
   }
 
   form.name = selectedRule.value.name
-  form.type = selectedRule.value.type
+  form.type = normalizeRuleType(selectedRule.value.type)
   form.severity = selectedRule.value.severity
   form.enabled = selectedRule.value.enabled
 
+  const ruleSource = selectedRule.value as unknown as {
+    conditionJson?: unknown
+    condition?: unknown
+  }
+  const conditionSource = ruleSource.conditionJson ?? ruleSource.condition ?? defaultTemplate
+
   try {
-    form.conditionJson = JSON.stringify(JSON.parse(selectedRule.value.conditionJson), null, 2)
+    form.conditionJson = JSON.stringify(JSON.parse(normalizeConditionJsonText(conditionSource)), null, 2)
   } catch {
-    form.conditionJson =
-      selectedRule.value.conditionJson || getTemplateString(selectedRule.value.type)
+    form.conditionJson = normalizeConditionJsonText(conditionSource) || getTemplateString(form.type)
   }
 
-  syncTemplateType(selectedRule.value.type)
+  syncTemplateType(form.type)
   initialSnapshot.value = JSON.stringify({
     name: form.name.trim(),
     type: form.type,
@@ -671,6 +786,14 @@ watch(
   },
 )
 
+watch(
+  () => form.type,
+  (nextType) => {
+    syncDefaultTestPayloads(nextType)
+  },
+  { immediate: true },
+)
+
 onBeforeRouteLeave(() => {
   if (!isDirty.value || saveLoading.value || hasSubmitted.value) {
     return true
@@ -695,12 +818,24 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="space-y-6">
-    <PageHeader :title="helperTitle" :description="helperDescription" />
-
-    <AppAlert class="border-border/80 bg-surface/88 shadow-[0_10px_24px_rgba(15,23,42,0.04)]">
-      {{ t('rules.formReady') }}
-    </AppAlert>
+  <form id="rule-editor-form" class="space-y-4 pb-4" @submit.prevent="handleSave">
+    <AppCard class="overflow-hidden border-border/80 bg-surface/92 shadow-[0_12px_28px_rgba(15,23,42,0.06)]">
+      <div class="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+        <div class="min-w-0">
+          <p class="text-[11px] font-semibold uppercase tracking-[0.22em] text-primary/80">{{ t('rules.composerEyebrow') }}</p>
+          <h2 class="mt-2 truncate text-xl font-semibold tracking-[-0.02em] text-text">{{ helperTitle }}</h2>
+          <p class="mt-2 text-sm leading-6 text-muted">{{ helperDescription }}</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <AppButton type="button" variant="secondary" @click="handleCancel">
+            {{ t('common.cancel') }}
+          </AppButton>
+          <AppButton type="submit" :disabled="isSaveDisabled">
+            {{ saveButtonLabel }}
+          </AppButton>
+        </div>
+      </div>
+    </AppCard>
 
     <AppAlert v-if="saveError" class="border-danger/20 bg-danger/8 text-danger shadow-none">
       {{ saveError }}
@@ -712,7 +847,7 @@ onBeforeUnmount(() => {
       </p>
     </div>
 
-    <AppCard class="sticky top-4 z-[5] overflow-hidden border-border/80 bg-surface/92 shadow-[0_18px_40px_rgba(15,23,42,0.08)] backdrop-blur">
+    <AppCard class="overflow-hidden border-border/80 bg-surface/92 shadow-[0_14px_30px_rgba(15,23,42,0.07)]">
       <div class="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
         <div class="min-w-0">
           <p class="text-[11px] font-semibold uppercase tracking-[0.22em] text-primary/80">{{ t('rules.composerEyebrow') }}</p>
@@ -725,14 +860,6 @@ onBeforeUnmount(() => {
           </div>
         </div>
 
-        <div class="flex flex-wrap items-center gap-3">
-          <AppButton variant="secondary" @click="handleCancel">
-            {{ t('common.cancel') }}
-          </AppButton>
-          <AppButton :disabled="isSaveDisabled" @click="handleSave">
-            {{ saveButtonLabel }}
-          </AppButton>
-        </div>
       </div>
     </AppCard>
 
@@ -757,12 +884,15 @@ onBeforeUnmount(() => {
         :parse-error="parseError"
         :json-status-label="jsonStatusLabel"
         :json-line-count="jsonLineCount"
-        :is-price-threshold-rule="isPriceThresholdRule"
-        :is-amount-rule="isAmountRule"
+        :is-price-rule="isPriceRule"
         :price-threshold-fields="priceThresholdFields"
-        :amount-fields="amountFields"
         :operator-options="operatorOptions"
+        :event-condition-rows="eventConditionRows"
+        :event-field-options="eventFieldOptions"
+        :event-operator-options="eventOperatorOptions"
         :normalized-condition-json="normalizedConditionJson"
+        :add-event-condition="addEventCondition"
+        :remove-event-condition="removeEventCondition"
         @format="formatConditionJson"
         @reset="resetConditionTemplate"
       />
@@ -812,7 +942,7 @@ onBeforeUnmount(() => {
                 class="w-full rounded-[1rem] border border-border/80 bg-surface-muted/72 px-4 py-3 font-mono text-xs text-text"
               />
               <div class="mt-3 flex justify-end">
-                <AppButton :disabled="testSingleLoading || testBatchLoading" @click="handleTestMatchSingle">
+                <AppButton type="button" :disabled="testSingleLoading || testBatchLoading" @click="handleTestMatchSingle">
                   {{ testSingleButtonLabel }}
                 </AppButton>
               </div>
@@ -825,7 +955,7 @@ onBeforeUnmount(() => {
                 class="w-full rounded-[1rem] border border-border/80 bg-surface-muted/72 px-4 py-3 font-mono text-xs text-text"
               />
               <div class="mt-3 flex justify-end">
-                <AppButton variant="secondary" :disabled="testSingleLoading || testBatchLoading" @click="handleTestMatchBatch">
+                <AppButton type="button" variant="secondary" :disabled="testSingleLoading || testBatchLoading" @click="handleTestMatchBatch">
                   {{ testBatchButtonLabel }}
                 </AppButton>
               </div>
@@ -855,6 +985,5 @@ onBeforeUnmount(() => {
         @create-from-template="handleCreateFromTemplate"
       />
     </div>
-  </div>
+  </form>
 </template>
-
