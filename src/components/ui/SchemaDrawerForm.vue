@@ -10,6 +10,8 @@ type SchemaDrawerField = {
   min?: number
   step?: number
   span?: 1 | 2
+  options?: Array<{ label: string; value: string | number }>
+  disabled?: boolean
 }
 
 const props = withDefaults(
@@ -19,6 +21,7 @@ const props = withDefaults(
     subtitle?: string
     fields: SchemaDrawerField[]
     formValue: Record<string, unknown>
+    fieldErrors?: Record<string, string>
     enabledOptions: Array<{ label: string; value: string | number }>
     submitting?: boolean
     submitLabel: string
@@ -96,21 +99,29 @@ function onTextChange(key: string, value: string) {
             :key="field.key"
             :class="field.span === 2 ? 'md:col-span-2' : ''"
           >
+            <label class="mb-1.5 block text-[10px] font-semibold uppercase tracking-wider text-muted/80">
+              {{ field.placeholder }}
+            </label>
             <AppInput
-              v-if="field.type === 'text' || field.type === 'number'"
+              v-if="(field.type === 'text' || field.type === 'number') && !field.options"
               :model-value="String(formValue[field.key] ?? '')"
               :type="field.type"
               :min="field.type === 'number' ? field.min : undefined"
               :step="field.type === 'number' ? field.step : undefined"
-              :placeholder="field.placeholder"
+              :disabled="field.disabled"
+              placeholder=""
               @update:model-value="onTextChange(field.key, $event)"
             />
             <AppSelect
               v-else
-              :model-value="toSelectValue(formValue[field.key])"
-              :options="enabledOptions"
-              @update:model-value="onBooleanChange(field.key, $event)"
+              :model-value="field.type === 'boolean' ? toSelectValue(formValue[field.key]) : String(formValue[field.key] ?? '')"
+              :options="field.options || enabledOptions"
+              :disabled="field.disabled"
+              @update:model-value="field.type === 'boolean' ? onBooleanChange(field.key, $event) : onTextChange(field.key, $event)"
             />
+            <p v-if="fieldErrors?.[field.key]" class="mt-1 text-xs text-rose-500">
+              {{ fieldErrors[field.key] }}
+            </p>
           </div>
         </div>
 
