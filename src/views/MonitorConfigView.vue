@@ -3,9 +3,11 @@ import { computed, ref } from 'vue'
 import { AppCard } from '../components/ui'
 import {
   addressDrawerSchemaConfig,
+  addressScopeDrawerSchemaConfig,
   chainDrawerSchemaConfig,
   priceProviderDrawerSchemaConfig,
   pricePullTargetDrawerSchemaConfig,
+  scopeTokenDrawerSchemaConfig,
   tokenDrawerSchemaConfig,
 } from '../config/monitorConfigDrawerSchemas'
 import AddressTabPanel from '../components/monitor-config/AddressTabPanel.vue'
@@ -18,6 +20,9 @@ import { useMonitorConfigPage } from '../composables/useMonitorConfigPage'
 const {
   t,
   loadingAddresses,
+  loadingAddressHoldings,
+  loadingAddressScopes,
+  loadingScopeTokens,
   loadingTokens,
   loadingChains,
   loadingPricePullTargets,
@@ -26,12 +31,19 @@ const {
   pricePullTargetActionKey,
   priceProviderConfigActionKey,
   creatingAddress,
+  creatingAddressScope,
+  creatingScopeToken,
   creatingToken,
   creatingChain,
   creatingPricePullTarget,
   creatingPriceProviderConfig,
   addressErrorMessage,
+  addressHoldingErrorMessage,
   addressSuccessMessage,
+  addressScopeErrorMessage,
+  addressScopeSuccessMessage,
+  scopeTokenErrorMessage,
+  scopeTokenSuccessMessage,
   tokenErrorMessage,
   tokenSuccessMessage,
   chainErrorMessage,
@@ -41,15 +53,24 @@ const {
   priceProviderConfigErrorMessage,
   priceProviderConfigSuccessMessage,
   addresses,
+  addressScopes,
+  scopeTokens,
   tokens,
   pricePullTargets,
   priceProviderConfigs,
   latestCreatedAddress,
+  latestCreatedAddressScope,
+  latestCreatedScopeToken,
   latestCreatedToken,
   latestCreatedChain,
+  editingAddressId,
+  editingAddressScopeId,
+  editingScopeTokenId,
   editingPricePullTargetId,
   editingPriceProviderConfigId,
   addressForm,
+  addressScopeForm,
+  scopeTokenForm,
   tokenForm,
   chainForm,
   pricePullTargetForm,
@@ -64,17 +85,32 @@ const {
   enabledFilterOptions,
   cancelRequestsForTabSwitch,
   fetchAddresses,
+  fetchAddressHoldings,
+  formatAddressHoldingBalance,
+  formatAddressHoldingUpdatedAt,
+  formatTokenHoldingBalance,
+  formatTokenHoldingUpdatedAt,
+  fetchAddressScopes,
+  fetchScopeTokens,
   fetchTokens,
   fetchPricePullTargets,
   fetchPriceProviderConfigs,
   applyChainFilter,
   resetChainFilter,
   submitAddress,
+  submitAddressScope,
+  submitScopeToken,
   submitToken,
   fetchChains,
   submitChain,
   submitPricePullTarget,
   submitPriceProviderConfig,
+  openAddressCreateDrawer,
+  openAddressScopeCreateDrawer,
+  openScopeTokenCreateDrawer,
+  closeAddressDrawer,
+  closeAddressScopeDrawer,
+  closeScopeTokenDrawer,
   startEditPricePullTarget,
   cancelEditPricePullTarget,
   startEditPriceProviderConfig,
@@ -84,6 +120,15 @@ const {
   removePricePullTarget,
   togglePriceProviderConfigEnabled,
   removePriceProviderConfig,
+  openAddressEditDrawer,
+  openAddressScopeEditDrawer,
+  openScopeTokenEditDrawer,
+  removeMonitorAddress,
+  removeAddressScope,
+  removeScopeToken,
+  addressDrawerOpen,
+  addressScopeDrawerOpen,
+  scopeTokenDrawerOpen,
 } = useMonitorConfigPage()
 
 type MonitorConfigTabKey = 'address' | 'token' | 'price' | 'provider' | 'chain'
@@ -98,6 +143,12 @@ const tabItems = computed(() => [
 ])
 const addressDrawerSchema = computed(() =>
   addressDrawerSchemaConfig.map((field) => ({ ...field, placeholder: t(field.placeholderKey) })),
+)
+const addressScopeDrawerSchema = computed(() =>
+  addressScopeDrawerSchemaConfig.map((field) => ({ ...field, placeholder: t(field.placeholderKey) })),
+)
+const scopeTokenDrawerSchema = computed(() =>
+  scopeTokenDrawerSchemaConfig.map((field) => ({ ...field, placeholder: t(field.placeholderKey) })),
 )
 const tokenDrawerSchema = computed(() =>
   tokenDrawerSchemaConfig.map((field) => ({ ...field, placeholder: t(field.placeholderKey) })),
@@ -124,7 +175,6 @@ function getTabButtonClass(key: MonitorConfigTabKey) {
 }
 
 const priceDrawerOpen = ref(false)
-const addressDrawerOpen = ref(false)
 const tokenDrawerOpen = ref(false)
 const chainDrawerOpen = ref(false)
 const priceProviderDrawerOpen = ref(false)
@@ -173,18 +223,24 @@ async function submitPriceProviderDrawer() {
   }
 }
 
-function openAddressCreateDrawer() {
-  addressDrawerOpen.value = true
-}
-
-function closeAddressDrawer() {
-  addressDrawerOpen.value = false
-}
-
 async function submitAddressDrawer() {
   await submitAddress()
   if (!addressErrorMessage.value) {
-    addressDrawerOpen.value = false
+    closeAddressDrawer()
+  }
+}
+
+async function submitAddressScopeDrawer() {
+  await submitAddressScope()
+  if (!addressScopeErrorMessage.value) {
+    closeAddressScopeDrawer()
+  }
+}
+
+async function submitScopeTokenDrawer() {
+  await submitScopeToken()
+  if (!scopeTokenErrorMessage.value) {
+    closeScopeTokenDrawer()
   }
 }
 
@@ -226,6 +282,14 @@ function onAddressFieldChange(payload: { key: string; value: string | boolean })
   ;(addressForm.value as Record<string, unknown>)[payload.key] = payload.value
 }
 
+function onAddressScopeFieldChange(payload: { key: string; value: string | boolean }) {
+  ;(addressScopeForm.value as Record<string, unknown>)[payload.key] = payload.value
+}
+
+function onScopeTokenFieldChange(payload: { key: string; value: string | boolean }) {
+  ;(scopeTokenForm.value as Record<string, unknown>)[payload.key] = payload.value
+}
+
 function onTokenFieldChange(payload: { key: string; value: string | boolean }) {
   ;(tokenForm.value as Record<string, unknown>)[payload.key] = payload.value
 }
@@ -247,21 +311,65 @@ const addressPanelModel = computed(() => ({
   addressFilters: addressFilters.value,
   enabledFilterOptions: enabledFilterOptions.value,
   loadingAddresses: loadingAddresses.value,
+  loadingAddressHoldings: loadingAddressHoldings.value,
   fetchAddresses,
+  fetchAddressHoldings,
   openAddressCreateDrawer,
   addressErrorMessage: addressErrorMessage.value,
+  addressHoldingErrorMessage: addressHoldingErrorMessage.value,
   addressSuccessMessage: addressSuccessMessage.value,
   addresses: addresses.value,
+  addressScopes: addressScopes.value,
+  scopeTokens: scopeTokens.value,
+  loadingAddressScopes: loadingAddressScopes.value,
+  loadingScopeTokens: loadingScopeTokens.value,
+  addressScopeErrorMessage: addressScopeErrorMessage.value,
+  addressScopeSuccessMessage: addressScopeSuccessMessage.value,
+  scopeTokenErrorMessage: scopeTokenErrorMessage.value,
+  scopeTokenSuccessMessage: scopeTokenSuccessMessage.value,
+  formatAddressHoldingBalance,
+  formatAddressHoldingUpdatedAt,
+  formatTokenHoldingBalance,
+  formatTokenHoldingUpdatedAt,
+  fetchAddressScopes,
+  fetchScopeTokens,
+  openAddressScopeCreateDrawer,
+  openScopeTokenCreateDrawer,
   getEnabledText,
   addressDrawerOpen: addressDrawerOpen.value,
   closeAddressDrawer,
   addressDrawerSchema: addressDrawerSchema.value,
   addressForm: addressForm.value,
+  addressScopeForm: addressScopeForm.value,
+  scopeTokenForm: scopeTokenForm.value,
   enabledOptions: enabledOptions.value,
   creatingAddress: creatingAddress.value,
+  creatingAddressScope: creatingAddressScope.value,
+  creatingScopeToken: creatingScopeToken.value,
   submitAddressDrawer,
+  submitAddressScopeDrawer,
+  submitScopeTokenDrawer,
   latestCreatedAddress: latestCreatedAddress.value,
+  latestCreatedAddressScope: latestCreatedAddressScope.value,
+  latestCreatedScopeToken: latestCreatedScopeToken.value,
+  editingAddressId: editingAddressId.value,
+  editingAddressScopeId: editingAddressScopeId.value,
+  editingScopeTokenId: editingScopeTokenId.value,
+  addressScopeDrawerOpen: addressScopeDrawerOpen.value,
+  scopeTokenDrawerOpen: scopeTokenDrawerOpen.value,
+  closeAddressScopeDrawer,
+  closeScopeTokenDrawer,
+  addressScopeDrawerSchema: addressScopeDrawerSchema.value,
+  scopeTokenDrawerSchema: scopeTokenDrawerSchema.value,
   onAddressFieldChange,
+  onAddressScopeFieldChange,
+  onScopeTokenFieldChange,
+  openAddressEditDrawer,
+  openAddressScopeEditDrawer,
+  openScopeTokenEditDrawer,
+  removeMonitorAddress,
+  removeAddressScope,
+  removeScopeToken,
 }))
 
 const tokenPanelModel = computed(() => ({
@@ -375,7 +483,7 @@ const providerPanelModel = computed(() => ({
       </div>
     </AppCard>
 
-    <nav class="ui-pill-nav mx-auto flex max-w-2xl justify-center">
+    <nav class="ui-pill-nav mx-auto flex max-w-5xl flex-wrap justify-center">
       <button
         v-for="item in tabItems"
         :key="item.key"

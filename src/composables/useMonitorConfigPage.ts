@@ -2,14 +2,19 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import {
+  createAddressScope,
   createChain,
   createMonitorAddress,
   createMonitorToken,
   createPricePullTarget,
   createPriceProviderConfig,
+  createScopeToken,
+  deleteAddressScope,
   deleteChain,
+  deleteMonitorAddress,
   deletePricePullTarget,
   deletePriceProviderConfig,
+  deleteScopeToken,
   disableChain,
   disablePriceProviderConfig,
   enableChain,
@@ -17,27 +22,41 @@ import {
   executeApi,
   getChainDetail,
   getChains,
-  getMonitorAddresses,
+  getHoldings,
+  getMonitorTree,
   getMonitorTokens,
   getPricePullTargets,
   getPriceProviderConfigs,
-  searchMonitorAddresses,
+  updateAddressScope,
+  updateMonitorAddress,
   updatePricePullTarget,
   updatePriceProviderConfig,
+  updateScopeToken,
 } from '../api'
 
 import type {
+  AddressScope,
   ChainConfig,
+  HoldingSnapshot,
   MonitorAddress,
+  MonitorTreeAddressNode,
   MonitorToken,
   PriceProviderConfig,
   PricePullTarget,
+  ScopeToken,
 } from '../types'
+import { formatDateTime } from '../utils/formatters'
 
 export function useMonitorConfigPage() {
-  const { t } = useI18n()
+  const { t, locale } = useI18n()
+  const HOLDINGS_POLL_INTERVAL_MS = 45_000
+  const HOLDINGS_API_LIMIT = 200
+  const MONITOR_TREE_LIMIT = 200
 
   const loadingAddresses = ref(false)
+  const loadingAddressHoldings = ref(false)
+  const loadingAddressScopes = ref(false)
+  const loadingScopeTokens = ref(false)
   const loadingTokens = ref(false)
   const loadingChains = ref(false)
   const loadingPricePullTargets = ref(false)
@@ -48,13 +67,20 @@ export function useMonitorConfigPage() {
   const priceProviderConfigActionKey = ref('')
 
   const creatingAddress = ref(false)
+  const creatingAddressScope = ref(false)
+  const creatingScopeToken = ref(false)
   const creatingToken = ref(false)
   const creatingChain = ref(false)
   const creatingPricePullTarget = ref(false)
   const creatingPriceProviderConfig = ref(false)
 
   const addressErrorMessage = ref('')
+  const addressHoldingErrorMessage = ref('')
   const addressSuccessMessage = ref('')
+  const addressScopeErrorMessage = ref('')
+  const addressScopeSuccessMessage = ref('')
+  const scopeTokenErrorMessage = ref('')
+  const scopeTokenSuccessMessage = ref('')
   const tokenErrorMessage = ref('')
   const tokenSuccessMessage = ref('')
   const chainErrorMessage = ref('')
@@ -65,39 +91,55 @@ export function useMonitorConfigPage() {
   const priceProviderConfigSuccessMessage = ref('')
 
   const addresses = ref<MonitorAddress[]>([])
+  const addressScopes = ref<AddressScope[]>([])
+  const scopeTokens = ref<ScopeToken[]>([])
   const tokens = ref<MonitorToken[]>([])
   const chains = ref<ChainConfig[]>([])
+  const holdingsByAddressKey = ref<Record<string, HoldingSnapshot>>({})
+  const holdingsByAddressTokenKey = ref<Record<string, HoldingSnapshot>>({})
   const selectedChain = ref<ChainConfig | null>(null)
   const pricePullTargets = ref<PricePullTarget[]>([])
   const priceProviderConfigs = ref<PriceProviderConfig[]>([])
   const selectedChainKey = ref('')
   const editingPricePullTargetId = ref<number | null>(null)
   const editingPriceProviderConfigId = ref<number | null>(null)
+  const editingAddressId = ref<number | null>(null)
+  const editingAddressScopeId = ref<number | null>(null)
+  const editingScopeTokenId = ref<number | null>(null)
+
+  const addressDrawerOpen = ref(false)
+  const addressScopeDrawerOpen = ref(false)
+  const scopeTokenDrawerOpen = ref(false)
   const addressRequestController = ref<AbortController | null>(null)
+  const holdingsRequestController = ref<AbortController | null>(null)
+  const holdingsPollTimer = ref<ReturnType<typeof window.setInterval> | null>(null)
+  const addressScopeRequestController = ref<AbortController | null>(null)
+  const scopeTokenRequestController = ref<AbortController | null>(null)
   const tokenRequestController = ref<AbortController | null>(null)
   const chainRequestController = ref<AbortController | null>(null)
   const priceTargetRequestController = ref<AbortController | null>(null)
   const priceProviderRequestController = ref<AbortController | null>(null)
 
-  const addressCache = new Map<string, MonitorAddress[]>()
   const tokenCache = new Map<string, MonitorToken[]>()
+  const monitorTreeCache = new Map<string, MonitorTreeAddressNode[]>()
   const chainCache = new Map<string, ChainConfig[]>()
   const priceTargetCache = new Map<string, PricePullTarget[]>()
   const priceProviderCache = new Map<string, PriceProviderConfig[]>()
-  const addressInFlight = new Map<string, Promise<MonitorAddress[]>>()
+  const monitorTreeInFlight = new Map<string, Promise<MonitorTreeAddressNode[]>>()
   const tokenInFlight = new Map<string, Promise<MonitorToken[]>>()
   const chainInFlight = new Map<string, Promise<ChainConfig[]>>()
   const priceTargetInFlight = new Map<string, Promise<PricePullTarget[]>>()
   const priceProviderInFlight = new Map<string, Promise<PriceProviderConfig[]>>()
 
   const latestCreatedAddress = ref<MonitorAddress | null>(null)
+  const latestCreatedAddressScope = ref<AddressScope | null>(null)
+  const latestCreatedScopeToken = ref<ScopeToken | null>(null)
   const latestCreatedToken = ref<MonitorToken | null>(null)
   const latestCreatedChain = ref<ChainConfig | null>(null)
   const latestCreatedPricePullTarget = ref<PricePullTarget | null>(null)
   const latestCreatedPriceProviderConfig = ref<PriceProviderConfig | null>(null)
 
   const addressForm = ref({
-    chain: 'ETH',
     address: '',
     tag: '',
     enabled: true,
@@ -106,6 +148,19 @@ export function useMonitorConfigPage() {
     chain: 'ETH',
     tokenContract: '',
     symbol: '',
+    enabled: true,
+  })
+  const addressScopeForm = ref({
+    monitorAddressId: '',
+    chain: 'ETH',
+    network: 'mainnet',
+    enabled: true,
+  })
+  const scopeTokenForm = ref({
+    monitorScopeId: '',
+    tokenContract: 'NATIVE',
+    symbol: 'ETH',
+    decimals: '18',
     enabled: true,
   })
   const chainForm = ref({
@@ -133,15 +188,44 @@ export function useMonitorConfigPage() {
     timeoutMs: '1500',
   })
 
+  const batchAddressForm = ref({
+    address: '',
+    tag: '',
+    enabled: true,
+    scopes: [] as Array<{
+      chain: string
+      network: string
+      enabled: boolean
+      tokens: Array<{
+        tokenContract: string
+        symbol: string
+        decimals: string
+        enabled: boolean
+      }>
+    }>,
+  })
+
   const addressFilters = ref({
     q: '',
-    chain: '',
     enabled: '',
     limit: '50',
   })
   const tokenFilters = ref({
     q: '',
     chain: '',
+    enabled: '',
+    limit: '50',
+  })
+  const addressScopeFilters = ref({
+    monitorAddressId: '',
+    chain: '',
+    network: '',
+    enabled: '',
+    limit: '50',
+  })
+  const scopeTokenFilters = ref({
+    monitorScopeId: '',
+    q: '',
     enabled: '',
     limit: '50',
   })
@@ -173,6 +257,24 @@ export function useMonitorConfigPage() {
     { label: t('monitorConfig.allStatus'), value: '' },
     ...enabledOptions.value,
   ])
+
+  const addressOptions = computed(() =>
+    addresses.value.map((a) => ({
+      label: `[ID: ${a.id}] ${a.tag} (${a.address.slice(0, 6)}...${a.address.slice(-4)})`,
+      value: String(a.id),
+    })),
+  )
+
+  const addressScopeOptions = computed(() =>
+    addressScopes.value.map((s) => {
+      const parentAddr = addresses.value.find((a) => a.id === s.monitorAddressId)
+      const tag = parentAddr?.tag || `Address#${s.monitorAddressId}`
+      return {
+        label: `[ID: ${s.id}] ${s.chain}/${s.network} (${tag})`,
+        value: String(s.id),
+      }
+    }),
+  )
 
   const selectedChainOptions = computed(() =>
     chains.value.map((item) => ({
@@ -217,6 +319,21 @@ export function useMonitorConfigPage() {
     addressRequestController.value = null
   }
 
+  function cancelHoldingsRequest() {
+    holdingsRequestController.value?.abort()
+    holdingsRequestController.value = null
+  }
+
+  function cancelAddressScopeRequest() {
+    addressScopeRequestController.value?.abort()
+    addressScopeRequestController.value = null
+  }
+
+  function cancelScopeTokenRequest() {
+    scopeTokenRequestController.value?.abort()
+    scopeTokenRequestController.value = null
+  }
+
   function cancelTokenRequest() {
     tokenRequestController.value?.abort()
     tokenRequestController.value = null
@@ -237,8 +354,12 @@ export function useMonitorConfigPage() {
     priceProviderRequestController.value = null
   }
 
-  function cancelRequestsForTabSwitch(activeTab: 'address' | 'token' | 'price' | 'provider' | 'chain') {
+  function cancelRequestsForTabSwitch(
+    activeTab: 'address' | 'scope' | 'scopeToken' | 'token' | 'price' | 'provider' | 'chain',
+  ) {
     if (activeTab !== 'address') cancelAddressRequest()
+    if (activeTab !== 'scope') cancelAddressScopeRequest()
+    if (activeTab !== 'scopeToken') cancelScopeTokenRequest()
     if (activeTab !== 'token') cancelTokenRequest()
     if (activeTab !== 'price') cancelPriceTargetRequest()
     if (activeTab !== 'provider') cancelPriceProviderRequest()
@@ -268,72 +389,343 @@ export function useMonitorConfigPage() {
     }
   }
 
-  async function fetchAddresses(useSearchEndpoint = false) {
-    const q = addressFilters.value.q.trim() || undefined
-    const chain = addressFilters.value.chain.trim() || undefined
-    const enabled = addressFilters.value.enabled === '' ? undefined : addressFilters.value.enabled === 'true'
-    const limit = Number.parseInt(addressFilters.value.limit, 10) || 50
-    const queryKey = toCacheKey({ endpoint: useSearchEndpoint ? 'search' : 'list', q, chain, enabled, limit })
-    const cached = addressCache.get(queryKey)
-    if (cached) {
-      addresses.value = cached
+  function toHoldingKey(chain: string, address: string) {
+    return `${chain.trim().toUpperCase()}::${address.trim().toLowerCase()}`
+  }
+
+  function toHoldingTokenKey(chain: string, address: string, tokenContract: string) {
+    return `${toHoldingKey(chain, address)}::${tokenContract.trim().toUpperCase()}`
+  }
+
+  function normalizeAddress(value: string) {
+    return value.trim().toLowerCase()
+  }
+
+  function applyAddressFilters(data: MonitorAddress[]) {
+    const q = addressFilters.value.q.trim().toLowerCase()
+    const enabled =
+      addressFilters.value.enabled === ''
+        ? null
+        : addressFilters.value.enabled === 'true'
+    const limit = Math.max(1, Number.parseInt(addressFilters.value.limit, 10) || 50)
+
+    return data
+      .filter((item) => {
+        const qMatched =
+          !q ||
+          item.address.toLowerCase().includes(q) ||
+          item.tag.toLowerCase().includes(q)
+        const enabledMatched = enabled === null || item.enabled === enabled
+        return qMatched && enabledMatched
+      })
+      .slice(0, limit)
+  }
+
+  function applyMonitorTreeRows(rows: MonitorTreeAddressNode[]) {
+    const nextAddresses: MonitorAddress[] = []
+    const nextScopes: AddressScope[] = []
+    const nextScopeTokens: ScopeToken[] = []
+
+    for (const addressNode of rows) {
+      const firstScopeChain = addressNode.scopes[0]?.chain || 'GLOBAL'
+      nextAddresses.push({
+        id: addressNode.id,
+        chain: firstScopeChain,
+        address: normalizeAddress(addressNode.address),
+        tag: addressNode.tag || '',
+        enabled: Boolean(addressNode.enabled),
+      })
+
+      for (const scope of addressNode.scopes || []) {
+        nextScopes.push({
+          id: scope.id,
+          monitorAddressId: addressNode.id,
+          chain: scope.chain,
+          network: scope.network,
+          enabled: Boolean(scope.enabled),
+        })
+
+        for (const token of scope.tokens || []) {
+          nextScopeTokens.push({
+            id: token.id,
+            monitorScopeId: scope.id,
+            tokenContract: token.tokenContract,
+            symbol: token.symbol,
+            decimals: token.decimals,
+            enabled: Boolean(token.enabled),
+          })
+        }
+      }
+    }
+
+    addresses.value = applyAddressFilters(nextAddresses)
+    addressScopes.value = nextScopes
+    scopeTokens.value = nextScopeTokens
+  }
+
+  async function fetchMonitorTree(options?: {
+    loadingTarget?: 'address' | 'scope' | 'scopeToken'
+  }) {
+    const enabledOnly = addressFilters.value.enabled === 'true'
+    const limit = Math.min(500, Math.max(1, Number.parseInt(addressFilters.value.limit, 10) || MONITOR_TREE_LIMIT))
+    const queryKey = toCacheKey({ enabledOnly, limit })
+
+    if (options?.loadingTarget === 'address') loadingAddresses.value = true
+    if (options?.loadingTarget === 'scope') loadingAddressScopes.value = true
+    if (options?.loadingTarget === 'scopeToken') loadingScopeTokens.value = true
+
+    const controller = new AbortController()
+    if (options?.loadingTarget === 'address') {
+      cancelAddressRequest()
+      addressRequestController.value = controller
       addressErrorMessage.value = ''
+    }
+    if (options?.loadingTarget === 'scope') {
+      cancelAddressScopeRequest()
+      addressScopeRequestController.value = controller
+      addressScopeErrorMessage.value = ''
+    }
+    if (options?.loadingTarget === 'scopeToken') {
+      cancelScopeTokenRequest()
+      scopeTokenRequestController.value = controller
+      scopeTokenErrorMessage.value = ''
+    }
+
+    const cached = monitorTreeCache.get(queryKey)
+    if (cached) {
+      applyMonitorTreeRows(cached)
+      if (options?.loadingTarget === 'address') void fetchAddressHoldings({ silent: true })
+      if (options?.loadingTarget === 'address') loadingAddresses.value = false
+      if (options?.loadingTarget === 'scope') loadingAddressScopes.value = false
+      if (options?.loadingTarget === 'scopeToken') loadingScopeTokens.value = false
       return
     }
 
-    loadingAddresses.value = true
-    addressErrorMessage.value = ''
-    cancelAddressRequest()
-    const controller = new AbortController()
-    addressRequestController.value = controller
-
     await executeApi({
       request: async () => {
-        const existing = addressInFlight.get(queryKey)
+        const existing = monitorTreeInFlight.get(queryKey)
         if (existing) {
           return existing
         }
-        const requestPromise = (
-          useSearchEndpoint
-            ? searchMonitorAddresses(
-                {
-                  q,
-                  chain,
-                  limit,
-                  enabledOnly: enabled === true ? true : undefined,
-                },
-                { signal: controller.signal },
-              )
-            : getMonitorAddresses(
-                {
-                  q,
-                  chain,
-                  enabled,
-                  limit,
-                },
-                { signal: controller.signal },
-              )
+        const requestPromise = getMonitorTree(
+          {
+            enabledOnly,
+            limit,
+          },
+          { signal: controller.signal },
         ).finally(() => {
-          addressInFlight.delete(queryKey)
+          monitorTreeInFlight.delete(queryKey)
         })
-        addressInFlight.set(queryKey, requestPromise)
+        monitorTreeInFlight.set(queryKey, requestPromise)
         return requestPromise
       },
-      fallbackMessage: t('monitorConfig.addressLoadFailed'),
-      onSuccess: (data) => {
-        setCache(addressCache, queryKey, data)
-        addresses.value = data
+      fallbackMessage:
+        options?.loadingTarget === 'scope'
+          ? t('monitorConfig.scopeLoadFailed')
+          : options?.loadingTarget === 'scopeToken'
+            ? t('monitorConfig.scopeTokenLoadFailed')
+            : t('monitorConfig.addressLoadFailed'),
+      onSuccess: (rows) => {
+        setCache(monitorTreeCache, queryKey, rows)
+        applyMonitorTreeRows(rows)
+        if (options?.loadingTarget === 'address') {
+          void fetchAddressHoldings({ silent: true })
+        }
       },
       onError: (message) => {
+        if (options?.loadingTarget === 'scope') {
+          addressScopeErrorMessage.value = message
+          return
+        }
+        if (options?.loadingTarget === 'scopeToken') {
+          scopeTokenErrorMessage.value = message
+          return
+        }
         addressErrorMessage.value = message
       },
       onFinally: () => {
-        if (addressRequestController.value === controller) {
+        if (options?.loadingTarget === 'address' && addressRequestController.value === controller) {
           addressRequestController.value = null
           loadingAddresses.value = false
         }
+        if (options?.loadingTarget === 'scope' && addressScopeRequestController.value === controller) {
+          addressScopeRequestController.value = null
+          loadingAddressScopes.value = false
+        }
+        if (options?.loadingTarget === 'scopeToken' && scopeTokenRequestController.value === controller) {
+          scopeTokenRequestController.value = null
+          loadingScopeTokens.value = false
+        }
       },
     })
+  }
+
+  function safeTimestamp(value: string) {
+    const ts = new Date(value).getTime()
+    return Number.isFinite(ts) ? ts : 0
+  }
+
+  function formatRawBalance(balanceRaw: string, decimals: number) {
+    if (!/^-?\d+$/.test(balanceRaw.trim())) {
+      return '--'
+    }
+
+    const normalizedDecimals = Number.isFinite(decimals) && decimals >= 0 ? Math.floor(decimals) : 0
+    const negative = balanceRaw.startsWith('-')
+    const digits = (negative ? balanceRaw.slice(1) : balanceRaw).replace(/^0+/, '') || '0'
+    const padded = digits.padStart(normalizedDecimals + 1, '0')
+    const integerPart = normalizedDecimals > 0 ? padded.slice(0, -normalizedDecimals) : padded
+    const fractionSource = normalizedDecimals > 0 ? padded.slice(-normalizedDecimals).replace(/0+$/, '') : ''
+    const fractionPart = fractionSource.slice(0, 6)
+    const rendered = fractionPart ? `${integerPart}.${fractionPart}` : integerPart
+    return negative ? `-${rendered}` : rendered
+  }
+
+  function getHoldingByAddress(item: Pick<MonitorAddress, 'chain' | 'address'>) {
+    return holdingsByAddressKey.value[toHoldingKey(item.chain, item.address)] || null
+  }
+
+  function getHoldingByAddressToken(item: Pick<HoldingSnapshot, 'chain' | 'address' | 'tokenContract'>) {
+    return (
+      holdingsByAddressTokenKey.value[toHoldingTokenKey(item.chain, item.address, item.tokenContract)] || null
+    )
+  }
+
+  function formatAddressHoldingBalance(item: Pick<MonitorAddress, 'chain' | 'address'>) {
+    const holding = getHoldingByAddress(item)
+    if (!holding) {
+      return '--'
+    }
+    const amount = formatRawBalance(holding.balanceRaw, holding.decimals)
+    if (amount === '--') {
+      return '--'
+    }
+    return `${amount} ${holding.tokenSymbol}`.trim()
+  }
+
+  function formatAddressHoldingUpdatedAt(item: Pick<MonitorAddress, 'chain' | 'address'>) {
+    const holding = getHoldingByAddress(item)
+    if (!holding) {
+      return '--'
+    }
+    return formatDateTime(holding.balanceUpdatedAt, {
+      locale: locale.value,
+      fallback: '--',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+      hour12: false,
+    })
+  }
+
+  function formatTokenHoldingBalance(item: Pick<HoldingSnapshot, 'chain' | 'address' | 'tokenContract'>) {
+    const holding = getHoldingByAddressToken(item)
+    if (!holding) {
+      return '--'
+    }
+    const amount = formatRawBalance(holding.balanceRaw, holding.decimals)
+    if (amount === '--') {
+      return '--'
+    }
+    return `${amount} ${holding.tokenSymbol}`.trim()
+  }
+
+  function formatTokenHoldingUpdatedAt(item: Pick<HoldingSnapshot, 'chain' | 'address' | 'tokenContract'>) {
+    const holding = getHoldingByAddressToken(item)
+    if (!holding) {
+      return '--'
+    }
+    return formatDateTime(holding.balanceUpdatedAt, {
+      locale: locale.value,
+      fallback: '--',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+      hour12: false,
+    })
+  }
+
+  async function fetchAddressHoldings(options?: { silent?: boolean }) {
+    const silent = options?.silent ?? false
+    const chainSet = new Set(
+      addressScopes.value
+        .map((item) => item.chain.trim().toUpperCase())
+        .filter((item) => item.length > 0),
+    )
+
+    if (chainSet.size === 0) {
+      holdingsByAddressKey.value = {}
+      holdingsByAddressTokenKey.value = {}
+      addressHoldingErrorMessage.value = ''
+      return
+    }
+
+    if (!silent) {
+      loadingAddressHoldings.value = true
+    }
+    addressHoldingErrorMessage.value = ''
+    cancelHoldingsRequest()
+    const controller = new AbortController()
+    holdingsRequestController.value = controller
+
+    await executeApi({
+      request: async () => {
+        const allRows = await Promise.all(
+          Array.from(chainSet).map((chain) =>
+            getHoldings(
+              {
+                chain,
+                limit: HOLDINGS_API_LIMIT,
+              },
+              { signal: controller.signal },
+            ),
+          ),
+        )
+        return allRows.flat()
+      },
+      fallbackMessage: t('monitorConfig.addressHoldingLoadFailed'),
+      onSuccess: (rows) => {
+        const latestByAddress: Record<string, HoldingSnapshot> = {}
+        const latestByAddressToken: Record<string, HoldingSnapshot> = {}
+        for (const row of rows) {
+          const addressKey = toHoldingKey(row.chain, row.address)
+          const tokenKey = toHoldingTokenKey(row.chain, row.address, row.tokenContract)
+
+          const existingAddress = latestByAddress[addressKey]
+          if (!existingAddress || safeTimestamp(row.balanceUpdatedAt) >= safeTimestamp(existingAddress.balanceUpdatedAt)) {
+            latestByAddress[addressKey] = row
+          }
+
+          const existingToken = latestByAddressToken[tokenKey]
+          if (!existingToken || safeTimestamp(row.balanceUpdatedAt) >= safeTimestamp(existingToken.balanceUpdatedAt)) {
+            latestByAddressToken[tokenKey] = row
+          }
+        }
+        holdingsByAddressKey.value = latestByAddress
+        holdingsByAddressTokenKey.value = latestByAddressToken
+      },
+      onError: (message) => {
+        addressHoldingErrorMessage.value = message
+      },
+      onFinally: () => {
+        if (holdingsRequestController.value === controller) {
+          holdingsRequestController.value = null
+          if (!silent) {
+            loadingAddressHoldings.value = false
+          }
+        }
+      },
+    })
+  }
+
+  async function fetchAddresses(_useSearchEndpoint = false) {
+    await fetchMonitorTree({ loadingTarget: 'address' })
   }
 
   async function fetchTokens() {
@@ -392,12 +784,19 @@ export function useMonitorConfigPage() {
     })
   }
 
+  async function fetchAddressScopes() {
+    await fetchMonitorTree({ loadingTarget: 'scope' })
+  }
+
+  async function fetchScopeTokens() {
+    await fetchMonitorTree({ loadingTarget: 'scopeToken' })
+  }
+
   async function submitAddress() {
-    const chain = addressForm.value.chain.trim()
     const address = addressForm.value.address.trim()
     const tag = addressForm.value.tag.trim()
 
-    if (!chain || !address || !tag) {
+    if (!address || !tag) {
       addressErrorMessage.value = t('monitorConfig.addressValidationRequired')
       addressSuccessMessage.value = ''
       return
@@ -409,20 +808,96 @@ export function useMonitorConfigPage() {
 
     await executeApi({
       request: () =>
-        createMonitorAddress({
-          chain,
-          address,
-          tag,
-          enabled: addressForm.value.enabled,
-        }),
-      fallbackMessage: t('monitorConfig.addressCreateFailed'),
-      onSuccess: async (created) => {
-        latestCreatedAddress.value = created
+        editingAddressId.value !== null
+          ? updateMonitorAddress({
+              address,
+              tag,
+              enabled: addressForm.value.enabled,
+            })
+          : createMonitorAddress({
+              address,
+              tag,
+              enabled: addressForm.value.enabled,
+            }),
+      fallbackMessage: editingAddressId.value !== null ? t('monitorConfig.addressUpdateFailed') : t('monitorConfig.addressCreateFailed'),
+      onSuccess: async (data) => {
+        if (editingAddressId.value !== null) {
+          addressSuccessMessage.value = t('monitorConfig.addressUpdateSuccess')
+        } else {
+          latestCreatedAddress.value = data
+          addressSuccessMessage.value = t('monitorConfig.addressCreateSuccess', { id: data.id })
+        }
         addressForm.value.address = ''
         addressForm.value.tag = ''
-        addressSuccessMessage.value = t('monitorConfig.addressCreateSuccess', { id: created.id })
-        addressCache.clear()
+        monitorTreeCache.clear()
         await fetchAddresses()
+      },
+      onError: (message) => {
+        addressErrorMessage.value = message
+      },
+      onFinally: () => {
+        creatingAddress.value = false
+      },
+    })
+  }
+
+  async function submitBatchAddress() {
+    const address = batchAddressForm.value.address.trim()
+    const tag = batchAddressForm.value.tag.trim()
+
+    if (!address || !tag) {
+      addressErrorMessage.value = t('monitorConfig.addressValidationRequired')
+      addressSuccessMessage.value = ''
+      return false
+    }
+
+    creatingAddress.value = true
+    addressErrorMessage.value = ''
+    addressSuccessMessage.value = ''
+
+    return await executeApi({
+      request: async () => {
+        // 1. Create Address
+        const createdAddress = await createMonitorAddress({
+          address,
+          tag,
+          enabled: batchAddressForm.value.enabled,
+        })
+        latestCreatedAddress.value = createdAddress
+
+        // 2. Create Scopes and Tokens
+        for (const scope of batchAddressForm.value.scopes) {
+          const createdScope = await createAddressScope({
+            monitorAddressId: createdAddress.id,
+            chain: scope.chain,
+            network: scope.network,
+            enabled: scope.enabled,
+          })
+
+          for (const token of scope.tokens) {
+            await createScopeToken({
+              monitorScopeId: createdScope.id,
+              tokenContract: token.tokenContract,
+              symbol: token.symbol || undefined,
+              decimals: token.decimals ? Number.parseInt(token.decimals, 10) : undefined,
+              enabled: token.enabled,
+            })
+          }
+        }
+        return true
+      },
+      fallbackMessage: t('monitorConfig.addressCreateFailed'),
+      onSuccess: async () => {
+        addressSuccessMessage.value = t('monitorConfig.batchAddressSuccess')
+        monitorTreeCache.clear()
+        await fetchAddresses()
+        // Reset form
+        batchAddressForm.value = {
+          address: '',
+          tag: '',
+          enabled: true,
+          scopes: [],
+        }
       },
       onError: (message) => {
         addressErrorMessage.value = message
@@ -470,6 +945,165 @@ export function useMonitorConfigPage() {
       },
       onFinally: () => {
         creatingToken.value = false
+      },
+    })
+  }
+
+  async function submitAddressScope() {
+    const monitorAddressId = Number.parseInt(addressScopeForm.value.monitorAddressId, 10)
+    const chain = addressScopeForm.value.chain.trim()
+    const network = addressScopeForm.value.network.trim()
+
+    if (!Number.isFinite(monitorAddressId) || monitorAddressId < 1 || !chain || !network) {
+      addressScopeErrorMessage.value = t('monitorConfig.scopeValidationRequired')
+      addressScopeSuccessMessage.value = ''
+      return
+    }
+
+    creatingAddressScope.value = true
+    addressScopeErrorMessage.value = ''
+    addressScopeSuccessMessage.value = ''
+
+    await executeApi({
+      request: () =>
+        editingAddressScopeId.value !== null
+          ? updateAddressScope({
+              monitorAddressId,
+              chain,
+              network,
+              enabled: addressScopeForm.value.enabled,
+            })
+          : createAddressScope({
+              monitorAddressId,
+              chain,
+              network,
+              enabled: addressScopeForm.value.enabled,
+            }),
+      fallbackMessage: editingAddressScopeId.value !== null ? t('monitorConfig.scopeUpdateFailed') : t('monitorConfig.scopeCreateFailed'),
+      onSuccess: async (data) => {
+        if (editingAddressScopeId.value !== null) {
+          addressScopeSuccessMessage.value = t('monitorConfig.scopeUpdateSuccess')
+        } else {
+          latestCreatedAddressScope.value = data
+          addressScopeSuccessMessage.value = t('monitorConfig.scopeCreateSuccess', { id: data.id })
+        }
+        monitorTreeCache.clear()
+        await fetchAddressScopes()
+      },
+      onError: (message) => {
+        addressScopeErrorMessage.value = message
+      },
+      onFinally: () => {
+        creatingAddressScope.value = false
+      },
+    })
+  }
+
+  async function submitScopeToken() {
+    const monitorScopeId = Number.parseInt(scopeTokenForm.value.monitorScopeId, 10)
+    const tokenContract = scopeTokenForm.value.tokenContract.trim()
+    const symbol = scopeTokenForm.value.symbol.trim() || undefined
+    const decimalsRaw = scopeTokenForm.value.decimals.trim()
+    const decimalsParsed = decimalsRaw ? Number.parseInt(decimalsRaw, 10) : Number.NaN
+    const decimals =
+      Number.isFinite(decimalsParsed) && decimalsParsed >= 0
+        ? decimalsParsed
+        : undefined
+
+    if (!Number.isFinite(monitorScopeId) || monitorScopeId < 1 || !tokenContract) {
+      scopeTokenErrorMessage.value = t('monitorConfig.scopeTokenValidationRequired')
+      scopeTokenSuccessMessage.value = ''
+      return
+    }
+
+    creatingScopeToken.value = true
+    scopeTokenErrorMessage.value = ''
+    scopeTokenSuccessMessage.value = ''
+
+    await executeApi({
+      request: () =>
+        editingScopeTokenId.value !== null
+          ? updateScopeToken({
+              monitorScopeId,
+              tokenContract,
+              symbol,
+              decimals,
+              enabled: scopeTokenForm.value.enabled,
+            })
+          : createScopeToken({
+              monitorScopeId,
+              tokenContract,
+              symbol,
+              decimals,
+              enabled: scopeTokenForm.value.enabled,
+            }),
+      fallbackMessage: editingScopeTokenId.value !== null ? t('monitorConfig.scopeTokenUpdateFailed') : t('monitorConfig.scopeTokenCreateFailed'),
+      onSuccess: async (data) => {
+        if (editingScopeTokenId.value !== null) {
+          scopeTokenSuccessMessage.value = t('monitorConfig.scopeTokenUpdateSuccess')
+        } else {
+          latestCreatedScopeToken.value = data
+          scopeTokenSuccessMessage.value = t('monitorConfig.scopeTokenCreateSuccess', { id: data.id })
+        }
+        monitorTreeCache.clear()
+        await fetchScopeTokens()
+      },
+      onError: (message) => {
+        scopeTokenErrorMessage.value = message
+      },
+      onFinally: () => {
+        creatingScopeToken.value = false
+      },
+    })
+  }
+
+  async function removeMonitorAddress(id: number) {
+    if (!window.confirm(t('monitorConfig.addressDeleteConfirm'))) return
+
+    await executeApi({
+      request: () => deleteMonitorAddress(id),
+      fallbackMessage: t('monitorConfig.addressDeleteFailed'),
+      onSuccess: async () => {
+        addressSuccessMessage.value = t('monitorConfig.addressDeleteSuccess')
+        monitorTreeCache.clear()
+        await fetchAddresses()
+      },
+      onError: (message) => {
+        addressErrorMessage.value = message
+      },
+    })
+  }
+
+  async function removeAddressScope(id: number) {
+    if (!window.confirm(t('monitorConfig.scopeDeleteConfirm'))) return
+
+    await executeApi({
+      request: () => deleteAddressScope(id),
+      fallbackMessage: t('monitorConfig.scopeDeleteFailed'),
+      onSuccess: async () => {
+        addressScopeSuccessMessage.value = t('monitorConfig.scopeDeleteSuccess')
+        monitorTreeCache.clear()
+        await fetchAddressScopes()
+      },
+      onError: (message) => {
+        addressScopeErrorMessage.value = message
+      },
+    })
+  }
+
+  async function removeScopeToken(id: number) {
+    if (!window.confirm(t('monitorConfig.scopeTokenDeleteConfirm'))) return
+
+    await executeApi({
+      request: () => deleteScopeToken(id),
+      fallbackMessage: t('monitorConfig.scopeTokenDeleteFailed'),
+      onSuccess: async () => {
+        scopeTokenSuccessMessage.value = t('monitorConfig.scopeTokenDeleteSuccess')
+        monitorTreeCache.clear()
+        await fetchScopeTokens()
+      },
+      onError: (message) => {
+        scopeTokenErrorMessage.value = message
       },
     })
   }
@@ -1060,32 +1694,118 @@ export function useMonitorConfigPage() {
     void fetchChainDetail()
   }
 
+  function openAddressCreateDrawer() {
+    editingAddressId.value = null
+    addressForm.value = { address: '', tag: '', enabled: true }
+    addressDrawerOpen.value = true
+  }
+
+  function openAddressEditDrawer(address: MonitorAddress) {
+    editingAddressId.value = address.id
+    addressForm.value = { address: address.address, tag: address.tag, enabled: address.enabled }
+    addressDrawerOpen.value = true
+  }
+
+  function closeAddressDrawer() {
+    addressDrawerOpen.value = false
+  }
+
+  function openAddressScopeCreateDrawer() {
+    editingAddressScopeId.value = null
+    addressScopeForm.value = {
+      monitorAddressId: addressScopeForm.value.monitorAddressId,
+      chain: 'ETH',
+      network: 'mainnet',
+      enabled: true,
+    }
+    addressScopeDrawerOpen.value = true
+  }
+
+  function openAddressScopeEditDrawer(scope: AddressScope) {
+    editingAddressScopeId.value = scope.id
+    addressScopeForm.value = {
+      monitorAddressId: String(scope.monitorAddressId),
+      chain: scope.chain,
+      network: scope.network,
+      enabled: scope.enabled,
+    }
+    addressScopeDrawerOpen.value = true
+  }
+
+  function closeAddressScopeDrawer() {
+    addressScopeDrawerOpen.value = false
+  }
+
+  function openScopeTokenCreateDrawer() {
+    editingScopeTokenId.value = null
+    scopeTokenForm.value = {
+      monitorScopeId: scopeTokenForm.value.monitorScopeId,
+      tokenContract: 'NATIVE',
+      symbol: 'ETH',
+      decimals: '18',
+      enabled: true,
+    }
+    scopeTokenDrawerOpen.value = true
+  }
+
+  function openScopeTokenEditDrawer(token: ScopeToken) {
+    editingScopeTokenId.value = token.id
+    scopeTokenForm.value = {
+      monitorScopeId: String(token.monitorScopeId),
+      tokenContract: token.tokenContract,
+      symbol: token.symbol || '',
+      decimals: String(token.decimals ?? 18),
+      enabled: token.enabled,
+    }
+    scopeTokenDrawerOpen.value = true
+  }
+
+  function closeScopeTokenDrawer() {
+    scopeTokenDrawerOpen.value = false
+  }
+
   onMounted(() => {
     void Promise.all([
       fetchAddresses(),
+      fetchAddressScopes(),
+      fetchScopeTokens(),
       fetchTokens(),
       fetchChains(),
       fetchPricePullTargets(),
       fetchPriceProviderConfigs(),
     ])
+    holdingsPollTimer.value = window.setInterval(() => {
+      void fetchAddressHoldings({ silent: true })
+    }, HOLDINGS_POLL_INTERVAL_MS)
   })
 
   onBeforeUnmount(() => {
     cancelAddressRequest()
+    cancelHoldingsRequest()
+    cancelAddressScopeRequest()
+    cancelScopeTokenRequest()
     cancelTokenRequest()
     cancelChainRequest()
     cancelPriceTargetRequest()
     cancelPriceProviderRequest()
-    addressInFlight.clear()
+    monitorTreeInFlight.clear()
     tokenInFlight.clear()
     chainInFlight.clear()
     priceTargetInFlight.clear()
     priceProviderInFlight.clear()
+    monitorTreeCache.clear()
+    if (holdingsPollTimer.value) {
+      window.clearInterval(holdingsPollTimer.value)
+      holdingsPollTimer.value = null
+    }
   })
 
   return {
     t,
     loadingAddresses,
+    loadingAddressHoldings,
+    loadingAddressScopes,
+    loadingScopeTokens,
     loadingTokens,
     loadingChains,
     loadingPricePullTargets,
@@ -1095,12 +1815,19 @@ export function useMonitorConfigPage() {
     pricePullTargetActionKey,
     priceProviderConfigActionKey,
     creatingAddress,
+    creatingAddressScope,
+    creatingScopeToken,
     creatingToken,
     creatingChain,
     creatingPricePullTarget,
     creatingPriceProviderConfig,
     addressErrorMessage,
+    addressHoldingErrorMessage,
     addressSuccessMessage,
+    addressScopeErrorMessage,
+    addressScopeSuccessMessage,
+    scopeTokenErrorMessage,
+    scopeTokenSuccessMessage,
     tokenErrorMessage,
     tokenSuccessMessage,
     chainErrorMessage,
@@ -1110,25 +1837,37 @@ export function useMonitorConfigPage() {
     priceProviderConfigErrorMessage,
     priceProviderConfigSuccessMessage,
     addresses,
+    addressScopes,
+    scopeTokens,
     tokens,
     chains,
     pricePullTargets,
     priceProviderConfigs,
     selectedChain,
     selectedChainKey,
+    editingAddressId,
+    editingAddressScopeId,
+    editingScopeTokenId,
     editingPricePullTargetId,
     editingPriceProviderConfigId,
     latestCreatedAddress,
+    latestCreatedAddressScope,
+    latestCreatedScopeToken,
     latestCreatedToken,
     latestCreatedChain,
     latestCreatedPricePullTarget,
     latestCreatedPriceProviderConfig,
     addressForm,
+    addressScopeForm,
+    scopeTokenForm,
     tokenForm,
     chainForm,
     pricePullTargetForm,
     priceProviderConfigForm,
+    batchAddressForm,
     addressFilters,
+    addressScopeFilters,
+    scopeTokenFilters,
     tokenFilters,
     pricePullTargetFilters,
     priceProviderFilters,
@@ -1136,14 +1875,26 @@ export function useMonitorConfigPage() {
     chainFilterApplied,
     enabledOptions,
     enabledFilterOptions,
+    addressOptions,
+    addressScopeOptions,
     selectedChainOptions,
     filteredChains,
     cancelRequestsForTabSwitch,
     fetchAddresses,
+    fetchAddressHoldings,
+    formatAddressHoldingBalance,
+    formatAddressHoldingUpdatedAt,
+    formatTokenHoldingBalance,
+    formatTokenHoldingUpdatedAt,
+    fetchAddressScopes,
+    fetchScopeTokens,
     fetchTokens,
     applyChainFilter,
     resetChainFilter,
     submitAddress,
+    submitBatchAddress,
+    submitAddressScope,
+    submitScopeToken,
     submitToken,
     fetchChains,
     fetchPricePullTargets,
@@ -1167,6 +1918,21 @@ export function useMonitorConfigPage() {
     onPricePullTargetEnabledModelChange,
     onPriceProviderConfigEnabledModelChange,
     onSelectedChainModelChange,
+    openAddressCreateDrawer,
+    openAddressEditDrawer,
+    closeAddressDrawer,
+    openAddressScopeCreateDrawer,
+    openAddressScopeEditDrawer,
+    closeAddressScopeDrawer,
+    openScopeTokenCreateDrawer,
+    openScopeTokenEditDrawer,
+    closeScopeTokenDrawer,
+    removeMonitorAddress,
+    removeAddressScope,
+    removeScopeToken,
+    addressDrawerOpen,
+    addressScopeDrawerOpen,
+    scopeTokenDrawerOpen,
   }
 }
 

@@ -1,4 +1,4 @@
-import { apiGet, apiPost } from './core/http'
+import { apiDelete, apiGet, apiPost } from './core/http'
 
 import type {
   MonitorAddress,
@@ -9,6 +9,14 @@ import type {
 
 export async function createMonitorAddress(payload: MonitorAddressCreatePayload) {
   return apiPost<MonitorAddress>('/api/addresses', payload)
+}
+
+export async function updateMonitorAddress(payload: Partial<MonitorAddressCreatePayload>) {
+  return apiPost<MonitorAddress>('/api/addresses', payload)
+}
+
+export async function deleteMonitorAddress(id: number) {
+  return apiDelete<void>(`/api/addresses/${id}`)
 }
 
 export async function getMonitorAddresses(
