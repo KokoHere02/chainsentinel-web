@@ -35,7 +35,7 @@ export interface MonitorAddress {
 }
 
 export interface MonitorAddressCreatePayload {
-  chain: string
+  chain?: string
   address: string
   tag: string
   enabled: boolean
@@ -43,16 +43,110 @@ export interface MonitorAddressCreatePayload {
 
 export interface MonitorAddressListParams {
   q?: string
-  chain?: string
   enabled?: boolean
   limit?: number
 }
 
 export interface MonitorAddressSearchParams {
   q?: string
-  chain?: string
   limit?: number
   enabledOnly?: boolean
+}
+
+export interface HoldingSnapshot {
+  id: number
+  monitorAddressId: number
+  chain: string
+  network: string
+  address: string
+  tokenContract: string
+  tokenSymbol: string
+  decimals: number
+  balanceRaw: string
+  balanceUpdatedAt: string
+}
+
+export interface HoldingListParams {
+  chain?: string
+  network?: string
+  address?: string
+  limit?: number
+}
+
+export interface AddressScope {
+  id: number
+  monitorAddressId: number
+  chain: string
+  network: string
+  enabled: boolean
+}
+
+export interface AddressScopeCreatePayload {
+  monitorAddressId: number
+  chain: string
+  network: string
+  enabled?: boolean
+}
+
+export interface AddressScopeListParams {
+  monitorAddressId?: number
+  chain?: string
+  network?: string
+  enabled?: boolean
+  limit?: number
+}
+
+export interface ScopeToken {
+  id: number
+  monitorScopeId: number
+  tokenContract: string
+  symbol?: string
+  decimals?: number
+  enabled: boolean
+}
+
+export interface ScopeTokenCreatePayload {
+  monitorScopeId: number
+  tokenContract: string
+  symbol?: string
+  decimals?: number
+  enabled?: boolean
+}
+
+export interface ScopeTokenListParams {
+  monitorScopeId?: number
+  q?: string
+  enabled?: boolean
+  limit?: number
+}
+
+export interface MonitorTreeTokenNode {
+  id: number
+  tokenContract: string
+  symbol?: string
+  decimals?: number
+  enabled: boolean
+}
+
+export interface MonitorTreeScopeNode {
+  id: number
+  chain: string
+  network: string
+  enabled: boolean
+  tokens: MonitorTreeTokenNode[]
+}
+
+export interface MonitorTreeAddressNode {
+  id: number
+  address: string
+  tag: string
+  enabled: boolean
+  scopes: MonitorTreeScopeNode[]
+}
+
+export interface MonitorTreeQueryParams {
+  enabledOnly?: boolean
+  limit?: number
 }
 
 export interface MonitorToken {

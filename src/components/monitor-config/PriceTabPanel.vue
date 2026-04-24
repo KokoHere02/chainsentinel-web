@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { AppButton, AppCard, FilterBar, AppInput, AppSelect, SchemaDrawerForm, TableRenderer, VirtualRows } from '../ui'
+import { AppButton, AppCard, FilterBar, AppInput, AppSelect, SchemaDrawerForm, TableRenderer } from '../ui'
 import { monitorConfigPricePullTargetColumns, monitorConfigPricePullTargetTableLayout } from '../../config/tableColumns'
 
 const props = defineProps<{
@@ -82,56 +82,55 @@ function getColumnValue(columnKey: string, item: Record<string, unknown>) {
     </div>
   </AppCard>
 
-  <div class="overflow-x-auto">
-    <TableRenderer
-      :columns-class="monitorConfigPricePullTargetTableLayout.columnsClass"
-      :headers="headers"
-      :header-align-classes="headerAlignClasses"
-      :loading="model.loadingPricePullTargets"
-      :loading-label="model.t('common.loading')"
-      :empty-title="model.t('monitorConfig.pricePullTargetEmpty')"
-      :rows="model.pricePullTargets"
-    >
-      <VirtualRows :rows="model.pricePullTargets" :row-height="58" :max-height="520">
-        <template #row="{ row: item }">
-          <div :class="monitorConfigPricePullTargetTableLayout.rowClass">
-            <template v-for="column in monitorConfigPricePullTargetColumns" :key="`${item.id}-${column.key}`">
-              <div v-if="column.key === 'actions'" class="flex items-center gap-2">
-                <AppButton
-                  size="sm"
-                  variant="secondary"
-                  :disabled="model.pricePullTargetActionKey === String(item.id)"
-                  @click="model.openPriceEditDrawer(item)"
-                >
-                  {{ model.t('common.edit') }}
-                </AppButton>
-                <AppButton
-                  size="sm"
-                  variant="danger"
-                  :disabled="model.pricePullTargetActionKey === String(item.id)"
-                  @click="model.removePricePullTarget(item)"
-                >
-                  {{ model.t('common.delete') }}
-                </AppButton>
-              </div>
-              <span
-                v-else
-                class="min-w-0 text-muted"
-                :class="[
-                  column.key === 'instId' ? 'truncate text-text' : '',
-                  column.key === 'quoteSymbol' ? 'truncate' : '',
-                  column.alignClass,
-                ]"
-                :title="getColumnTitle(column.key, item)"
-              >
-                {{ getColumnValue(column.key, item) }}
-              </span>
-            </template>
+  <TableRenderer
+    :columns-class="monitorConfigPricePullTargetTableLayout.columnsClass"
+    :headers="headers"
+    :header-align-classes="headerAlignClasses"
+    :shared-scroll="true"
+    :sticky-header="true"
+    scroll-class="max-h-[560px]"
+    :loading="model.loadingPricePullTargets"
+    :loading-label="model.t('common.loading')"
+    :empty-title="model.t('monitorConfig.pricePullTargetEmpty')"
+    :rows="model.pricePullTargets"
+  >
+    <template v-for="item in model.pricePullTargets" :key="item.id">
+      <div :class="monitorConfigPricePullTargetTableLayout.rowClass">
+        <template v-for="column in monitorConfigPricePullTargetColumns" :key="`${item.id}-${column.key}`">
+          <div v-if="column.key === 'actions'" class="flex items-center gap-2">
+            <AppButton
+              size="sm"
+              variant="secondary"
+              :disabled="model.pricePullTargetActionKey === String(item.id)"
+              @click="model.openPriceEditDrawer(item)"
+            >
+              {{ model.t('common.edit') }}
+            </AppButton>
+            <AppButton
+              size="sm"
+              variant="danger"
+              :disabled="model.pricePullTargetActionKey === String(item.id)"
+              @click="model.removePricePullTarget(item)"
+            >
+              {{ model.t('common.delete') }}
+            </AppButton>
           </div>
+          <span
+            v-else
+            class="min-w-0 text-muted"
+            :class="[
+              column.key === 'instId' ? 'truncate text-text' : '',
+              column.key === 'quoteSymbol' ? 'truncate' : '',
+              column.alignClass,
+            ]"
+            :title="getColumnTitle(column.key, item)"
+          >
+            {{ getColumnValue(column.key, item) }}
+          </span>
         </template>
-      </VirtualRows>
-    </TableRenderer>
-  </div>
+      </div>
+    </template>
+  </TableRenderer>
 
   <SchemaDrawerForm
     :open="model.priceDrawerOpen"

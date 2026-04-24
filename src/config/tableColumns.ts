@@ -58,13 +58,15 @@ export const eventsTableColumns: EventsColumnConfig[] = [
 ]
 
 export const monitorConfigAddressTableLayout: I18nTableLayout = {
-  columnsClass: 'grid min-w-[620px] grid-cols-[100px_minmax(260px,1fr)_140px_100px]',
+  columnsClass: 'grid min-w-[980px] grid-cols-[90px_minmax(250px,1fr)_130px_150px_190px_90px] gap-4',
   rowClass:
-    'grid min-w-[620px] grid-cols-[100px_minmax(260px,1fr)_140px_100px] gap-4 border-b border-border/60 px-5 py-4 text-sm last:border-b-0',
+    'grid min-w-[980px] grid-cols-[90px_minmax(250px,1fr)_130px_150px_190px_90px] items-center gap-4 border-b border-border/60 px-5 py-4 text-sm last:border-b-0',
   headerKeys: [
     'monitorConfig.chainName',
     'monitorConfig.addressValue',
     'monitorConfig.addressTag',
+    'monitorConfig.addressBalance',
+    'monitorConfig.addressBalanceUpdatedAt',
     'monitorConfig.chainEnabled',
   ],
 }
@@ -73,6 +75,8 @@ export const monitorConfigAddressColumns: MonitorConfigColumnConfig[] = [
   { key: 'chain', headerKey: 'monitorConfig.chainName' },
   { key: 'address', headerKey: 'monitorConfig.addressValue' },
   { key: 'tag', headerKey: 'monitorConfig.addressTag' },
+  { key: 'balance', headerKey: 'monitorConfig.addressBalance', alignClass: 'text-right' },
+  { key: 'balanceUpdatedAt', headerKey: 'monitorConfig.addressBalanceUpdatedAt' },
   { key: 'enabled', headerKey: 'monitorConfig.chainEnabled' },
 ]
 
@@ -92,6 +96,46 @@ export const monitorConfigTokenColumns: MonitorConfigColumnConfig[] = [
   { key: 'chain', headerKey: 'monitorConfig.chainName' },
   { key: 'tokenContract', headerKey: 'monitorConfig.tokenContract' },
   { key: 'symbol', headerKey: 'monitorConfig.tokenSymbol' },
+  { key: 'enabled', headerKey: 'monitorConfig.chainEnabled' },
+]
+
+export const monitorConfigAddressScopeTableLayout: I18nTableLayout = {
+  columnsClass: 'grid min-w-[760px] grid-cols-[140px_120px_140px_100px] gap-4',
+  rowClass:
+    'grid min-w-[760px] grid-cols-[140px_120px_140px_100px] items-center gap-4 border-b border-border/60 px-5 py-4 text-sm last:border-b-0',
+  headerKeys: [
+    'monitorConfig.scopeMonitorAddressId',
+    'monitorConfig.scopeChain',
+    'monitorConfig.scopeNetwork',
+    'monitorConfig.chainEnabled',
+  ],
+}
+
+export const monitorConfigAddressScopeColumns: MonitorConfigColumnConfig[] = [
+  { key: 'monitorAddressId', headerKey: 'monitorConfig.scopeMonitorAddressId', alignClass: 'text-right' },
+  { key: 'chain', headerKey: 'monitorConfig.scopeChain' },
+  { key: 'network', headerKey: 'monitorConfig.scopeNetwork' },
+  { key: 'enabled', headerKey: 'monitorConfig.chainEnabled' },
+]
+
+export const monitorConfigScopeTokenTableLayout: I18nTableLayout = {
+  columnsClass: 'grid min-w-[900px] grid-cols-[140px_minmax(300px,1fr)_120px_120px_100px] gap-4',
+  rowClass:
+    'grid min-w-[900px] grid-cols-[140px_minmax(300px,1fr)_120px_120px_100px] items-center gap-4 border-b border-border/60 px-5 py-4 text-sm last:border-b-0',
+  headerKeys: [
+    'monitorConfig.scopeTokenMonitorScopeId',
+    'monitorConfig.scopeTokenContract',
+    'monitorConfig.scopeTokenSymbol',
+    'monitorConfig.scopeTokenDecimals',
+    'monitorConfig.chainEnabled',
+  ],
+}
+
+export const monitorConfigScopeTokenColumns: MonitorConfigColumnConfig[] = [
+  { key: 'monitorScopeId', headerKey: 'monitorConfig.scopeTokenMonitorScopeId', alignClass: 'text-right' },
+  { key: 'tokenContract', headerKey: 'monitorConfig.scopeTokenContract' },
+  { key: 'symbol', headerKey: 'monitorConfig.scopeTokenSymbol' },
+  { key: 'decimals', headerKey: 'monitorConfig.scopeTokenDecimals', alignClass: 'text-right' },
   { key: 'enabled', headerKey: 'monitorConfig.chainEnabled' },
 ]
 

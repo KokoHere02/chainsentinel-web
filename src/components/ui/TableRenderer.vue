@@ -8,6 +8,9 @@ defineProps<{
   headers: string[]
   headerAlignClasses?: string[]
   headerGapClass?: string
+  sharedScroll?: boolean
+  stickyHeader?: boolean
+  scrollClass?: string
   loading: boolean
   loadingLabel: string
   emptyTitle: string
@@ -21,6 +24,9 @@ defineProps<{
     :headers="headers"
     :header-align-classes="headerAlignClasses"
     :header-gap-class="headerGapClass"
+    :shared-scroll="sharedScroll"
+    :sticky-header="stickyHeader"
+    :scroll-class="scrollClass"
   >
     <AppLoadingState v-if="loading" :label="loadingLabel" />
     <AppEmptyState v-else-if="rows.length === 0" :title="emptyTitle" />

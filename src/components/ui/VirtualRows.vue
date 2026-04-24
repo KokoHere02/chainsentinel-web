@@ -75,7 +75,7 @@ onBeforeUnmount(() => {
 <template>
   <div
     ref="containerRef"
-    class="overflow-y-auto overflow-x-hidden"
+    class="overflow-y-auto overflow-x-visible"
     :style="containerStyle"
     @scroll.passive="handleScroll"
   >

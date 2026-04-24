@@ -8,9 +8,8 @@ export type DrawerSchemaFieldConfig = {
 }
 
 export const addressDrawerSchemaConfig: DrawerSchemaFieldConfig[] = [
-  { key: 'chain', type: 'text', placeholderKey: 'monitorConfig.addressChain' },
-  { key: 'tag', type: 'text', placeholderKey: 'monitorConfig.addressTag' },
   { key: 'address', type: 'text', placeholderKey: 'monitorConfig.addressValue', span: 2 },
+  { key: 'tag', type: 'text', placeholderKey: 'monitorConfig.addressTag', span: 2 },
   { key: 'enabled', type: 'boolean', placeholderKey: 'common.enabled' },
 ]
 
@@ -50,5 +49,20 @@ export const priceProviderDrawerSchemaConfig: DrawerSchemaFieldConfig[] = [
   { key: 'baseUrl', type: 'text', placeholderKey: 'monitorConfig.priceProviderBaseUrl', span: 2 },
   { key: 'priority', type: 'number', min: 0, placeholderKey: 'monitorConfig.priceProviderPriority' },
   { key: 'timeoutMs', type: 'number', min: 1, placeholderKey: 'monitorConfig.priceProviderTimeoutMs' },
+  { key: 'enabled', type: 'boolean', placeholderKey: 'common.enabled' },
+]
+
+export const addressScopeDrawerSchemaConfig: DrawerSchemaFieldConfig[] = [
+  { key: 'monitorAddressId', type: 'number', min: 1, placeholderKey: 'monitorConfig.scopeMonitorAddressId' },
+  { key: 'chain', type: 'text', placeholderKey: 'monitorConfig.scopeChain' },
+  { key: 'network', type: 'text', placeholderKey: 'monitorConfig.scopeNetwork' },
+  { key: 'enabled', type: 'boolean', placeholderKey: 'common.enabled' },
+]
+
+export const scopeTokenDrawerSchemaConfig: DrawerSchemaFieldConfig[] = [
+  { key: 'monitorScopeId', type: 'number', min: 1, placeholderKey: 'monitorConfig.scopeTokenMonitorScopeId' },
+  { key: 'tokenContract', type: 'text', placeholderKey: 'monitorConfig.scopeTokenContract', span: 2 },
+  { key: 'symbol', type: 'text', placeholderKey: 'monitorConfig.scopeTokenSymbol' },
+  { key: 'decimals', type: 'number', min: 0, placeholderKey: 'monitorConfig.scopeTokenDecimals' },
   { key: 'enabled', type: 'boolean', placeholderKey: 'common.enabled' },
 ]
