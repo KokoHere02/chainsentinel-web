@@ -52,7 +52,7 @@ const {
   alertSeverityLabels,
 } = useRulesPageContext()
 
-function openEditDrawer() {
+function openEditRuleEditor() {
   if (!selectedRule.value?.id) {
     return
   }
@@ -133,7 +133,7 @@ async function handleDelete() {
         <AppButton
           v-if="selectedRule"
           variant="secondary"
-          @click="openEditDrawer"
+          @click="openEditRuleEditor"
         >
           {{ t('common.edit') }}
         </AppButton>

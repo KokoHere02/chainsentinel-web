@@ -67,14 +67,14 @@ const {
   alertSeverityLabels,
 } = rulesPage
 
-function openCreateDrawer() {
+function openCreateRuleEditor() {
   void router.push({
     name: 'monitor-rule-create',
-    query: restQueryWithoutEditor(route.query),
+    query: restQueryWithoutLegacyEditor(route.query),
   })
 }
 
-function openEditDrawer() {
+function openEditRuleEditor() {
   if (!selectedRule.value?.id) {
     return
   }
@@ -82,11 +82,11 @@ function openEditDrawer() {
   void router.push({
     name: 'monitor-rule-edit',
     params: { id: String(selectedRule.value.id) },
-    query: restQueryWithoutEditor(route.query),
+    query: restQueryWithoutLegacyEditor(route.query),
   })
 }
 
-function restQueryWithoutEditor(query: LocationQuery): LocationQueryRaw {
+function restQueryWithoutLegacyEditor(query: LocationQuery): LocationQueryRaw {
   const { editor, ...rest } = query
   return rest as LocationQueryRaw
 }
@@ -151,7 +151,7 @@ function restQueryWithoutEditor(query: LocationQuery): LocationQueryRaw {
               <AppButton
                 variant="secondary"
                 class="border-primary/45 bg-primary/12 text-primary hover:bg-primary/16"
-                @click="openCreateDrawer"
+                @click="openCreateRuleEditor"
               >
                 {{ t('common.create') }}
               </AppButton>
@@ -179,7 +179,7 @@ function restQueryWithoutEditor(query: LocationQuery): LocationQueryRaw {
             </span>
           </div>
           <div class="mt-4">
-            <AppButton block @click="openCreateDrawer">
+            <AppButton block @click="openCreateRuleEditor">
               {{ t('common.create') }}
             </AppButton>
           </div>
@@ -263,7 +263,7 @@ function restQueryWithoutEditor(query: LocationQuery): LocationQueryRaw {
                 v-if="selectedRule"
                 size="sm"
                 variant="secondary"
-                @click="openEditDrawer"
+                @click="openEditRuleEditor"
               >
                 {{ t('common.edit') }}
               </AppButton>

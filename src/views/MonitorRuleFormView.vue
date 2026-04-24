@@ -316,6 +316,110 @@ function normalizeConditionJsonText(value: unknown): string {
   return defaultTemplate
 }
 
+function asObject(value: unknown): Record<string, unknown> | null {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    return null
+  }
+
+  return value as Record<string, unknown>
+}
+
+function normalizeConditionPayloadByType(
+  payloadLike: Record<string, unknown>,
+  ruleType: AlertRuleType,
+): AlertRuleConditionPayload {
+  const sourceCondition = asObject(payloadLike.condition) ?? {}
+
+  if (ruleType === 'PRICE_THRESHOLD') {
+    const symbol =
+      typeof sourceCondition.symbol === 'string' && sourceCondition.symbol.trim()
+        ? sourceCondition.symbol.trim()
+        : 'BTC-USDT'
+    const op =
+      typeof sourceCondition.op === 'string' && sourceCondition.op.trim()
+        ? sourceCondition.op.trim()
+        : 'gte'
+    const threshold =
+      typeof sourceCondition.threshold === 'string' || typeof sourceCondition.threshold === 'number'
+        ? String(sourceCondition.threshold)
+        : '100000'
+    const rawCooldown =
+      typeof sourceCondition.cooldownSec === 'string' || typeof sourceCondition.cooldownSec === 'number'
+        ? Number(sourceCondition.cooldownSec)
+        : 300
+    const cooldownSec = Number.isFinite(rawCooldown)
+      ? Math.min(86400, Math.max(0, Math.trunc(rawCooldown)))
+      : 300
+
+    return {
+      version: 1,
+      type: 'PRICE',
+      condition: {
+        symbol,
+        op,
+        threshold,
+        cooldownSec,
+      },
+    }
+  }
+
+  const allSource = Array.isArray(sourceCondition.all) ? sourceCondition.all : []
+  const normalizedAll = allSource
+    .map((item) => {
+      const row = asObject(item)
+      if (!row) return null
+
+      const field = typeof row.field === 'string' && row.field.trim() ? row.field.trim() : 'chain'
+      const op = typeof row.op === 'string' && row.op.trim() ? row.op.trim() : 'eq'
+      const value = row.value === undefined ? 'ETH' : row.value
+
+      return { field, op, value }
+    })
+    .filter((item) => item !== null) as Array<{ field: string; op: string; value: unknown }>
+
+  const defaultAll = [
+    { field: 'chain', op: 'eq', value: 'ETH' },
+    { field: 'network', op: 'eq', value: 'mainnet' },
+  ]
+
+  return {
+    version: 1,
+    type: 'EVENT',
+    condition: {
+      all: normalizedAll.length > 0 ? normalizedAll : defaultAll,
+    },
+  }
+}
+
+function normalizeFormConditionJson(value: unknown, ruleType: AlertRuleType): string {
+  const rawJson = normalizeConditionJsonText(value).trim()
+  if (!rawJson) {
+    return getTemplateString(ruleType)
+  }
+
+  try {
+    const parsed = JSON.parse(rawJson) as unknown
+    const parsedObject = asObject(parsed)
+    if (!parsedObject) {
+      return getTemplateString(ruleType)
+    }
+
+    const payloadCandidate =
+      asObject(parsedObject.condition) || parsedObject.version !== undefined || parsedObject.type !== undefined
+        ? parsedObject
+        : {
+            version: 1,
+            type: ruleType === 'PRICE_THRESHOLD' ? 'PRICE' : 'EVENT',
+            condition: parsedObject,
+          }
+
+    const normalized = normalizeConditionPayloadByType(payloadCandidate, ruleType)
+    return JSON.stringify(normalized, null, 2)
+  } catch {
+    return getTemplateString(ruleType)
+  }
+}
+
 function buildDefaultTestSinglePayload(type: AlertRuleType) {
   if (type === 'PRICE_THRESHOLD') {
     return JSON.stringify(
@@ -705,6 +809,7 @@ function fillFormFromRule() {
     } else {
       form.type = normalizeRuleType(form.type)
       syncTemplateType(form.type)
+      form.conditionJson = normalizeFormConditionJson(form.conditionJson, form.type)
     }
 
     initialSnapshot.value = JSON.stringify({
@@ -730,11 +835,7 @@ function fillFormFromRule() {
   }
   const conditionSource = ruleSource.conditionJson ?? ruleSource.condition ?? defaultTemplate
 
-  try {
-    form.conditionJson = JSON.stringify(JSON.parse(normalizeConditionJsonText(conditionSource)), null, 2)
-  } catch {
-    form.conditionJson = normalizeConditionJsonText(conditionSource) || getTemplateString(form.type)
-  }
+  form.conditionJson = normalizeFormConditionJson(conditionSource, form.type)
 
   syncTemplateType(form.type)
   initialSnapshot.value = JSON.stringify({
