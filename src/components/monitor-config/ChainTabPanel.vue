@@ -14,14 +14,15 @@ const latestChainIdText = computed(() =>
 )
 
 function getColumnTitle(columnKey: string, item: Record<string, unknown>) {
-  if (columnKey === 'rpcUrl') return item.rpcUrl as string
+  if (columnKey === 'rpcHttpUrl') return (item.rpcHttpUrl || item.rpcUrl) as string
   return undefined
 }
 
 function getColumnValue(columnKey: string, item: Record<string, unknown>) {
   if (columnKey === 'chain') return item.chain
   if (columnKey === 'network') return item.network
-  if (columnKey === 'rpcUrl') return item.rpcUrl
+  if (columnKey === 'rpcHttpUrl') return item.rpcHttpUrl || item.rpcUrl || '--'
+  if (columnKey === 'balanceProtocol') return item.balanceProtocol || 'HTTP'
   if (columnKey === 'confirmRequired') return item.confirmRequired
   return props.model.getEnabledText(Boolean(item.enabled))
 }
@@ -38,7 +39,7 @@ function getColumnValue(columnKey: string, item: Record<string, unknown>) {
             <AppInput
               v-model="model.chainFilterDraft.keyword"
               type="text"
-              :placeholder="`${model.t('monitorConfig.keyword')} (${model.t('monitorConfig.chainName')} / ${model.t('monitorConfig.chainNetwork')} / RPC)`"
+              :placeholder="`${model.t('monitorConfig.keyword')} (${model.t('monitorConfig.chainName')} / ${model.t('monitorConfig.chainNetwork')} / HTTP RPC / ${model.t('monitorConfig.chainBalanceProtocol')})`"
             />
             <AppSelect v-model="model.chainFilterDraft.enabled" :options="model.enabledFilterOptions" />
           </div>
@@ -98,7 +99,7 @@ function getColumnValue(columnKey: string, item: Record<string, unknown>) {
           <span
             v-else
             class="min-w-0 text-muted"
-            :class="[column.key === 'chain' ? 'text-text' : '', column.key === 'rpcUrl' ? 'truncate' : '', column.alignClass]"
+            :class="[column.key === 'chain' ? 'text-text' : '', column.key === 'rpcHttpUrl' ? 'truncate' : '', column.alignClass]"
             :title="getColumnTitle(column.key, item)"
           >
             {{ getColumnValue(column.key, item) }}

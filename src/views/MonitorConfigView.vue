@@ -81,6 +81,8 @@ const {
   priceProviderFilters,
   chainFilterDraft,
   filteredChains,
+  addressOptions,
+  addressScopeOptions,
   enabledOptions,
   enabledFilterOptions,
   cancelRequestsForTabSwitch,
@@ -107,7 +109,9 @@ const {
   submitPriceProviderConfig,
   openAddressCreateDrawer,
   openAddressScopeCreateDrawer,
+  openAddressScopeCreateDrawerForAddress,
   openScopeTokenCreateDrawer,
+  openScopeTokenCreateDrawerForScope,
   closeAddressDrawer,
   closeAddressScopeDrawer,
   closeScopeTokenDrawer,
@@ -160,7 +164,20 @@ const priceProviderDrawerSchema = computed(() =>
   priceProviderDrawerSchemaConfig.map((field) => ({ ...field, placeholder: t(field.placeholderKey) })),
 )
 const chainDrawerSchema = computed(() =>
-  chainDrawerSchemaConfig.map((field) => ({ ...field, placeholder: t(field.placeholderKey) })),
+  chainDrawerSchemaConfig.map((field) => {
+    if (field.key === 'balanceProtocol') {
+      return {
+        ...field,
+        type: 'text',
+        options: [
+          { label: 'HTTP', value: 'HTTP' },
+          { label: 'WS', value: 'WS' },
+        ],
+        placeholder: t(field.placeholderKey),
+      }
+    }
+    return { ...field, placeholder: t(field.placeholderKey) }
+  }),
 )
 
 function setActiveTab(key: MonitorConfigTabKey) {
@@ -334,7 +351,9 @@ const addressPanelModel = computed(() => ({
   fetchAddressScopes,
   fetchScopeTokens,
   openAddressScopeCreateDrawer,
+  openAddressScopeCreateDrawerForAddress,
   openScopeTokenCreateDrawer,
+  openScopeTokenCreateDrawerForScope,
   getEnabledText,
   addressDrawerOpen: addressDrawerOpen.value,
   closeAddressDrawer,
@@ -342,6 +361,8 @@ const addressPanelModel = computed(() => ({
   addressForm: addressForm.value,
   addressScopeForm: addressScopeForm.value,
   scopeTokenForm: scopeTokenForm.value,
+  addressOptions: addressOptions.value,
+  addressScopeOptions: addressScopeOptions.value,
   enabledOptions: enabledOptions.value,
   creatingAddress: creatingAddress.value,
   creatingAddressScope: creatingAddressScope.value,

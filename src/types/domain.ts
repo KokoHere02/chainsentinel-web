@@ -14,6 +14,9 @@ export interface ChainConfig {
   chain: string
   network: string
   rpcUrl: string
+  rpcHttpUrl: string
+  rpcWsUrl: string | null
+  balanceProtocol: 'HTTP' | 'WS'
   confirmRequired: number
   enabled: boolean
 }
@@ -21,9 +24,12 @@ export interface ChainConfig {
 export interface ChainConfigCreatePayload {
   chain: string
   network: string
-  rpcUrl: string
-  confirmRequired: number
-  enabled: boolean
+  rpcHttpUrl?: string
+  rpcWsUrl?: string
+  balanceProtocol?: 'HTTP' | 'WS'
+  confirmRequired?: number
+  enabled?: boolean
+  rpcUrl?: string
 }
 
 export interface MonitorAddress {

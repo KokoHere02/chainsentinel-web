@@ -39,8 +39,10 @@ export const pricePullTargetDrawerSchemaConfig: DrawerSchemaFieldConfig[] = [
 export const chainDrawerSchemaConfig: DrawerSchemaFieldConfig[] = [
   { key: 'chain', type: 'text', placeholderKey: 'monitorConfig.chainName' },
   { key: 'network', type: 'text', placeholderKey: 'monitorConfig.chainNetwork' },
-  { key: 'rpcUrl', type: 'text', placeholderKey: 'monitorConfig.chainRpcUrl', span: 2 },
-  { key: 'confirmRequired', type: 'number', min: 0, placeholderKey: 'monitorConfig.chainConfirmRequired' },
+  { key: 'rpcHttpUrl', type: 'text', placeholderKey: 'monitorConfig.chainRpcHttpUrl', span: 2 },
+  { key: 'rpcWsUrl', type: 'text', placeholderKey: 'monitorConfig.chainRpcWsUrl', span: 2 },
+  { key: 'balanceProtocol', type: 'text', placeholderKey: 'monitorConfig.chainBalanceProtocol' },
+  { key: 'confirmRequired', type: 'number', min: 1, placeholderKey: 'monitorConfig.chainConfirmRequired' },
   { key: 'enabled', type: 'boolean', placeholderKey: 'common.enabled' },
 ]
 

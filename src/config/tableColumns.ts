@@ -167,13 +167,15 @@ export const monitorConfigPricePullTargetColumns: MonitorConfigColumnConfig[] = 
 ]
 
 export const monitorConfigChainTableLayout: I18nTableLayout = {
-  columnsClass: 'grid min-w-[920px] grid-cols-[100px_120px_minmax(220px,1fr)_120px_100px_220px]',
+  columnsClass:
+    'grid min-w-[1180px] grid-cols-[100px_120px_minmax(260px,1fr)_120px_120px_100px_220px]',
   rowClass:
-    'grid min-w-[920px] grid-cols-[100px_120px_minmax(220px,1fr)_120px_100px_220px] gap-4 border-b border-border/60 px-5 py-4 text-sm last:border-b-0',
+    'grid min-w-[1180px] grid-cols-[100px_120px_minmax(260px,1fr)_120px_120px_100px_220px] gap-4 border-b border-border/60 px-5 py-4 text-sm last:border-b-0',
   headerKeys: [
     'monitorConfig.chainName',
     'monitorConfig.chainNetwork',
-    'monitorConfig.chainRpcUrl',
+    'monitorConfig.chainRpcHttpUrl',
+    'monitorConfig.chainBalanceProtocol',
     'monitorConfig.chainConfirmRequired',
     'monitorConfig.chainEnabled',
     'alerts.action',
@@ -183,7 +185,8 @@ export const monitorConfigChainTableLayout: I18nTableLayout = {
 export const monitorConfigChainColumns: MonitorConfigColumnConfig[] = [
   { key: 'chain', headerKey: 'monitorConfig.chainName' },
   { key: 'network', headerKey: 'monitorConfig.chainNetwork' },
-  { key: 'rpcUrl', headerKey: 'monitorConfig.chainRpcUrl' },
+  { key: 'rpcHttpUrl', headerKey: 'monitorConfig.chainRpcHttpUrl' },
+  { key: 'balanceProtocol', headerKey: 'monitorConfig.chainBalanceProtocol' },
   { key: 'confirmRequired', headerKey: 'monitorConfig.chainConfirmRequired', alignClass: 'text-right' },
   { key: 'enabled', headerKey: 'monitorConfig.chainEnabled' },
   { key: 'actions', headerKey: 'alerts.action' },

@@ -166,7 +166,9 @@ export function useMonitorConfigPage() {
   const chainForm = ref({
     chain: 'ETH',
     network: 'sepolia',
-    rpcUrl: '',
+    rpcHttpUrl: '',
+    rpcWsUrl: '',
+    balanceProtocol: 'HTTP',
     confirmRequired: '12',
     enabled: true,
   })
@@ -294,7 +296,9 @@ export function useMonitorConfigPage() {
         keyword === '' ||
         item.chain.toLowerCase().includes(keyword) ||
         item.network.toLowerCase().includes(keyword) ||
-        item.rpcUrl.toLowerCase().includes(keyword)
+        (item.rpcHttpUrl || item.rpcUrl || '').toLowerCase().includes(keyword) ||
+        (item.rpcWsUrl || '').toLowerCase().includes(keyword) ||
+        (item.balanceProtocol || 'HTTP').toLowerCase().includes(keyword)
       const enabledMatched = enabled === null || item.enabled === enabled
       return keywordMatched && enabledMatched
     })
@@ -1327,10 +1331,24 @@ export function useMonitorConfigPage() {
   async function submitChain() {
     const chain = chainForm.value.chain.trim()
     const network = chainForm.value.network.trim()
-    const rpcUrl = chainForm.value.rpcUrl.trim()
+    const rpcHttpUrl = chainForm.value.rpcHttpUrl.trim()
+    const rpcWsUrl = chainForm.value.rpcWsUrl.trim()
+    const balanceProtocol = chainForm.value.balanceProtocol.trim().toUpperCase()
     const confirmRequired = Number.parseInt(chainForm.value.confirmRequired, 10)
+    const isHttpRpcValid = /^https?:\/\//i.test(rpcHttpUrl)
+    const isWsRpcValid = rpcWsUrl === '' || /^wss?:\/\//i.test(rpcWsUrl)
+    const isProtocolValid = balanceProtocol === 'HTTP' || balanceProtocol === 'WS'
 
-    if (!chain || !network || !rpcUrl || !Number.isFinite(confirmRequired) || confirmRequired < 0) {
+    if (
+      !chain ||
+      !network ||
+      !rpcHttpUrl ||
+      !isHttpRpcValid ||
+      !isWsRpcValid ||
+      !isProtocolValid ||
+      !Number.isFinite(confirmRequired) ||
+      confirmRequired < 1
+    ) {
       chainErrorMessage.value = t('monitorConfig.chainValidationRequired')
       chainSuccessMessage.value = ''
       return
@@ -1345,9 +1363,12 @@ export function useMonitorConfigPage() {
         createChain({
           chain,
           network,
-          rpcUrl,
+          rpcHttpUrl,
+          rpcWsUrl: rpcWsUrl || undefined,
+          balanceProtocol: balanceProtocol as 'HTTP' | 'WS',
           confirmRequired,
           enabled: chainForm.value.enabled,
+          rpcUrl: rpcHttpUrl,
         }),
       fallbackMessage: t('monitorConfig.chainCreateFailed'),
       onSuccess: async (created) => {
@@ -1694,13 +1715,21 @@ export function useMonitorConfigPage() {
     void fetchChainDetail()
   }
 
+  function closeTreeConfigDrawers() {
+    addressDrawerOpen.value = false
+    addressScopeDrawerOpen.value = false
+    scopeTokenDrawerOpen.value = false
+  }
+
   function openAddressCreateDrawer() {
+    closeTreeConfigDrawers()
     editingAddressId.value = null
     addressForm.value = { address: '', tag: '', enabled: true }
     addressDrawerOpen.value = true
   }
 
   function openAddressEditDrawer(address: MonitorAddress) {
+    closeTreeConfigDrawers()
     editingAddressId.value = address.id
     addressForm.value = { address: address.address, tag: address.tag, enabled: address.enabled }
     addressDrawerOpen.value = true
@@ -1711,6 +1740,7 @@ export function useMonitorConfigPage() {
   }
 
   function openAddressScopeCreateDrawer() {
+    closeTreeConfigDrawers()
     editingAddressScopeId.value = null
     addressScopeForm.value = {
       monitorAddressId: addressScopeForm.value.monitorAddressId,
@@ -1721,7 +1751,13 @@ export function useMonitorConfigPage() {
     addressScopeDrawerOpen.value = true
   }
 
+  function openAddressScopeCreateDrawerForAddress(addressId: number) {
+    addressScopeForm.value.monitorAddressId = String(addressId)
+    openAddressScopeCreateDrawer()
+  }
+
   function openAddressScopeEditDrawer(scope: AddressScope) {
+    closeTreeConfigDrawers()
     editingAddressScopeId.value = scope.id
     addressScopeForm.value = {
       monitorAddressId: String(scope.monitorAddressId),
@@ -1737,6 +1773,7 @@ export function useMonitorConfigPage() {
   }
 
   function openScopeTokenCreateDrawer() {
+    closeTreeConfigDrawers()
     editingScopeTokenId.value = null
     scopeTokenForm.value = {
       monitorScopeId: scopeTokenForm.value.monitorScopeId,
@@ -1748,7 +1785,13 @@ export function useMonitorConfigPage() {
     scopeTokenDrawerOpen.value = true
   }
 
+  function openScopeTokenCreateDrawerForScope(scopeId: number) {
+    scopeTokenForm.value.monitorScopeId = String(scopeId)
+    openScopeTokenCreateDrawer()
+  }
+
   function openScopeTokenEditDrawer(token: ScopeToken) {
+    closeTreeConfigDrawers()
     editingScopeTokenId.value = token.id
     scopeTokenForm.value = {
       monitorScopeId: String(token.monitorScopeId),
@@ -1922,9 +1965,11 @@ export function useMonitorConfigPage() {
     openAddressEditDrawer,
     closeAddressDrawer,
     openAddressScopeCreateDrawer,
+    openAddressScopeCreateDrawerForAddress,
     openAddressScopeEditDrawer,
     closeAddressScopeDrawer,
     openScopeTokenCreateDrawer,
+    openScopeTokenCreateDrawerForScope,
     openScopeTokenEditDrawer,
     closeScopeTokenDrawer,
     removeMonitorAddress,
