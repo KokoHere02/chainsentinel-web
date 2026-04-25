@@ -12,12 +12,12 @@ const headerAlignClasses = computed(() => monitorConfigTokenColumns.map((column)
 const tokenTouched = ref<Record<string, boolean>>({})
 const tokenSubmitAttempted = ref(false)
 
-function isValidEvmAddress(value: string) {
-  return /^0x[a-fA-F0-9]{40}$/.test(value)
+function hasWhitespace(value: string) {
+  return /\s/.test(value)
 }
 
 function isValidTokenContract(value: string) {
-  return value.toUpperCase() === 'NATIVE' || isValidEvmAddress(value)
+  return value.length > 0 && !hasWhitespace(value)
 }
 
 function getTokenValidationErrors() {

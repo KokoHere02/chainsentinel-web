@@ -231,43 +231,26 @@ function getSecondaryCell(row: TreeRow) {
   return '--'
 }
 
-function openAddressScopeDrawerFromSelection() {
-  if (selectedAddressId.value !== null) {
-    props.model.addressScopeForm.monitorAddressId = String(selectedAddressId.value)
-    lockedAddressId.value = selectedAddressId.value
-  }
-  props.model.openAddressScopeCreateDrawer()
-}
-
-function openScopeTokenDrawerFromSelection() {
-  if (selectedScopeId.value !== null) {
-    props.model.scopeTokenForm.monitorScopeId = String(selectedScopeId.value)
-    lockedScopeId.value = selectedScopeId.value
-  }
-  props.model.openScopeTokenCreateDrawer()
-}
-
 function openAddressScopeDrawerForAddress(addressId: number) {
   selectedAddressId.value = addressId
-  props.model.addressScopeForm.monitorAddressId = String(addressId)
   lockedAddressId.value = addressId
-  props.model.openAddressScopeCreateDrawer()
+  props.model.openAddressScopeCreateDrawerForAddress(addressId)
 }
 
 function openScopeTokenDrawerForScope(scopeId: number) {
   selectedScopeId.value = scopeId
-  props.model.scopeTokenForm.monitorScopeId = String(scopeId)
   lockedScopeId.value = scopeId
-  props.model.openScopeTokenCreateDrawer()
+  props.model.openScopeTokenCreateDrawerForScope(scopeId)
 }
 
 const addressScopeDrawerSchemaWithOptions = computed(() => {
+  const addressOptions = props.model.addressOptions ?? []
   return props.model.addressScopeDrawerSchema.map((field: any) => {
     if (field.key === 'monitorAddressId') {
       const options =
         lockedAddressId.value === null
-          ? props.model.addressOptions
-          : props.model.addressOptions.filter(
+          ? addressOptions
+          : addressOptions.filter(
               (item: { value: string | number }) => Number(item.value) === lockedAddressId.value,
             )
       return {
@@ -283,12 +266,13 @@ const addressScopeDrawerSchemaWithOptions = computed(() => {
 })
 
 const scopeTokenDrawerSchemaWithOptions = computed(() => {
+  const scopeOptions = props.model.addressScopeOptions ?? []
   return props.model.scopeTokenDrawerSchema.map((field: any) => {
     if (field.key === 'monitorScopeId') {
       const options =
         lockedScopeId.value === null
-          ? props.model.addressScopeOptions
-          : props.model.addressScopeOptions.filter(
+          ? scopeOptions
+          : scopeOptions.filter(
               (item: { value: string | number }) => Number(item.value) === lockedScopeId.value,
             )
       return {
@@ -353,7 +337,6 @@ const tokenSubmitLabel = computed(() =>
 const treeTableLoading = computed(
   () => Boolean(props.model.loadingAddresses) && treeRows.value.length === 0,
 )
-
 const addressTouched = ref<Record<string, boolean>>({})
 const addressSubmitAttempted = ref(false)
 const scopeTokenTouched = ref<Record<string, boolean>>({})
@@ -367,12 +350,16 @@ function getTokenCount(scopeId: number) {
   return tokensByScopeId.value.get(scopeId)?.length ?? 0
 }
 
-function isValidEvmAddress(value: string) {
-  return /^0x[a-fA-F0-9]{40}$/.test(value)
+function hasWhitespace(value: string) {
+  return /\s/.test(value)
+}
+
+function isValidAddress(value: string) {
+  return value.length > 0 && !hasWhitespace(value)
 }
 
 function isValidTokenContract(value: string) {
-  return value.toUpperCase() === 'NATIVE' || isValidEvmAddress(value)
+  return value.length > 0 && !hasWhitespace(value)
 }
 
 function getAddressValidationErrors() {
@@ -382,7 +369,7 @@ function getAddressValidationErrors() {
 
   if (!address) {
     errors.address = props.model.t('monitorConfig.validationAddressRequired')
-  } else if (!isValidEvmAddress(address)) {
+  } else if (!isValidAddress(address)) {
     errors.address = props.model.t('monitorConfig.validationAddressFormat')
   }
 
@@ -589,12 +576,6 @@ function onDelete(row: TreeRow) {
         <AppButton size="sm" variant="secondary" @click="model.openAddressCreateDrawer">
           {{ model.t('monitorConfig.treeTypeAddress') }}
         </AppButton>
-        <AppButton size="sm" variant="secondary" :disabled="selectedAddressId === null" @click="openAddressScopeDrawerFromSelection">
-          {{ model.t('monitorConfig.treeTypeScope') }}
-        </AppButton>
-        <AppButton size="sm" variant="secondary" :disabled="selectedScopeId === null" @click="openScopeTokenDrawerFromSelection">
-          {{ model.t('monitorConfig.treeTypeToken') }}
-        </AppButton>
       </div>
     </div>
 
@@ -651,6 +632,22 @@ function onDelete(row: TreeRow) {
           <span class="min-w-0 text-xs text-muted">{{ model.getEnabledText(Boolean(row.enabled)) }}</span>
         </div>
         <div class="flex items-center gap-3">
+          <button
+            v-if="row.rowType === 'address'"
+            class="text-muted hover:text-primary transition-colors"
+            :title="model.t('monitorConfig.treeTypeScope')"
+            @click.stop="openAddressScopeDrawerForAddress(row.id)"
+          >
+            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+          </button>
+          <button
+            v-if="row.rowType === 'scope'"
+            class="text-muted hover:text-primary transition-colors"
+            :title="model.t('monitorConfig.treeTypeToken')"
+            @click.stop="openScopeTokenDrawerForScope(row.id)"
+          >
+            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+          </button>
           <button class="text-muted hover:text-primary transition-colors" @click.stop="onEdit(row)">
             <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
           </button>
