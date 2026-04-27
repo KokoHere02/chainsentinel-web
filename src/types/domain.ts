@@ -155,6 +155,155 @@ export interface MonitorTreeQueryParams {
   limit?: number
 }
 
+export interface DashboardOverview {
+  monitorAddressCount: number
+  enabledRuleCount: number
+  todayAlertCount: number
+  todayHighSeverityAlertCount: number
+  activeTradingPairCount: number
+  runningBackfillCount: number
+}
+
+export interface DashboardPriceSummaryQueryParams {
+  window?: string
+  limit?: number
+}
+
+export interface DashboardPriceSummaryItem {
+  instId: string
+  latestPrice: string | number
+  baselinePrice: string | number
+  changePct: string | number
+  latestQuoteTs: number
+}
+
+export interface DashboardPriceTrendQueryParams {
+  instId: string
+  from?: number
+  to?: number
+  bucketMs?: number
+  limit?: number
+}
+
+export interface DashboardPriceTrendItem {
+  bucketStartTs: number
+  lastPrice: string | number
+  minPrice: string | number
+  maxPrice: string | number
+  count: number
+}
+
+export interface DashboardBackfillSummaryQueryParams {
+  from?: number
+  to?: number
+}
+
+export interface DashboardBackfillSummary {
+  total?: number
+  queued?: number
+  running?: number
+  succeeded?: number
+  failed?: number
+  [key: string]: number | string | null | undefined
+}
+
+export interface DashboardBackfillSummaryBucket {
+  status?: string
+  key?: string
+  total?: number
+  count?: number
+  value?: number
+}
+
+export type DashboardBackfillSummaryResponse =
+  | DashboardBackfillSummary
+  | DashboardBackfillSummaryBucket[]
+
+export type DashboardBackfillTaskStatus = 'QUEUED' | 'RUNNING' | 'SUCCEEDED' | 'FAILED'
+
+export interface DashboardBackfillTasksQueryParams {
+  page?: number
+  size?: number
+  status?: DashboardBackfillTaskStatus
+  instId?: string
+}
+
+export interface DashboardBackfillTaskItem {
+  taskId: string
+  status: DashboardBackfillTaskStatus | string
+  instId?: string
+  fromTs?: number
+  toTs?: number
+  bar?: string
+  pageLimit?: number
+  maxRounds?: number
+  sleepMs?: number
+  submittedAt?: string
+  startedAt?: string
+  finishedAt?: string
+  error?: string
+  result?: unknown
+}
+
+export interface DashboardListResponse<T> {
+  content?: T[]
+  items?: T[]
+  list?: T[]
+  records?: T[]
+  total?: number
+  totalElements?: number
+}
+
+export type DashboardBackfillTasksResponse =
+  | DashboardBackfillTaskItem[]
+  | DashboardListResponse<DashboardBackfillTaskItem>
+
+export interface DashboardAlertsSummaryTrendItem {
+  bucketStartTs: number
+  total: number
+}
+
+export interface DashboardAlertsSummarySeverityItem {
+  severity: AlertSeverity
+  total: number
+}
+
+export interface DashboardAlertsSummaryTopRuleItem {
+  ruleId: number
+  ruleName: string
+  total: number
+}
+
+export interface DashboardAlertsSummary {
+  trend: DashboardAlertsSummaryTrendItem[]
+  severities: DashboardAlertsSummarySeverityItem[]
+  topByRule: DashboardAlertsSummaryTopRuleItem[]
+}
+
+export interface DashboardAlertsRecentItem {
+  id: number
+  ruleId?: number
+  severity?: AlertSeverity
+  sendStatus?: string
+  lastError?: string
+  createdAt?: string
+  sentAt?: string
+}
+
+export interface DashboardHealthSummary {
+  totalProviders: number
+  startedProviders: number
+  connectedProviders: number
+  providersWithRecentError: number
+  runningBackfillCount: number
+  wsProviders?: PriceStreamProviderStatus[]
+}
+
+export interface DashboardMonitoringTreeQueryParams {
+  enabledOnly?: boolean
+  limit?: number
+}
+
 export interface MonitorToken {
   id: number
   chain: string

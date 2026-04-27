@@ -1,16 +1,23 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
-import { PageHeader } from '../components/ui'
+
+import { AppAlert, AppButton, AppCard, AppLoadingState, PageHeader, StatCard } from '../components/ui'
 import { useDashboardPage } from '../composables/useDashboardPage'
-import { formatNumber, formatPercent } from '../utils/formatters'
+import { formatDateTime, formatNumber, formatPercent } from '../utils/formatters'
 
 const {
   t,
+  loading,
+  errorMessage,
   stats,
   severities,
   recentEvents,
   ruleCoverage,
   totalCoverage,
+  priceSummaryRows,
+  backfillSummaryItems,
+  backfillTaskRows,
+  fetchDashboard,
 } = useDashboardPage()
 
 const { locale } = useI18n()
@@ -22,6 +29,21 @@ function formatDashboardNumber(value: number) {
   })
 }
 
+function formatPrice(value: number | null) {
+  if (value === null) return '--'
+  return formatNumber(value, {
+    locale: locale.value,
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 6,
+  })
+}
+
+function formatChange(value: number | null) {
+  if (value === null) return '--'
+  const sign = value >= 0 ? '+' : ''
+  return `${sign}${formatPercent(value, { locale: locale.value, isRatio: false, maximumFractionDigits: 2 })}`
+}
+
 function formatDashboardPercentFromRatio(value: number) {
   return formatPercent(value, {
     locale: locale.value,
@@ -29,138 +51,230 @@ function formatDashboardPercentFromRatio(value: number) {
     maximumFractionDigits: 0,
   })
 }
+
+function formatEventTime(value: string) {
+  return formatDateTime(value, {
+    locale: locale.value,
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hour12: false,
+  })
+}
+
+function formatTaskStatus(status: string) {
+  const upper = status.toUpperCase()
+  if (upper === 'SUCCEEDED') return 'bg-emerald-500/10 text-emerald-600'
+  if (upper === 'FAILED') return 'bg-rose-500/10 text-rose-600'
+  if (upper === 'RUNNING') return 'bg-sky-500/10 text-sky-600'
+  return 'bg-amber-500/10 text-amber-600'
+}
+
+function severityBarWidth(value: number) {
+  const total = severities.value.reduce((sum, item) => sum + item.value, 0)
+  if (!total) return '0%'
+  return `${(value / total) * 100}%`
+}
 </script>
 
 <template>
-  <section class="space-y-8 pb-10">
-    <!-- Hero Header with Cyber Grid and Beam Effect -->
-    <div class="relative overflow-hidden rounded-[2.5rem] border border-primary/20 bg-surface/10 px-8 py-10 shadow-panel backdrop-blur-2xl border-beam cyber-grid">
-      <div class="relative z-10 flex flex-col gap-8 lg:flex-row lg:items-center lg:justify-between">
+  <section class="space-y-6 pb-10">
+    <AppCard class="relative overflow-hidden">
+      <div class="pointer-events-none absolute inset-y-0 right-0 hidden w-1/3 bg-gradient-to-l from-primary/10 to-transparent lg:block"></div>
+      <div class="relative z-10 flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
         <div class="max-w-3xl">
-          <div class="inline-flex items-center gap-2 rounded-full border border-primary/30 bg-primary/10 px-3 py-1 text-[10px] font-bold uppercase tracking-widest text-primary">
-            <span class="relative flex h-2 w-2">
-              <span class="absolute inline-flex h-full w-full animate-ping rounded-full bg-primary opacity-75"></span>
-              <span class="relative inline-flex h-2 w-2 rounded-full bg-primary"></span>
-            </span>
+          <p class="text-[11px] font-semibold uppercase tracking-[0.2em] text-primary/80">
             {{ t('dashboard.heroEyebrow') }}
-          </div>
-          <h2 class="mt-6 text-4xl font-black tracking-tight text-text sm:text-5xl">
+          </p>
+          <h2 class="mt-3 text-2xl font-semibold tracking-tight text-text sm:text-3xl">
             {{ t('dashboard.heroTitle') }}
           </h2>
-          <p class="mt-4 text-lg font-medium leading-relaxed text-muted/90">
+          <p class="mt-3 text-sm leading-6 text-muted sm:text-base">
             {{ t('dashboard.heroDescription') }}
           </p>
         </div>
 
-        <div class="shrink-0">
-          <div class="rounded-3xl border border-white/5 bg-white/5 p-1 backdrop-blur-3xl">
-            <div class="rounded-[1.4rem] border border-primary/20 bg-primary/5 px-6 py-6 text-center">
-              <p class="text-[10px] font-bold uppercase tracking-[0.2em] text-primary">{{ t('dashboard.windowLabel') }}</p>
-              <p class="mt-2 text-2xl font-black text-text">{{ t('dashboard.last24Hours') }}</p>
-              <div class="mt-4 flex justify-center gap-1">
-                <div v-for="i in 5" :key="i" class="h-6 w-1 rounded-full bg-primary/20" :class="{'animate-pulse bg-primary/60': i === 3}"></div>
-              </div>
-            </div>
+        <div class="flex w-full flex-col gap-3 sm:w-auto sm:flex-row sm:items-center">
+          <div class="ui-chip inline-flex w-fit items-center gap-2">
+            <span class="data-dot"></span>
+            <span>{{ t('dashboard.windowLabel') }}: {{ t('dashboard.last24Hours') }}</span>
           </div>
+          <AppButton variant="primary" :disabled="loading" @click="fetchDashboard">
+            {{ t('common.search') }}
+          </AppButton>
         </div>
       </div>
-      
-      <!-- Decorative background elements -->
-      <div class="absolute -right-20 -top-20 h-64 w-64 rounded-full bg-primary/10 blur-[100px]"></div>
-      <div class="absolute -bottom-20 -left-20 h-64 w-64 rounded-full bg-accent/10 blur-[100px]"></div>
+    </AppCard>
+
+    <AppAlert v-if="errorMessage" variant="error">{{ errorMessage }}</AppAlert>
+    <AppLoadingState v-if="loading" :label="t('common.loading')" />
+
+    <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <StatCard
+        v-for="item in stats"
+        :key="item.label"
+        :label="item.label"
+        :value="formatDashboardNumber(item.value)"
+        :hint="item.hint"
+      />
     </div>
 
-    <!-- Stats Row: Borderless with vibrant indicators -->
-    <div class="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-      <div v-for="item in stats" :key="item.label" class="group relative overflow-hidden rounded-3xl p-1 transition-all duration-300 hover:-translate-y-1">
-        <div class="absolute inset-0 bg-gradient-to-br from-primary/20 to-transparent opacity-0 group-hover:opacity-100 transition-opacity"></div>
-        <div class="relative h-full rounded-[1.4rem] bg-surface/40 p-6 backdrop-blur-xl">
-          <p class="text-[10px] font-bold uppercase tracking-[0.2em] text-muted/60 group-hover:text-primary/70 transition-colors">{{ item.label }}</p>
-          <p class="mt-4 text-3xl font-black tracking-tight text-text">{{ item.value }}</p>
-          <div class="mt-4 flex items-center gap-2">
-            <div class="h-1 flex-1 overflow-hidden rounded-full bg-border/20">
-              <div class="h-full bg-primary/50" :style="{ width: '65%' }"></div>
-            </div>
-            <span class="text-[10px] font-bold text-muted/40 uppercase tracking-tighter">{{ item.hint }}</span>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <div class="grid gap-6 xl:grid-cols-[1.2fr_0.8fr]">
-      <!-- Signals Section: Modern Timeline Style -->
-      <div class="relative rounded-[2rem] border border-border/40 bg-surface/20 p-8 backdrop-blur-xl">
-        <div class="mb-8 flex items-center justify-between">
+    <div class="grid gap-6 xl:grid-cols-[1.35fr_1fr]">
+      <AppCard>
+        <div class="mb-5">
           <PageHeader :title="t('dashboard.recentSignals')" :description="t('dashboard.recentSignalsDescription')" />
-	          <button class="rounded-full bg-surface/60 px-4 py-2 text-xs font-bold text-primary hover:bg-primary hover:text-white transition-all">
-	            {{ t('dashboard.viewAll') }}
-	          </button>
         </div>
-
-        <div class="space-y-6">
+        <div class="max-h-[420px] space-y-3 overflow-y-auto pr-2">
           <div
             v-for="(item, idx) in recentEvents"
-            :key="`${item.time}-${item.title}`"
-            class="relative flex gap-6 pl-6 before:absolute before:bottom-0 before:left-0 before:top-8 before:w-px before:bg-gradient-to-b before:from-primary/40 before:to-transparent"
-            :class="{'before:to-border/10': idx !== recentEvents.length - 1}"
+            :key="item.id"
+            class="relative flex gap-4 pl-5 before:absolute before:bottom-0 before:left-0 before:top-8 before:w-px before:bg-gradient-to-b before:from-primary/40 before:to-transparent"
+            :class="{ 'before:to-border/10': idx !== recentEvents.length - 1 }"
           >
-            <div class="absolute left-[-4px] top-2 h-2 w-2 rounded-full border border-primary bg-background shadow-[0_0_8px_hsl(var(--primary))]"></div>
-            <div class="flex-1 rounded-2xl border border-border/30 bg-surface/30 p-5 transition-all hover:bg-surface/50 hover:border-primary/20">
-              <div class="flex items-center justify-between mb-2">
-                <span class="text-[10px] font-black uppercase tracking-widest text-primary/60">{{ item.time }}</span>
-	                <span class="rounded-md bg-primary/10 px-2 py-0.5 text-[10px] font-bold text-primary">{{ item.toneLabel }}</span>
+            <div class="absolute left-[-3px] top-2 h-1.5 w-1.5 rounded-full bg-primary"></div>
+            <div class="flex-1 rounded-xl border border-border/50 bg-surface/60 p-3.5">
+              <div class="mb-1 flex items-center justify-between">
+                <span class="text-[10px] font-bold uppercase tracking-widest text-muted">{{ formatEventTime(item.time) }}</span>
+                <span class="rounded-md bg-primary/10 px-2 py-0.5 text-[10px] font-semibold text-primary">{{ item.toneLabel }}</span>
               </div>
-              <p class="text-sm font-bold text-text">{{ item.title }}</p>
-              <p class="mt-2 text-xs leading-relaxed text-muted/80">{{ item.detail }}</p>
+              <p class="text-sm font-semibold text-text">{{ item.title }}</p>
+              <p class="mt-1 text-xs leading-relaxed text-muted">{{ item.detail }}</p>
             </div>
           </div>
+          <p v-if="recentEvents.length === 0" class="text-sm text-muted">{{ t('dashboard.emptyRecentSignals') }}</p>
         </div>
-      </div>
+      </AppCard>
 
       <div class="space-y-6">
-        <!-- Severity Mix: Glass List -->
-        <div class="relative rounded-[2rem] border border-primary/20 bg-primary/5 p-8 backdrop-blur-xl">
+        <AppCard>
           <PageHeader :title="t('dashboard.severityMix')" :description="t('dashboard.severityMixHint')" />
-          <div class="mt-8 flex flex-wrap gap-2">
+          <div class="mt-5 grid gap-3">
             <div
               v-for="item in severities"
               :key="item.label"
-              class="flex flex-1 min-w-[120px] flex-col rounded-2xl border border-border/40 bg-surface/60 p-4 transition-all hover:border-primary/40"
+              class="rounded-xl border border-border/50 bg-surface/60 p-3.5"
             >
-              <div class="flex items-center gap-2 mb-3">
-                <span class="h-2 w-2 rounded-full" :class="item.dot"></span>
-                <span class="text-[10px] font-bold uppercase tracking-wider text-muted">{{ item.label }}</span>
+              <div class="mb-2 flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                  <span class="h-2 w-2 rounded-full" :class="item.dot"></span>
+                  <span class="text-[11px] font-semibold uppercase tracking-wide text-muted">{{ item.label }}</span>
+                </div>
+                <span class="text-xl font-bold text-text">{{ formatDashboardNumber(item.value) }}</span>
               </div>
-              <span class="text-2xl font-black text-text">{{ item.value }}</span>
+              <div class="h-1.5 w-full overflow-hidden rounded-full bg-border/30">
+                <div class="h-full rounded-full" :class="item.dot" :style="{ width: severityBarWidth(item.value) }"></div>
+              </div>
             </div>
           </div>
-        </div>
+        </AppCard>
 
-        <!-- Rule Coverage: Compact Dynamic Style -->
-        <div class="relative rounded-[2rem] border border-border/40 bg-surface/20 p-8 backdrop-blur-xl">
+        <AppCard>
           <PageHeader :title="t('dashboard.ruleCoverage')" :description="t('dashboard.ruleCoverageDescription')" />
-          <div class="mt-6 grid gap-3">
+          <div class="mt-5 grid gap-3">
             <div
               v-for="item in ruleCoverage"
               :key="item.label"
-              class="group flex items-center gap-4 rounded-xl border border-transparent bg-surface-muted/30 p-3 hover:bg-surface-muted/50 transition-colors"
+              class="group rounded-xl border border-border/40 bg-surface/60 p-3.5"
             >
-	              <div class="h-10 w-10 flex shrink-0 items-center justify-center rounded-lg bg-surface/80 text-xs font-bold text-primary group-hover:scale-110 transition-transform">
-	                {{ formatDashboardPercentFromRatio(item.value / (totalCoverage || 1)) }}
-	              </div>
-	              <div class="flex-1 min-w-0">
-	                <div class="flex items-center justify-between mb-1.5">
-	                  <p class="truncate text-xs font-bold text-text">{{ item.label }}</p>
-	                  <p class="text-[10px] font-medium text-muted">{{ formatDashboardNumber(item.value) }}/{{ formatDashboardNumber(totalCoverage) }}</p>
-	                </div>
+              <div class="mb-2 flex items-center justify-between">
+                <p class="text-[11px] font-semibold text-primary">
+                  {{ formatDashboardPercentFromRatio(item.value / (totalCoverage || 1)) }}
+                </p>
+                <p class="text-[11px] text-muted">{{ formatDashboardNumber(item.value) }}/{{ formatDashboardNumber(totalCoverage) }}</p>
+              </div>
+              <div>
+                <div class="mb-1.5 flex items-center justify-between">
+                  <p class="truncate text-xs font-bold text-text">{{ item.label }}</p>
+                </div>
                 <div class="h-1 w-full overflow-hidden rounded-full bg-border/20">
-                  <div class="h-full rounded-full transition-all duration-1000" :class="item.tone" :style="{ width: `${(item.value / totalCoverage) * 100}%` }" />
+                  <div class="h-full rounded-full" :class="item.tone" :style="{ width: `${(item.value / (totalCoverage || 1)) * 100}%` }" />
                 </div>
               </div>
             </div>
+            <p v-if="ruleCoverage.length === 0" class="text-sm text-muted">{{ t('dashboard.emptyRuleCoverage') }}</p>
           </div>
-        </div>
+        </AppCard>
       </div>
     </div>
+
+    <AppCard>
+      <PageHeader :title="t('dashboard.priceSummary')" :description="t('dashboard.priceSummaryDescription')" />
+      <div class="mt-5 overflow-x-auto">
+        <table class="w-full min-w-[760px] table-fixed text-left">
+          <thead>
+            <tr class="border-b border-border/70 text-[11px] uppercase tracking-wide text-muted">
+              <th class="px-3 py-3">{{ t('dashboard.priceInstId') }}</th>
+              <th class="px-3 py-3 text-right">{{ t('dashboard.priceLatest') }}</th>
+              <th class="px-3 py-3 text-right">{{ t('dashboard.priceBaseline') }}</th>
+              <th class="px-3 py-3 text-right">{{ t('dashboard.priceChangePct') }}</th>
+              <th class="px-3 py-3 text-right">{{ t('dashboard.priceUpdatedAtCol') }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="item in priceSummaryRows" :key="item.instId" class="border-b border-border/50 last:border-0 text-sm">
+              <td class="px-3 py-3 font-semibold text-text">{{ item.instId }}</td>
+              <td class="px-3 py-3 text-right text-text">{{ formatPrice(item.latestPrice) }}</td>
+              <td class="px-3 py-3 text-right text-muted">{{ formatPrice(item.baselinePrice) }}</td>
+              <td class="px-3 py-3 text-right" :class="item.changePct !== null && item.changePct >= 0 ? 'text-emerald-600' : 'text-rose-600'">
+                {{ formatChange(item.changePct) }}
+              </td>
+              <td class="px-3 py-3 text-right text-muted">{{ item.latestQuoteTs ? formatDateTime(item.latestQuoteTs, { locale }) : '--' }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p v-if="priceSummaryRows.length === 0" class="mt-4 text-sm text-muted">{{ t('dashboard.emptyPriceSummary') }}</p>
+    </AppCard>
+
+    <AppCard>
+      <PageHeader :title="t('dashboard.backfillSummary')" :description="t('dashboard.backfillSummaryDescription')" />
+      <div class="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div v-for="item in backfillSummaryItems" :key="item.key" class="rounded-xl border border-border/50 bg-surface/60 px-4 py-3">
+          <p class="text-[11px] font-semibold uppercase tracking-wide text-muted">{{ item.label }}</p>
+          <p class="mt-2 text-2xl font-black text-text">{{ formatDashboardNumber(item.value) }}</p>
+        </div>
+      </div>
+      <p v-if="backfillSummaryItems.length === 0" class="mt-4 text-sm text-muted">{{ t('dashboard.emptyBackfillSummary') }}</p>
+    </AppCard>
+
+    <AppCard>
+      <PageHeader :title="t('dashboard.backfillTasks')" :description="t('dashboard.backfillTasksDescription')" />
+      <div class="mt-5 overflow-x-auto">
+        <table class="w-full min-w-[980px] table-fixed text-left">
+          <thead>
+            <tr class="border-b border-border/70 text-[11px] uppercase tracking-wide text-muted">
+              <th class="px-3 py-3">{{ t('dashboard.backfillTaskId') }}</th>
+              <th class="px-3 py-3">{{ t('dashboard.backfillStatusCol') }}</th>
+              <th class="px-3 py-3">{{ t('dashboard.backfillInstId') }}</th>
+              <th class="px-3 py-3">{{ t('dashboard.backfillBar') }}</th>
+              <th class="px-3 py-3 text-right">{{ t('dashboard.backfillRange') }}</th>
+              <th class="px-3 py-3 text-right">{{ t('dashboard.backfillSubmittedAt') }}</th>
+              <th class="px-3 py-3 text-right">{{ t('dashboard.backfillFinishedAt') }}</th>
+              <th class="px-3 py-3">{{ t('dashboard.backfillError') }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="item in backfillTaskRows" :key="item.taskId" class="border-b border-border/50 last:border-0 text-sm">
+              <td class="px-3 py-3 font-semibold text-text truncate">{{ item.taskId }}</td>
+              <td class="px-3 py-3">
+                <span class="rounded-md px-2 py-1 text-xs font-semibold" :class="formatTaskStatus(item.status)">
+                  {{ item.status }}
+                </span>
+              </td>
+              <td class="px-3 py-3 text-text">{{ item.instId }}</td>
+              <td class="px-3 py-3 text-muted">{{ item.bar }}</td>
+              <td class="px-3 py-3 text-right text-muted">
+                {{ item.fromTs ? formatDateTime(item.fromTs, { locale }) : '--' }} ~
+                {{ item.toTs ? formatDateTime(item.toTs, { locale }) : '--' }}
+              </td>
+              <td class="px-3 py-3 text-right text-muted">{{ item.submittedAt !== '--' ? formatEventTime(item.submittedAt) : '--' }}</td>
+              <td class="px-3 py-3 text-right text-muted">{{ item.finishedAt !== '--' ? formatEventTime(item.finishedAt) : '--' }}</td>
+              <td class="px-3 py-3 text-rose-600 truncate">{{ item.error || '--' }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p v-if="backfillTaskRows.length === 0" class="mt-4 text-sm text-muted">{{ t('dashboard.emptyBackfillTasks') }}</p>
+    </AppCard>
   </section>
 </template>
