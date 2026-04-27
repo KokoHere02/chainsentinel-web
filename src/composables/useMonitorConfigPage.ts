@@ -401,6 +401,16 @@ export function useMonitorConfigPage() {
     return `${toHoldingKey(chain, address)}::${tokenContract.trim().toUpperCase()}`
   }
 
+  function isNativeTokenContract(tokenContract: string) {
+    const normalized = tokenContract.trim().toUpperCase()
+    return (
+      normalized === 'NATIVE' ||
+      normalized === 'NATIVE_TOKEN' ||
+      normalized === 'NATIVE_COIN' ||
+      normalized === 'NATIVECOIN'
+    )
+  }
+
   function normalizeAddress(value: string) {
     return value.trim().toLowerCase()
   }
@@ -702,8 +712,18 @@ export function useMonitorConfigPage() {
           const tokenKey = toHoldingTokenKey(row.chain, row.address, row.tokenContract)
 
           const existingAddress = latestByAddress[addressKey]
-          if (!existingAddress || safeTimestamp(row.balanceUpdatedAt) >= safeTimestamp(existingAddress.balanceUpdatedAt)) {
+          if (!existingAddress) {
             latestByAddress[addressKey] = row
+          } else {
+            const rowIsNative = isNativeTokenContract(row.tokenContract)
+            const existingIsNative = isNativeTokenContract(existingAddress.tokenContract)
+            if (
+              (rowIsNative && !existingIsNative) ||
+              (rowIsNative === existingIsNative &&
+                safeTimestamp(row.balanceUpdatedAt) >= safeTimestamp(existingAddress.balanceUpdatedAt))
+            ) {
+              latestByAddress[addressKey] = row
+            }
           }
 
           const existingToken = latestByAddressToken[tokenKey]

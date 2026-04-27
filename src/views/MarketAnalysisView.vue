@@ -25,6 +25,9 @@ const {
   onSelectedKlineIntervalChange,
   klineLoading,
   klineErrorMessage,
+  canLoadOlderHistory,
+  loadingOlderHistory,
+  loadOlderHistoryCandles,
 } = useMarketKline({ t })
 </script>
 
@@ -109,6 +112,9 @@ const {
           class="mt-5"
           :candles="klineCandles"
           :interval-ms="klineIntervalMs"
+          :can-load-older="canLoadOlderHistory"
+          :loading-older="loadingOlderHistory"
+          @request-older="loadOlderHistoryCandles"
         />
         <div v-else class="mt-5 rounded-[1.25rem] border border-border/80 bg-slate-950/95 px-4 py-16 text-center text-sm text-slate-300">
           {{ t('dashboard.klineWaiting') }}

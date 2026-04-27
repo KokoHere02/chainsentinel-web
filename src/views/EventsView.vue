@@ -28,6 +28,7 @@ const {
   totalPages,
   canGoPrevious,
   canGoNext,
+  selectedQuickRange,
   browserTimeZone,
   searchEvents,
   onStatusModelChange,
@@ -145,9 +146,9 @@ async function copyText(value: string, label: string) {
         />
       </div>
       <div class="flex flex-wrap gap-4">
-        <AppButton size="sm" variant="secondary" @click="applyLast1Hour">{{ t('events.last1Hour') }}</AppButton>
-        <AppButton size="sm" variant="secondary" @click="applyLast24Hours">{{ t('events.last24Hours') }}</AppButton>
-        <AppButton size="sm" variant="secondary" @click="applyLast7Days">{{ t('events.last7Days') }}</AppButton>
+        <AppButton size="sm" :variant="selectedQuickRange === '1h' ? 'accent' : 'secondary'" @click="applyLast1Hour">{{ t('events.last1Hour') }}</AppButton>
+        <AppButton size="sm" :variant="selectedQuickRange === '24h' ? 'accent' : 'secondary'" @click="applyLast24Hours">{{ t('events.last24Hours') }}</AppButton>
+        <AppButton size="sm" :variant="selectedQuickRange === '7d' ? 'accent' : 'secondary'" @click="applyLast7Days">{{ t('events.last7Days') }}</AppButton>
         <AppButton @click="searchEvents">{{ t('common.search') }}</AppButton>
         <AppButton variant="secondary" @click="resetFilters">{{ t('common.reset') }}</AppButton>
       </div>

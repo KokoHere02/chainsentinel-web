@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, toRef } from 'vue'
+import { computed, ref, toRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useKlineViewport } from '../../composables/useKlineViewport'
 import { formatDateTime, formatNumber } from '../../utils/formatters'
@@ -15,7 +15,14 @@ export interface KlineCandle {
 const props = defineProps<{
   candles: KlineCandle[]
   intervalMs: number
+  canLoadOlder?: boolean
+  loadingOlder?: boolean
 }>()
+
+const emit = defineEmits<{
+  requestOlder: []
+}>()
+
 const { locale } = useI18n()
 
 const chartWidth = 1200
@@ -29,24 +36,65 @@ const {
   isDragging,
   zoomPercent,
   visibleCandles,
+  visibleStart,
   zoomIn,
   zoomOut,
   resetView,
+  lockCurrentVisibleCount,
+  unlockVisibleCount,
   onWheel,
   onPointerDown,
   onPointerMove,
   onPointerUp,
 } = useKlineViewport(toRef(props, 'candles'), {
   minVisibleCandles: 24,
+  defaultVisibleCandles: 240,
   maxZoomRatio: 12,
 })
+const lastOlderRequestAt = ref(0)
+const pendingOlderRequest = ref(false)
 
 function clamp(value: number, min: number, max: number) {
   return Math.min(Math.max(value, min), max)
 }
 
+function requestOlderIfNeeded() {
+  if (!props.canLoadOlder || props.loadingOlder) return
+  const now = Date.now()
+  if (now - lastOlderRequestAt.value < 800) return
+  lastOlderRequestAt.value = now
+  lockCurrentVisibleCount()
+  pendingOlderRequest.value = true
+  emit('requestOlder')
+}
+
+function onZoomInClick() {
+  unlockVisibleCount()
+  zoomIn()
+}
+
+function onZoomOutClick() {
+  unlockVisibleCount()
+  zoomOut()
+}
+
+function onResetViewClick() {
+  unlockVisibleCount()
+  resetView()
+}
+
 function onChartPointerMove(event: PointerEvent) {
   onPointerMove(event, plotWidth.value)
+  if (visibleStart.value === 0 && event.movementX > 0) {
+    requestOlderIfNeeded()
+  }
+}
+
+function onChartWheel(event: WheelEvent) {
+  onWheel(event)
+  if (visibleStart.value === 0 && event.deltaX > 0) {
+    requestOlderIfNeeded()
+  }
 }
 
 const priceMin = computed(() => {
@@ -215,17 +263,34 @@ const xLabels = computed(() => {
 })
 
 const verticalGridX = computed(() => xLabels.value.map((item) => item.x))
+
+watch(
+  () => props.loadingOlder,
+  (loading) => {
+    if (loading) return
+    if (!pendingOlderRequest.value) return
+    pendingOlderRequest.value = false
+  },
+)
 </script>
 
 <template>
   <div
     class="select-none overflow-hidden rounded-[1.25rem] border border-border/80 bg-slate-950/95 px-2 py-3"
-    @wheel.prevent="onWheel"
+    @wheel.prevent="onChartWheel"
   >
-    <div class="mb-3 flex items-center justify-end gap-2 text-[11px] text-slate-300">
+    <div class="mb-3 flex items-center justify-between gap-2 text-[11px] text-slate-300">
+      <button
+        type="button"
+        class="rounded-md border border-slate-700 px-2 py-1 leading-none transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50"
+        :disabled="!canLoadOlder || loadingOlder"
+        @click="requestOlderIfNeeded"
+      >
+        {{ loadingOlder ? $t('dashboard.klineLoadingOlder') : $t('dashboard.klineLoadOlder') }}
+      </button>
       <span
         class="inline-flex items-center rounded-md border border-slate-700/80 bg-slate-900/70 px-2 py-1 font-mono tabular-nums leading-none"
-        title="可视K线/总K线"
+        :title="`${$t('dashboard.klineVisibleCount')}: ${visibleCandles.length}/${candles.length}`"
       >
         {{ visibleCandles.length }}/{{ candles.length }}
       </span>
@@ -233,21 +298,21 @@ const verticalGridX = computed(() => xLabels.value.map((item) => item.x))
         <button
           type="button"
           class="rounded-md border border-slate-700 px-2 py-1 leading-none transition hover:bg-slate-800"
-          @click="zoomOut"
+          @click="onZoomOutClick"
         >
           -
         </button>
         <button
           type="button"
           class="rounded-md border border-slate-700 px-2 py-1 leading-none transition hover:bg-slate-800"
-          @click="resetView"
+          @click="onResetViewClick"
         >
           {{ zoomPercent }}
         </button>
         <button
           type="button"
           class="rounded-md border border-slate-700 px-2 py-1 leading-none transition hover:bg-slate-800"
-          @click="zoomIn"
+          @click="onZoomInClick"
         >
           +
         </button>

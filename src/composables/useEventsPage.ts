@@ -48,6 +48,7 @@ export function useEventsPage() {
       return 'UTC'
     }
   })
+  const selectedQuickRange = ref<'1h' | '24h' | '7d' | ''>('')
 
   function toDateTimeLocalValue(date: Date) {
     const offsetMs = date.getTimezoneOffset() * 60_000
@@ -63,14 +64,17 @@ export function useEventsPage() {
   }
 
   function applyLast1Hour() {
+    selectedQuickRange.value = '1h'
     applyPresetRange(1)
   }
 
   function applyLast24Hours() {
+    selectedQuickRange.value = '24h'
     applyPresetRange(24)
   }
 
   function applyLast7Days() {
+    selectedQuickRange.value = '7d'
     applyPresetRange(24 * 7)
   }
 
@@ -194,6 +198,7 @@ export function useEventsPage() {
   }
 
   function resetFilters() {
+    selectedQuickRange.value = ''
     filters.value = {
       page: 0,
       size: filters.value.size ?? 10,
@@ -303,6 +308,7 @@ export function useEventsPage() {
     totalPages,
     canGoPrevious,
     canGoNext,
+    selectedQuickRange,
     browserTimeZone,
     searchEvents,
     fetchEvents,

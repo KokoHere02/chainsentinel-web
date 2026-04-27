@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import {
   AppAlert,
   AppButton,
@@ -17,7 +17,6 @@ const {
   runningScanner,
   refreshingPriceConfig,
   refreshingPriceWsConfig,
-  loadingFailureSummary,
   retryingFailedAlerts,
   retryingSingleInternalAlert,
   evaluatingPriceRules,
@@ -32,11 +31,10 @@ const {
   health,
   latestScanResult,
   scanHistory,
-  failureSummary,
-  lastFailedAlert,
-  batchRetryResult,
+  priceWsRuntimeRefreshResult,
   priceRuntimeRefreshResult,
   priceRuleEvaluateResult,
+  ruleHitStats,
   priceTicks,
   priceTickAggregate,
   priceWsStatus,
@@ -46,12 +44,13 @@ const {
   retryInternalAlertIdInput,
   priceQueryForm,
   scannerModeOptions,
+  priceInstIdOptions,
+  priceProviderOptions,
   parsedTimes,
   fetchHealthStatus,
   triggerScanner,
   runRefreshPriceConfig,
   runRefreshPriceWsConfig,
-  fetchFailureInsights,
   runRetryFailedAlerts,
   runEvaluatePriceRules,
   fetchRuleHitStatsData,
@@ -68,15 +67,16 @@ const {
   formatLocalizedNumber,
   formatRatePercent,
   onScannerModeModelChange,
+  onPriceInstIdModelChange,
+  onPriceProviderModelChange,
 } = useHealthScannerPage()
 
-type HealthTabKey = 'scanner' | 'internal' | 'payloads' | 'data'
+type HealthTabKey = 'scanner' | 'internal' | 'data'
 
 const activeTab = ref<HealthTabKey>('scanner')
 const tabItems = computed(() => [
   { key: 'scanner' as const, label: t('healthScanner.runConfig') },
   { key: 'internal' as const, label: t('healthScanner.internalOps') },
-  { key: 'payloads' as const, label: t('healthScanner.internalFailureSummary') },
   { key: 'data' as const, label: t('healthScanner.internalFetchPriceTicks') },
 ])
 
@@ -125,12 +125,45 @@ const summaryItems = computed(() => [
   { key: 'health', label: t('healthScanner.summaryHealth'), value: health.value ? formatFallbackValue(health.value.status) : '--' },
 ])
 
-const internalActionButtons = computed(() => [
-  { key: 'evaluate', label: t('healthScanner.internalEvaluatePriceRules'), action: runEvaluatePriceRules, loading: evaluatingPriceRules.value },
-  { key: 'failure', label: t('healthScanner.internalFetchFailure'), action: fetchFailureInsights, loading: loadingFailureSummary.value },
-  { key: 'stats', label: t('healthScanner.internalFetchRuleHitStats'), action: fetchRuleHitStatsData, loading: loadingRuleHitStats.value },
-  { key: 'refreshPrice', label: t('healthScanner.internalRefreshPriceConfig'), action: runRefreshPriceConfig, loading: refreshingPriceConfig.value },
-  { key: 'refreshWs', label: t('healthScanner.internalRefreshPriceWsConfig'), action: runRefreshPriceWsConfig, loading: refreshingPriceWsConfig.value },
+type InternalActionKey = 'evaluate' | 'stats' | 'refreshPrice' | 'refreshWs'
+
+const internalResultSummary = ref('')
+const internalResultTitle = ref('')
+const internalResultColumns = ref<string[]>([])
+const internalResultRows = ref<Array<Record<string, string>>>([])
+
+const internalActionButtons = computed<
+  Array<{
+    key: InternalActionKey
+    label: string
+    action: () => Promise<void>
+    loading: boolean
+  }>
+>(() => [
+  {
+    key: 'evaluate',
+    label: t('healthScanner.internalEvaluatePriceRules'),
+    action: runEvaluatePriceRules,
+    loading: evaluatingPriceRules.value,
+  },
+  {
+    key: 'stats',
+    label: t('healthScanner.internalFetchRuleHitStats'),
+    action: fetchRuleHitStatsData,
+    loading: loadingRuleHitStats.value,
+  },
+  {
+    key: 'refreshPrice',
+    label: t('healthScanner.internalRefreshPriceConfig'),
+    action: runRefreshPriceConfig,
+    loading: refreshingPriceConfig.value,
+  },
+  {
+    key: 'refreshWs',
+    label: t('healthScanner.internalRefreshPriceWsConfig'),
+    action: runRefreshPriceWsConfig,
+    loading: refreshingPriceWsConfig.value,
+  },
 ])
 
 const dataActionButtons = computed(() => [
@@ -138,20 +171,6 @@ const dataActionButtons = computed(() => [
   { key: 'aggregate', label: t('healthScanner.internalFetchPriceAggregate'), action: fetchPriceTickAggregateData, loading: loadingPriceTickAggregate.value },
   { key: 'ws', label: t('healthScanner.internalFetchPriceWsStatus'), action: fetchPriceWsStatusData, loading: loadingPriceWsStatus.value },
 ])
-
-const payloadPanels = computed(() => [
-  { key: 'failureSummary', title: t('healthScanner.internalFailureSummary'), value: failureSummary.value },
-  { key: 'lastFailed', title: t('healthScanner.internalLastFailedAlert'), value: lastFailedAlert.value },
-  { key: 'batchRetry', title: t('healthScanner.internalBatchRetryResult'), value: batchRetryResult.value },
-  { key: 'evaluateResult', title: t('healthScanner.internalPriceEvaluateResult'), value: priceRuleEvaluateResult.value },
-  { key: 'refreshPrice', title: t('healthScanner.internalRefreshPriceResult'), value: priceRuntimeRefreshResult.value },
-])
-const payloadPanelRows = computed(() =>
-  payloadPanels.value.map((panel) => ({
-    ...panel,
-    text: JSON.stringify(panel.value, null, 2),
-  })),
-)
 
 const dataPanelsWithColumns = computed(() =>
   dataPanels.value.map((panel) => ({
@@ -242,6 +261,140 @@ function formatPanelCell(columnKey: string, value: unknown) {
   if (key.includes('time') || key.endsWith('at') || key.endsWith('ts')) return formatDateTime(value)
   return String(value)
 }
+
+function formatInlineResultValue(value: unknown) {
+  if (value === null || value === undefined || value === '') return '--'
+  if (typeof value === 'object') return JSON.stringify(value)
+  return String(value)
+}
+
+function normalizeToInlineTable(
+  value: unknown,
+): { columns: string[]; rows: Array<Record<string, string>> } {
+  if (Array.isArray(value)) {
+    if (value.length === 0) {
+      return { columns: ['value'], rows: [] }
+    }
+    const first = value[0]
+    if (first && typeof first === 'object' && !Array.isArray(first)) {
+      const keys = Object.keys(first as Record<string, unknown>).slice(0, 8)
+      const rows = value.slice(0, 12).map((item) => {
+        const row: Record<string, string> = {}
+        for (const key of keys) {
+          row[key] = formatInlineResultValue((item as Record<string, unknown>)[key])
+        }
+        return row
+      })
+      return { columns: keys, rows }
+    }
+    return {
+      columns: ['value'],
+      rows: value.slice(0, 12).map((item) => ({ value: formatInlineResultValue(item) })),
+    }
+  }
+
+  if (value && typeof value === 'object') {
+    const rows = Object.entries(value as Record<string, unknown>).map(([key, raw]) => ({
+      field: key,
+      value: formatInlineResultValue(raw),
+    }))
+    return { columns: ['field', 'value'], rows }
+  }
+
+  return {
+    columns: ['value'],
+    rows: [{ value: formatInlineResultValue(value) }],
+  }
+}
+
+function buildInlineResult(actionKey: InternalActionKey) {
+  if (actionKey === 'evaluate') {
+    return {
+      title: t('healthScanner.internalPriceEvaluateResult'),
+      value: priceRuleEvaluateResult.value,
+    }
+  }
+  if (actionKey === 'refreshPrice') {
+    return {
+      title: t('healthScanner.internalRefreshPriceResult'),
+      value: priceRuntimeRefreshResult.value,
+    }
+  }
+  if (actionKey === 'refreshWs') {
+    return {
+      title: t('healthScanner.internalRefreshPriceWsResult'),
+      value: priceWsRuntimeRefreshResult.value,
+    }
+  }
+  return {
+    title: t('healthScanner.internalFetchRuleHitStats'),
+    value: ruleHitStats.value,
+  }
+}
+
+function buildInternalActionSummary(actionKey: InternalActionKey) {
+  if (internalErrorMessage.value) {
+    return t('healthScanner.internalActionSummaryError', {
+      message: internalErrorMessage.value,
+    })
+  }
+
+  if (actionKey === 'evaluate') {
+    const result = priceRuleEvaluateResult.value
+    if (!result) return t('healthScanner.internalActionSummaryNoData')
+    return t('healthScanner.internalActionSummaryEvaluate', {
+      time: formatDateTime(result.executedAt),
+      inserted: formatFallbackValue(result.insertedCount),
+      created: formatFallbackValue(result.createdCount),
+    })
+  }
+
+  if (actionKey === 'refreshPrice') {
+    const result = priceRuntimeRefreshResult.value
+    if (!result) return t('healthScanner.internalActionSummaryNoData')
+    return t('healthScanner.internalActionSummaryRefresh', {
+      refreshed: result.refreshed ? t('common.enabled') : t('common.disabled'),
+      time: formatDateTime(result.refreshedAt),
+    })
+  }
+
+  if (actionKey === 'refreshWs') {
+    const result = priceWsRuntimeRefreshResult.value
+    if (!result) return t('healthScanner.internalActionSummaryNoData')
+    return t('healthScanner.internalActionSummaryRefresh', {
+      refreshed: result.refreshed ? t('common.enabled') : t('common.disabled'),
+      time: formatDateTime(result.refreshedAt),
+    })
+  }
+
+  return t('healthScanner.internalActionSummaryStats', {
+    count: formatLocalizedNumber(ruleHitStats.value.length, { maximumFractionDigits: 0 }),
+  })
+}
+
+async function runInternalAction(button: (typeof internalActionButtons.value)[number]) {
+  internalResultSummary.value = ''
+  await button.action()
+  internalResultSummary.value = buildInternalActionSummary(button.key)
+  const inlineResult = buildInlineResult(button.key)
+  const table = normalizeToInlineTable(inlineResult.value)
+  internalResultTitle.value = inlineResult.title
+  internalResultColumns.value = table.columns
+  internalResultRows.value = table.rows
+}
+
+watch(
+  () => activeTab.value,
+  (tab) => {
+    if (tab !== 'data') return
+    if (priceTicks.value.length === 0 && !loadingPriceTicks.value) {
+      void fetchPriceTicksData()
+    }
+    if (priceWsStatus.value.length === 0 && !loadingPriceWsStatus.value) {
+      void fetchPriceWsStatusData()
+    }
+  },
+)
 </script>
 
 <template>
@@ -387,7 +540,7 @@ function formatPanelCell(columnKey: string, value: unknown) {
             <div class="hud-bracket panel-internal-ops rounded-[2rem] p-8 space-y-6">
                <h4 class="text-xs font-black uppercase tracking-widest text-primary/80">{{ t('healthScanner.internalOps') }}</h4>
                <div class="grid gap-3">
-                  <AppButton v-for="btn in internalActionButtons" :key="btn.key" variant="secondary" class="rounded-xl text-left justify-start border border-border/60 hover:bg-primary/10" :disabled="btn.loading" @click="btn.action">
+                  <AppButton v-for="btn in internalActionButtons" :key="btn.key" variant="secondary" class="rounded-xl text-left justify-start border border-border/60 hover:bg-primary/10" :disabled="btn.loading" @click="runInternalAction(btn)">
                     <span class="text-xs font-bold">{{ getActionButtonLabel(btn.loading, t('common.updating'), btn.label) }}</span>
                   </AppButton>
                </div>
@@ -413,15 +566,38 @@ function formatPanelCell(columnKey: string, value: unknown) {
                   </div>
                </div>
             </div>
-         </div>
-      </template>
 
-      <!-- JSON Payloads: Grid with terminal look -->
-      <template v-else-if="activeTab === 'payloads'">
-         <div class="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-            <div v-for="panel in payloadPanelRows" :key="panel.key" class="hud-bracket panel-payload rounded-2xl p-6 bg-slate-950/40">
-               <h5 class="text-[10px] font-black uppercase tracking-widest text-primary/60 mb-4">{{ panel.title }}</h5>
-               <pre class="text-[10px] font-mono text-muted overflow-auto max-h-60 custom-scrollbar">{{ panel.text }}</pre>
+            <div class="hud-bracket panel-internal-result rounded-[2rem] p-8 space-y-4 lg:col-span-2">
+              <div class="flex items-center justify-between">
+                <h4 class="text-xs font-black uppercase tracking-widest text-primary/80">
+                  {{ t('healthScanner.internalResultSummaryTitle') }}
+                </h4>
+                <span class="text-[11px] text-muted">{{ internalResultTitle || '--' }}</span>
+              </div>
+              <p v-if="internalResultSummary" class="rounded-xl border border-primary/30 bg-primary/10 px-3 py-2 text-xs text-text">
+                {{ internalResultSummary }}
+              </p>
+              <div v-if="internalResultColumns.length === 0" class="rounded-xl border border-border/60 bg-surface/20 px-4 py-10 text-center text-xs text-muted">
+                {{ t('healthScanner.internalActionSummaryNoData') }}
+              </div>
+              <div v-else class="overflow-x-auto rounded-xl border border-border/60">
+                <table class="w-full min-w-[680px] table-fixed text-left">
+                  <thead>
+                    <tr class="text-[10px] font-black uppercase text-muted/80 border-b border-border/70">
+                      <th v-for="column in internalResultColumns" :key="column" class="px-3 py-2.5">
+                        {{ column }}
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody class="text-xs">
+                    <tr v-for="(row, idx) in internalResultRows" :key="idx" class="border-b border-border/50 last:border-0">
+                      <td v-for="column in internalResultColumns" :key="`${idx}-${column}`" class="px-3 py-2.5 text-text/90 truncate">
+                        {{ row[column] ?? '--' }}
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
             </div>
          </div>
       </template>
@@ -437,10 +613,55 @@ function formatPanelCell(columnKey: string, value: unknown) {
                      </AppButton>
                   </div>
                </div>
-               <div class="grid gap-4 md:grid-cols-3 xl:grid-cols-6">
-                  <div v-for="field in ['provider', 'instId', 'from', 'to', 'limit', 'bucketMs']" :key="field" class="space-y-1">
-                     <p class="text-[9px] font-bold text-muted/40 uppercase">{{ field }}</p>
-                     <AppInput v-model="(priceQueryForm as any)[field]" class="!bg-transparent border-white/5 text-xs" />
+               <p class="mb-4 text-xs text-muted">{{ t('healthScanner.internalPriceQueryHint') }}</p>
+               <div class="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+                  <div class="space-y-2 rounded-xl border border-border/70 bg-surface/30 p-3">
+                     <p class="text-[10px] font-bold text-muted uppercase tracking-wide">{{ t('healthScanner.internalPriceProvider') }}</p>
+                     <AppSelect
+                       :model-value="priceQueryForm.provider"
+                       :options="priceProviderOptions"
+                       @update:model-value="onPriceProviderModelChange"
+                     />
+                  </div>
+                  <div class="space-y-2 rounded-xl border border-border/70 bg-surface/30 p-3">
+                     <p class="text-[10px] font-bold text-muted uppercase tracking-wide">{{ t('healthScanner.internalPriceInstId') }}</p>
+                     <AppSelect
+                       :model-value="priceQueryForm.instId"
+                       :options="priceInstIdOptions"
+                       @update:model-value="onPriceInstIdModelChange"
+                     />
+                  </div>
+                  <div class="space-y-2 rounded-xl border border-border/70 bg-surface/30 p-3">
+                     <p class="text-[10px] font-bold text-muted uppercase tracking-wide">{{ t('healthScanner.internalPriceFrom') }}</p>
+                     <AppInput
+                       v-model="priceQueryForm.from"
+                       class="!bg-surface/55 border-border/70 text-xs"
+                       :placeholder="t('healthScanner.internalPriceFrom')"
+                     />
+                  </div>
+                  <div class="space-y-2 rounded-xl border border-border/70 bg-surface/30 p-3">
+                     <p class="text-[10px] font-bold text-muted uppercase tracking-wide">{{ t('healthScanner.internalPriceTo') }}</p>
+                     <AppInput
+                       v-model="priceQueryForm.to"
+                       class="!bg-surface/55 border-border/70 text-xs"
+                       :placeholder="t('healthScanner.internalPriceTo')"
+                     />
+                  </div>
+                  <div class="space-y-2 rounded-xl border border-border/70 bg-surface/30 p-3">
+                     <p class="text-[10px] font-bold text-muted uppercase tracking-wide">{{ t('healthScanner.internalPriceLimit') }}</p>
+                     <AppInput
+                       v-model="priceQueryForm.limit"
+                       class="!bg-surface/55 border-border/70 text-xs"
+                       :placeholder="t('healthScanner.internalPriceLimit')"
+                     />
+                  </div>
+                  <div class="space-y-2 rounded-xl border border-border/70 bg-surface/30 p-3">
+                     <p class="text-[10px] font-bold text-muted uppercase tracking-wide">{{ t('healthScanner.internalPriceBucketMs') }}</p>
+                     <AppInput
+                       v-model="priceQueryForm.bucketMs"
+                       class="!bg-surface/55 border-border/70 text-xs"
+                       :placeholder="t('healthScanner.internalPriceBucketMs')"
+                     />
                   </div>
                </div>
             </div>
@@ -521,10 +742,6 @@ function formatPanelCell(columnKey: string, value: unknown) {
 
 .health-scanner .panel-internal-retry {
   background: linear-gradient(145deg, hsl(var(--accent) / 0.08), hsl(var(--surface) / 0.19));
-}
-
-.health-scanner .panel-payload {
-  background: linear-gradient(180deg, hsl(var(--surface) / 0.24), hsl(var(--surface) / 0.14));
 }
 
 .health-scanner .panel-data-query {

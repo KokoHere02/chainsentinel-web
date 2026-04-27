@@ -4,9 +4,9 @@ import { useI18n } from 'vue-i18n'
 import {
   evaluatePriceRules,
   executeApi,
-  getAlertFailureSummary,
   getHealthStatus,
-  getLastFailedAlert,
+  getPricePullTargets,
+  getPriceProviderConfigs,
   getPriceTickAggregate,
   getPriceTicks,
   getPriceWsStatus,
@@ -19,10 +19,8 @@ import {
 } from '../api'
 
 import type {
-  AlertFailureSummary,
   BatchRetryAlertsResult,
   HealthStatus,
-  LastFailedAlert,
   PriceTick,
   PriceTickAggregateItem,
   PriceStreamProviderStatus,
@@ -54,7 +52,6 @@ export function useHealthScannerPage() {
   const runningScanner = ref(false)
   const refreshingPriceConfig = ref(false)
   const refreshingPriceWsConfig = ref(false)
-  const loadingFailureSummary = ref(false)
   const retryingFailedAlerts = ref(false)
   const retryingSingleInternalAlert = ref(false)
   const evaluatingPriceRules = ref(false)
@@ -71,8 +68,6 @@ export function useHealthScannerPage() {
   const health = ref<HealthStatus | null>(null)
   const latestScanResult = ref<RunScannerResult | null>(null)
   const scanHistory = ref<ScannerHistoryItem[]>([])
-  const failureSummary = ref<AlertFailureSummary | null>(null)
-  const lastFailedAlert = ref<LastFailedAlert | null>(null)
   const batchRetryResult = ref<BatchRetryAlertsResult | null>(null)
   const priceRuntimeRefreshResult = ref<RefreshRuntimeConfigResult | null>(null)
   const priceWsRuntimeRefreshResult = ref<RefreshRuntimeConfigResult | null>(null)
@@ -82,6 +77,8 @@ export function useHealthScannerPage() {
   const priceTickAggregate = ref<PriceTickAggregateItem[]>([])
   const priceWsStatus = ref<PriceStreamProviderStatus[]>([])
   const retryInternalAlertResult = ref<unknown>(null)
+  const configuredInstIds = ref<string[]>([])
+  const configuredProviders = ref<string[]>([])
 
   const scannerMode = ref<ScannerMode>('incremental')
   const scannerTimesInput = ref('1')
@@ -100,6 +97,44 @@ export function useHealthScannerPage() {
     { label: t('healthScanner.incrementalMode'), value: 'incremental' },
     { label: t('healthScanner.fullMode'), value: 'full' },
   ])
+  const priceInstIdOptions = computed(() => {
+    const values = new Set<string>()
+    for (const instId of configuredInstIds.value) {
+      const next = instId.trim()
+      if (next) values.add(next)
+    }
+    for (const row of priceTicks.value) {
+      const next = String(row.instId || '').trim()
+      if (next) values.add(next)
+    }
+
+    const options = Array.from(values)
+      .sort((a, b) => a.localeCompare(b))
+      .map((value) => ({ label: value, value }))
+
+    return [{ label: t('healthScanner.internalPriceInstAll'), value: '' }, ...options]
+  })
+  const priceProviderOptions = computed(() => {
+    const values = new Set<string>()
+    for (const provider of configuredProviders.value) {
+      const next = provider.trim()
+      if (next) values.add(next)
+    }
+    for (const row of priceTicks.value) {
+      const next = String(row.providerName || '').trim()
+      if (next) values.add(next)
+    }
+    for (const row of priceWsStatus.value) {
+      const next = String(row.provider || '').trim()
+      if (next) values.add(next)
+    }
+
+    const options = Array.from(values)
+      .sort((a, b) => a.localeCompare(b))
+      .map((value) => ({ label: value, value }))
+
+    return [{ label: t('healthScanner.internalPriceProviderAll'), value: '' }, ...options]
+  })
 
   const parsedTimes = computed(() => {
     const parsed = Number.parseInt(scannerTimesInput.value, 10)
@@ -229,25 +264,6 @@ export function useHealthScannerPage() {
     })
   }
 
-  async function fetchFailureInsights() {
-    loadingFailureSummary.value = true
-    internalErrorMessage.value = ''
-    await executeApi({
-      request: () => Promise.all([getAlertFailureSummary(), getLastFailedAlert()]),
-      fallbackMessage: t('healthScanner.internalFailureLoadFailed'),
-      onSuccess: ([summary, last]) => {
-        failureSummary.value = summary
-        lastFailedAlert.value = last
-      },
-      onError: (message) => {
-        internalErrorMessage.value = message
-      },
-      onFinally: () => {
-        loadingFailureSummary.value = false
-      },
-    })
-  }
-
   async function runRetryFailedAlerts() {
     retryingFailedAlerts.value = true
     internalErrorMessage.value = ''
@@ -258,7 +274,6 @@ export function useHealthScannerPage() {
       onSuccess: async (data) => {
         batchRetryResult.value = data
         internalSuccessMessage.value = t('healthScanner.internalRetryFailedSuccess')
-        await fetchFailureInsights()
       },
       onError: (message) => {
         internalErrorMessage.value = message
@@ -323,7 +338,6 @@ export function useHealthScannerPage() {
       onSuccess: async (data) => {
         retryInternalAlertResult.value = data
         internalSuccessMessage.value = t('healthScanner.internalRetrySingleSuccess')
-        await fetchFailureInsights()
       },
       onError: (message) => {
         internalErrorMessage.value = message
@@ -355,6 +369,30 @@ export function useHealthScannerPage() {
       },
       onFinally: () => {
         loadingPriceTicks.value = false
+      },
+    })
+  }
+
+  async function fetchPriceInstOptions() {
+    await executeApi({
+      request: () => getPricePullTargets({ enabled: true, limit: 500 }),
+      fallbackMessage: '',
+      onSuccess: (rows) => {
+        configuredInstIds.value = rows
+          .map((item) => item.instId.trim())
+          .filter((item) => item.length > 0)
+      },
+    })
+  }
+
+  async function fetchPriceProviderOptions() {
+    await executeApi({
+      request: () => getPriceProviderConfigs({ enabled: true, limit: 500 }),
+      fallbackMessage: '',
+      onSuccess: (rows) => {
+        configuredProviders.value = rows
+          .map((item) => item.providerName.trim())
+          .filter((item) => item.length > 0)
       },
     })
   }
@@ -434,6 +472,14 @@ export function useHealthScannerPage() {
     scannerMode.value = value === 'full' ? 'full' : 'incremental'
   }
 
+  function onPriceInstIdModelChange(value: string) {
+    priceQueryForm.value.instId = value
+  }
+
+  function onPriceProviderModelChange(value: string) {
+    priceQueryForm.value.provider = value
+  }
+
   function getHistoryStatusText(item: ScannerHistoryItem) {
     return item.success ? t('healthScanner.historySuccess') : t('healthScanner.historyFailed')
   }
@@ -478,9 +524,11 @@ export function useHealthScannerPage() {
 
   onMounted(() => {
     restoreHistory()
+    void fetchPriceInstOptions()
+    void fetchPriceProviderOptions()
     void fetchHealthStatus()
-    void fetchFailureInsights()
     void fetchRuleHitStatsData()
+    void fetchPriceTicksData()
     void fetchPriceWsStatusData()
   })
 
@@ -490,7 +538,6 @@ export function useHealthScannerPage() {
     runningScanner,
     refreshingPriceConfig,
     refreshingPriceWsConfig,
-    loadingFailureSummary,
     retryingFailedAlerts,
     retryingSingleInternalAlert,
     evaluatingPriceRules,
@@ -505,8 +552,6 @@ export function useHealthScannerPage() {
     health,
     latestScanResult,
     scanHistory,
-    failureSummary,
-    lastFailedAlert,
     batchRetryResult,
     priceRuntimeRefreshResult,
     priceWsRuntimeRefreshResult,
@@ -522,6 +567,8 @@ export function useHealthScannerPage() {
     retryInternalAlertIdInput,
     priceQueryForm,
     scannerModeOptions,
+    priceInstIdOptions,
+    priceProviderOptions,
     parsedTimes,
     parsedRetryFailedLimit,
     parsedRetryInternalAlertId,
@@ -529,7 +576,6 @@ export function useHealthScannerPage() {
     triggerScanner,
     runRefreshPriceConfig,
     runRefreshPriceWsConfig,
-    fetchFailureInsights,
     runRetryFailedAlerts,
     runEvaluatePriceRules,
     fetchRuleHitStatsData,
@@ -547,5 +593,7 @@ export function useHealthScannerPage() {
     formatLocalizedNumber,
     formatRatePercent,
     onScannerModeModelChange,
+    onPriceInstIdModelChange,
+    onPriceProviderModelChange,
   }
 }

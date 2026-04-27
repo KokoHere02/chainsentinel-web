@@ -1,9 +1,7 @@
 import { apiGet, apiPost } from './core/http'
 
 import type {
-  AlertFailureSummary,
   BatchRetryAlertsResult,
-  LastFailedAlert,
   PriceTick,
   PriceTickAggregateItem,
   PriceTickAggregateParams,
@@ -24,14 +22,6 @@ export async function refreshPriceWsRuntimeConfig() {
   return apiPost<RefreshRuntimeConfigResult>(
     '/api/internal/runtime-config/price-ws/refresh',
   )
-}
-
-export async function getAlertFailureSummary() {
-  return apiGet<AlertFailureSummary>('/api/internal/alerts/failure-summary')
-}
-
-export async function getLastFailedAlert() {
-  return apiGet<LastFailedAlert>('/api/internal/alerts/last-failure')
 }
 
 export async function retryInternalAlert(id: number | string) {

@@ -2,6 +2,7 @@ import { computed, ref, type Ref } from 'vue'
 
 type UseKlineViewportOptions = {
   minVisibleCandles?: number
+  defaultVisibleCandles?: number
   maxZoomRatio?: number
 }
 
@@ -14,19 +15,26 @@ export function useKlineViewport<T>(
   options: UseKlineViewportOptions = {},
 ) {
   const minVisibleCandles = options.minVisibleCandles ?? 24
+  const defaultVisibleCandles = options.defaultVisibleCandles ?? 240
   const maxZoomRatio = options.maxZoomRatio ?? 12
 
   const zoomRatio = ref(1)
   const panFromRight = ref(0)
   const isDragging = ref(false)
   const lastDragX = ref(0)
+  const lockedVisibleCount = ref<number | null>(null)
 
   const visibleCount = computed(() => {
     const total = candles.value.length
     if (total <= minVisibleCandles) {
+      lockedVisibleCount.value = null
       return total
     }
-    return clamp(Math.round(total / zoomRatio.value), minVisibleCandles, total)
+    if (lockedVisibleCount.value !== null) {
+      return clamp(lockedVisibleCount.value, minVisibleCandles, total)
+    }
+    const baseVisible = clamp(defaultVisibleCandles, minVisibleCandles, total)
+    return clamp(Math.round(baseVisible / zoomRatio.value), minVisibleCandles, total)
   })
 
   const maxPan = computed(() => Math.max(candles.value.length - visibleCount.value, 0))
@@ -45,17 +53,37 @@ export function useKlineViewport<T>(
     panFromRight.value = clamp(nextPan, 0, maxPan.value)
   }
 
+  function shiftPanBy(delta: number) {
+    if (!Number.isFinite(delta) || delta === 0) return
+    applyPan(panFromRight.value + Math.round(delta))
+  }
+
+  function lockCurrentVisibleCount() {
+    if (candles.value.length <= minVisibleCandles) {
+      lockedVisibleCount.value = null
+      return
+    }
+    lockedVisibleCount.value = visibleCount.value
+  }
+
+  function unlockVisibleCount() {
+    lockedVisibleCount.value = null
+  }
+
   function zoomIn() {
+    unlockVisibleCount()
     zoomRatio.value = clamp(zoomRatio.value * 1.2, 1, maxZoomRatio)
     applyPan(panFromRight.value)
   }
 
   function zoomOut() {
+    unlockVisibleCount()
     zoomRatio.value = clamp(zoomRatio.value / 1.2, 1, maxZoomRatio)
     applyPan(panFromRight.value)
   }
 
   function resetView() {
+    unlockVisibleCount()
     zoomRatio.value = 1
     panFromRight.value = 0
   }
@@ -72,8 +100,10 @@ export function useKlineViewport<T>(
 
     const step = Math.max(1, Math.round(visibleCount.value * 0.06))
     if (event.deltaX > 0) {
+      lockCurrentVisibleCount()
       applyPan(panFromRight.value + step)
     } else if (event.deltaX < 0) {
+      lockCurrentVisibleCount()
       applyPan(panFromRight.value - step)
     }
   }
@@ -96,6 +126,7 @@ export function useKlineViewport<T>(
       return
     }
     // Natural drag: content follows pointer direction.
+    lockCurrentVisibleCount()
     applyPan(panFromRight.value + candleShift)
   }
 
@@ -108,9 +139,13 @@ export function useKlineViewport<T>(
     zoomPercent,
     visibleCandles,
     visibleCount,
+    visibleStart,
     zoomIn,
     zoomOut,
     resetView,
+    lockCurrentVisibleCount,
+    unlockVisibleCount,
+    shiftPanBy,
     onWheel,
     onPointerDown,
     onPointerMove,
