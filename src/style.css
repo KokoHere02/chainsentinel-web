@@ -258,6 +258,16 @@
     box-shadow: 0 0 0 2px hsl(var(--primary) / 0.3), 0 0 0 4px hsl(var(--background));
   }
 
+  .ui-field:-webkit-autofill,
+  .ui-field:-webkit-autofill:hover,
+  .ui-field:-webkit-autofill:focus {
+    color: inherit;
+    -webkit-text-fill-color: inherit;
+    caret-color: inherit;
+    transition: background-color 9999s ease-out 0s;
+    -webkit-box-shadow: 0 0 0 1000px hsl(var(--surface) / 0.9) inset;
+  }
+
   .ui-state-shell {
     border-radius: 1.45rem;
     border: 1px dashed hsl(var(--border) / 0.8);

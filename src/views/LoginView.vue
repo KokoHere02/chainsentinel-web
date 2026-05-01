@@ -107,24 +107,9 @@ function clearCapsLockState() {
           <h1 class="max-w-xl text-4xl font-semibold tracking-[-0.04em] text-white sm:text-5xl">
             {{ t('auth.heroTitle') }}
           </h1>
-          <p class="mt-5 max-w-xl text-base leading-7 text-slate-300 sm:text-lg">
-            {{ t('auth.heroDescription') }}
+          <p class="mt-5 max-w-lg text-base leading-7 text-slate-300 sm:text-lg">
+            {{ t('auth.heroSupport') }}
           </p>
-
-          <div class="mt-10 grid gap-4 sm:grid-cols-3">
-            <article class="rounded-[1.6rem] border border-white/10 bg-white/6 p-5 backdrop-blur-md">
-              <p class="text-[11px] uppercase tracking-[0.22em] text-slate-400">{{ t('auth.featureTokenTitle') }}</p>
-              <p class="mt-3 text-sm leading-6 text-slate-200">{{ t('auth.featureTokenDescription') }}</p>
-            </article>
-            <article class="rounded-[1.6rem] border border-white/10 bg-white/6 p-5 backdrop-blur-md">
-              <p class="text-[11px] uppercase tracking-[0.22em] text-slate-400">{{ t('auth.featureAuditTitle') }}</p>
-              <p class="mt-3 text-sm leading-6 text-slate-200">{{ t('auth.featureAuditDescription') }}</p>
-            </article>
-            <article class="rounded-[1.6rem] border border-white/10 bg-white/6 p-5 backdrop-blur-md">
-              <p class="text-[11px] uppercase tracking-[0.22em] text-slate-400">{{ t('auth.featureOpsTitle') }}</p>
-              <p class="mt-3 text-sm leading-6 text-slate-200">{{ t('auth.featureOpsDescription') }}</p>
-            </article>
-          </div>
         </div>
       </section>
 
@@ -133,7 +118,6 @@ function clearCapsLockState() {
           <div class="mb-8">
             <p class="text-[11px] uppercase tracking-[0.24em] text-cyan-200/70">{{ t('auth.formEyebrow') }}</p>
             <h2 class="mt-3 text-2xl font-semibold tracking-[-0.03em] text-white">{{ t('auth.signIn') }}</h2>
-            <p class="mt-2 text-sm leading-6 text-slate-400">{{ t('auth.formDescription') }}</p>
           </div>
 
           <AppAlert
@@ -151,7 +135,7 @@ function clearCapsLockState() {
                 v-model="form.username"
                 type="text"
                 :placeholder="t('auth.usernamePlaceholder')"
-                class="!rounded-2xl !border-white/10 !bg-white/6 !px-4 !py-3.5 !text-base !text-white placeholder:!text-slate-500"
+                class="!rounded-2xl !border-white/12 !bg-slate-950/70 !px-4 !py-3.5 !text-base !text-slate-50 placeholder:!text-slate-500 [-webkit-text-fill-color:#f8fafc]"
                 :disabled="validatingStoredSession"
               />
             </label>
@@ -163,7 +147,7 @@ function clearCapsLockState() {
                   v-model="form.password"
                   :type="showPassword ? 'text' : 'password'"
                   :placeholder="t('auth.passwordPlaceholder')"
-                  class="!rounded-2xl !border-white/10 !bg-white/6 !px-4 !py-3.5 !pr-24 !text-base !text-white placeholder:!text-slate-500"
+                  class="!rounded-2xl !border-white/12 !bg-slate-950/70 !px-4 !py-3.5 !pr-24 !text-base !text-slate-50 placeholder:!text-slate-500 [-webkit-text-fill-color:#f8fafc]"
                   :disabled="validatingStoredSession"
                   @keydown="updateCapsLockState"
                   @keyup="updateCapsLockState"
@@ -216,11 +200,6 @@ function clearCapsLockState() {
               {{ validatingStoredSession ? t('auth.validatingSessionShort') : authStore.loggingIn ? t('auth.signingIn') : t('auth.signIn') }}
             </AppButton>
           </form>
-
-          <div class="mt-6 rounded-[1.25rem] border border-cyan-400/16 bg-cyan-400/8 px-4 py-3 text-sm text-cyan-50/90">
-            <p class="font-medium">{{ t('auth.demoHintTitle') }}</p>
-            <p class="mt-1 text-cyan-50/75">{{ t('auth.demoHintDescription') }}</p>
-          </div>
         </div>
       </section>
     </div>

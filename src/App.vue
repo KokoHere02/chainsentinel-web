@@ -3,8 +3,6 @@ import { GlobalToastViewport } from './components/ui'
 </script>
 
 <template>
-  <>
-    <RouterView />
-    <GlobalToastViewport />
-  </>
+  <RouterView />
+  <GlobalToastViewport />
 </template>
