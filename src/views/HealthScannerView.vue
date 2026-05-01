@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import {
-  AppAlert,
   AppButton,
   AppEmptyState,
   AppLoadingState,
@@ -24,10 +23,7 @@ const {
   loadingPriceTicks,
   loadingPriceTickAggregate,
   loadingPriceWsStatus,
-  errorMessage,
-  successMessage,
   internalErrorMessage,
-  internalSuccessMessage,
   health,
   latestScanResult,
   scanHistory,
@@ -454,11 +450,6 @@ watch(
         {{ item.label }}
       </button>
     </nav>
-
-	    <AppAlert v-if="errorMessage" variant="error" class="rounded-2xl">{{ errorMessage }}</AppAlert>
-	    <AppAlert v-if="successMessage" variant="info" class="rounded-2xl">{{ successMessage }}</AppAlert>
-	    <AppAlert v-if="internalErrorMessage" variant="error" class="rounded-2xl">{{ internalErrorMessage }}</AppAlert>
-	    <AppAlert v-if="internalSuccessMessage" variant="info" class="rounded-2xl">{{ internalSuccessMessage }}</AppAlert>
 
     <!-- Tab Sections: Borderless HUD style -->
     <div class="relative">

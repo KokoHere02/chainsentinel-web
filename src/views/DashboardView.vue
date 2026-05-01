@@ -1,14 +1,13 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
 
-import { AppAlert, AppButton, AppCard, AppLoadingState, PageHeader, StatCard } from '../components/ui'
+import { AppButton, AppCard, AppLoadingState, PageHeader, StatCard } from '../components/ui'
 import { useDashboardPage } from '../composables/useDashboardPage'
 import { formatDateTime, formatNumber, formatPercent } from '../utils/formatters'
 
 const {
   t,
   loading,
-  errorMessage,
   stats,
   severities,
   recentEvents,
@@ -106,7 +105,6 @@ function severityBarWidth(value: number) {
       </div>
     </AppCard>
 
-    <AppAlert v-if="errorMessage" variant="error">{{ errorMessage }}</AppAlert>
     <AppLoadingState v-if="loading" :label="t('common.loading')" />
 
     <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">

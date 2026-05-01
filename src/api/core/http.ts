@@ -1,6 +1,12 @@
 import axios from 'axios'
 
 import { API_BASE_URL } from './config'
+import {
+  clearStoredAuthSession,
+  getStoredAccessToken,
+  readStoredAuthSessionWithMode,
+  writeStoredAuthSession,
+} from '../../utils/authSession'
 
 import type { ApiErrorResponse } from '../../types/api'
 import type { AxiosError, AxiosRequestConfig, InternalAxiosRequestConfig } from 'axios'
@@ -13,11 +19,35 @@ type HttpError = AxiosError & {
 
 type RetryConfig = InternalAxiosRequestConfig & {
   __retryCount?: number
+  __isAuthRefreshRequest?: boolean
+  __skipAuthRefresh?: boolean
+  __hasRetriedAfterRefresh?: boolean
   retry?: {
     enabled?: boolean
     retries?: number
     baseDelayMs?: number
   }
+}
+
+export type HttpRequestConfig = AxiosRequestConfig & {
+  __isAuthRefreshRequest?: boolean
+  __skipAuthRefresh?: boolean
+  __hasRetriedAfterRefresh?: boolean
+  __retryCount?: number
+  retry?: {
+    enabled?: boolean
+    retries?: number
+    baseDelayMs?: number
+  }
+}
+
+type RefreshResponse = {
+  accessToken: string
+  refreshToken: string
+  tokenType: string
+  userId: number
+  username: string
+  roles: string[]
 }
 
 type ApiResponseEnvelope<T> = {
@@ -149,14 +179,14 @@ async function requestAndUnwrap<T>(request: () => Promise<{ data: unknown }>) {
   return unwrapResponseData<T>(response.data)
 }
 
-export function apiGet<T>(url: string, config?: AxiosRequestConfig) {
+export function apiGet<T>(url: string, config?: HttpRequestConfig) {
   return requestAndUnwrap<T>(() => http.get(url, config))
 }
 
 export function apiPost<T>(
   url: string,
   payload?: unknown,
-  config?: AxiosRequestConfig,
+  config?: HttpRequestConfig,
 ) {
   return requestAndUnwrap<T>(() => http.post(url, payload, config))
 }
@@ -164,7 +194,7 @@ export function apiPost<T>(
 export function apiPut<T>(
   url: string,
   payload?: unknown,
-  config?: AxiosRequestConfig,
+  config?: HttpRequestConfig,
 ) {
   return requestAndUnwrap<T>(() => http.put(url, payload, config))
 }
@@ -172,12 +202,12 @@ export function apiPut<T>(
 export function apiPatch<T>(
   url: string,
   payload?: unknown,
-  config?: AxiosRequestConfig,
+  config?: HttpRequestConfig,
 ) {
   return requestAndUnwrap<T>(() => http.patch(url, payload, config))
 }
 
-export function apiDelete<T>(url: string, config?: AxiosRequestConfig) {
+export function apiDelete<T>(url: string, config?: HttpRequestConfig) {
   return requestAndUnwrap<T>(() => http.delete(url, config))
 }
 
@@ -238,8 +268,79 @@ export const http = axios.create({
   },
 })
 
+let refreshSessionPromise: Promise<RefreshResponse | null> | null = null
+
+function isAuthRequest(url?: string) {
+  return Boolean(url?.includes('/api/auth/'))
+}
+
+async function refreshAccessToken() {
+  const currentSessionRecord = readStoredAuthSessionWithMode()
+  const currentSession = currentSessionRecord?.session || null
+  const refreshToken = currentSession?.refreshToken || ''
+  if (!currentSession || !refreshToken) {
+    clearStoredAuthSession()
+    return null
+  }
+
+  if (!refreshSessionPromise) {
+    refreshSessionPromise = http
+      .post(
+        '/api/auth/refresh',
+        { refreshToken },
+        {
+          retry: { enabled: false },
+          __isAuthRefreshRequest: true,
+          __skipAuthRefresh: true,
+        } as RetryConfig,
+      )
+      .then((response) => {
+        const nextSession = unwrapResponseData<RefreshResponse>(response.data)
+        writeStoredAuthSession(nextSession, currentSessionRecord?.mode !== 'session')
+        return nextSession
+      })
+      .catch(() => {
+        clearStoredAuthSession()
+        return null
+      })
+      .finally(() => {
+        refreshSessionPromise = null
+      })
+  }
+
+  return refreshSessionPromise
+}
+
+http.interceptors.request.use((config) => {
+  const accessToken = getStoredAccessToken()
+  if (accessToken) {
+    config.headers.set('Authorization', `Bearer ${accessToken}`)
+  } else {
+    config.headers.delete?.('Authorization')
+  }
+
+  return config
+})
+
 http.interceptors.response.use((response) => response, async (error: AxiosError<ApiErrorResponse>) => {
   const config = (error.config || {}) as RetryConfig
+
+  if (
+    error.response?.status === 401 &&
+    !config.__skipAuthRefresh &&
+    !config.__isAuthRefreshRequest &&
+    !config.__hasRetriedAfterRefresh &&
+    !isAuthRequest(config.url)
+  ) {
+    const nextSession = await refreshAccessToken()
+
+    if (nextSession) {
+      config.__hasRetriedAfterRefresh = true
+      config.headers = config.headers || {}
+      config.headers.Authorization = `Bearer ${nextSession.accessToken}`
+      return http.request(config)
+    }
+  }
 
   if (shouldRetry(error)) {
     config.__retryCount = (config.__retryCount ?? 0) + 1

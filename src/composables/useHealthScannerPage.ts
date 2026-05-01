@@ -17,6 +17,7 @@ import {
   retryFailedAlerts,
   runScanner,
 } from '../api'
+import { useAppStore } from '../stores/app'
 
 import type {
   BatchRetryAlertsResult,
@@ -47,6 +48,8 @@ const HISTORY_MAX_ITEMS = 20
 
 export function useHealthScannerPage() {
   const { t, locale } = useI18n()
+  const appStore = useAppStore()
+  const toastSourceLabel = t('toastSources.healthScanner')
 
   const loadingHealth = ref(false)
   const runningScanner = ref(false)
@@ -173,6 +176,7 @@ export function useHealthScannerPage() {
       },
       onError: (message) => {
         errorMessage.value = message
+        appStore.pushToast(message, 'error', 3200, toastSourceLabel)
       },
       onFinally: () => {
         loadingHealth.value = false
@@ -205,10 +209,12 @@ export function useHealthScannerPage() {
           createdCount: result.createdCount,
         })
         successMessage.value = t('healthScanner.runSuccess')
+        appStore.pushToast(successMessage.value, 'success', 3200, toastSourceLabel)
         await fetchHealthStatus()
       },
       onError: (message) => {
         errorMessage.value = message
+        appStore.pushToast(message, 'error', 3200, toastSourceLabel)
         appendHistory({
           id: `${Date.now()}-failed`,
           mode: scannerMode.value,
@@ -234,9 +240,11 @@ export function useHealthScannerPage() {
       onSuccess: (data) => {
         priceRuntimeRefreshResult.value = data
         internalSuccessMessage.value = t('healthScanner.internalRefreshPriceConfigSuccess')
+        appStore.pushToast(internalSuccessMessage.value, 'success', 3200, toastSourceLabel)
       },
       onError: (message) => {
         internalErrorMessage.value = message
+        appStore.pushToast(message, 'error', 3200, toastSourceLabel)
       },
       onFinally: () => {
         refreshingPriceConfig.value = false
@@ -254,9 +262,11 @@ export function useHealthScannerPage() {
       onSuccess: (data) => {
         priceWsRuntimeRefreshResult.value = data
         internalSuccessMessage.value = t('healthScanner.internalRefreshPriceWsConfigSuccess')
+        appStore.pushToast(internalSuccessMessage.value, 'success', 3200, toastSourceLabel)
       },
       onError: (message) => {
         internalErrorMessage.value = message
+        appStore.pushToast(message, 'error', 3200, toastSourceLabel)
       },
       onFinally: () => {
         refreshingPriceWsConfig.value = false
@@ -274,9 +284,11 @@ export function useHealthScannerPage() {
       onSuccess: async (data) => {
         batchRetryResult.value = data
         internalSuccessMessage.value = t('healthScanner.internalRetryFailedSuccess')
+        appStore.pushToast(internalSuccessMessage.value, 'success', 3200, toastSourceLabel)
       },
       onError: (message) => {
         internalErrorMessage.value = message
+        appStore.pushToast(message, 'error', 3200, toastSourceLabel)
       },
       onFinally: () => {
         retryingFailedAlerts.value = false
@@ -294,9 +306,11 @@ export function useHealthScannerPage() {
       onSuccess: (data) => {
         priceRuleEvaluateResult.value = data
         internalSuccessMessage.value = t('healthScanner.internalEvaluatePriceRulesSuccess')
+        appStore.pushToast(internalSuccessMessage.value, 'success', 3200, toastSourceLabel)
       },
       onError: (message) => {
         internalErrorMessage.value = message
+        appStore.pushToast(message, 'error', 3200, toastSourceLabel)
       },
       onFinally: () => {
         evaluatingPriceRules.value = false
@@ -315,6 +329,7 @@ export function useHealthScannerPage() {
       },
       onError: (message) => {
         internalErrorMessage.value = message
+        appStore.pushToast(message, 'error', 3200, toastSourceLabel)
       },
       onFinally: () => {
         loadingRuleHitStats.value = false
@@ -326,6 +341,7 @@ export function useHealthScannerPage() {
     if (parsedRetryInternalAlertId.value === null) {
       internalErrorMessage.value = t('healthScanner.internalRetrySingleValidation')
       internalSuccessMessage.value = ''
+      appStore.pushToast(internalErrorMessage.value, 'error', 3200, toastSourceLabel)
       return
     }
 
@@ -338,9 +354,11 @@ export function useHealthScannerPage() {
       onSuccess: async (data) => {
         retryInternalAlertResult.value = data
         internalSuccessMessage.value = t('healthScanner.internalRetrySingleSuccess')
+        appStore.pushToast(internalSuccessMessage.value, 'success', 3200, toastSourceLabel)
       },
       onError: (message) => {
         internalErrorMessage.value = message
+        appStore.pushToast(message, 'error', 3200, toastSourceLabel)
       },
       onFinally: () => {
         retryingSingleInternalAlert.value = false
@@ -366,6 +384,7 @@ export function useHealthScannerPage() {
       },
       onError: (message) => {
         internalErrorMessage.value = message
+        appStore.pushToast(message, 'error', 3200, toastSourceLabel)
       },
       onFinally: () => {
         loadingPriceTicks.value = false
@@ -401,6 +420,7 @@ export function useHealthScannerPage() {
     const instId = priceQueryForm.value.instId.trim()
     if (!instId) {
       internalErrorMessage.value = t('healthScanner.internalPriceAggregateValidation')
+      appStore.pushToast(internalErrorMessage.value, 'error', 3200, toastSourceLabel)
       return
     }
 
@@ -422,6 +442,7 @@ export function useHealthScannerPage() {
       },
       onError: (message) => {
         internalErrorMessage.value = message
+        appStore.pushToast(message, 'error', 3200, toastSourceLabel)
       },
       onFinally: () => {
         loadingPriceTickAggregate.value = false
@@ -440,6 +461,7 @@ export function useHealthScannerPage() {
       },
       onError: (message) => {
         internalErrorMessage.value = message
+        appStore.pushToast(message, 'error', 3200, toastSourceLabel)
       },
       onFinally: () => {
         loadingPriceWsStatus.value = false

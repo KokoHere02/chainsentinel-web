@@ -2,12 +2,15 @@ import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { executeApi, getAlerts, retryAlert } from '../api'
+import { useAppStore } from '../stores/app'
 import { useEnumLabels } from './useEnumLabels'
 
 import type { AlertItem, AlertSeverity, AlertListParams, TablePageResult } from '../types'
 
 export function useAlertsPage() {
   const { t } = useI18n()
+  const appStore = useAppStore()
+  const toastSourceLabel = t('toastSources.alerts')
   const { alertSeverityLabels } = useEnumLabels()
 
   const loading = ref(false)
@@ -51,6 +54,7 @@ export function useAlertsPage() {
       },
       onError: (message) => {
         errorMessage.value = message
+        appStore.pushToast(message, 'error', 3200, toastSourceLabel)
       },
       onFinally: () => {
         loading.value = false
@@ -64,8 +68,12 @@ export function useAlertsPage() {
     await executeApi({
       request: () => retryAlert(item.id),
       fallbackMessage: t('alerts.retryFailed'),
+      onSuccess: () => {
+        appStore.pushToast(t('alerts.retrySuccess'), 'success', 3200, toastSourceLabel)
+      },
       onError: (message) => {
         errorMessage.value = message
+        appStore.pushToast(message, 'error', 3200, toastSourceLabel)
       },
       onFinally: () => {
         retryingAlertId.value = null

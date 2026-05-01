@@ -2,6 +2,7 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { executeApi, getEventTransfers } from '../api'
+import { useAppStore } from '../stores/app'
 import { useEnumLabels } from './useEnumLabels'
 import { formatDateTime, formatNumber } from '../utils/formatters'
 
@@ -9,6 +10,8 @@ import type { EventItem, EventListParams, EventStatus, TablePageResult } from '.
 
 export function useEventsPage() {
   const { t, locale } = useI18n()
+  const appStore = useAppStore()
+  const toastSourceLabel = t('toastSources.events')
   const { eventStatusLabels, tokenTypeLabels } = useEnumLabels()
 
   const loading = ref(false)
@@ -135,6 +138,7 @@ export function useEventsPage() {
       const end = new Date(params.endTime).getTime()
       if (start > end) {
         errorMessage.value = t('events.invalidTimeRange')
+        appStore.pushToast(errorMessage.value, 'error', 3200, toastSourceLabel)
         return
       }
     }
@@ -178,6 +182,7 @@ export function useEventsPage() {
       },
       onError: (message) => {
         errorMessage.value = message
+        appStore.pushToast(message, 'error', 3200, toastSourceLabel)
       },
       onFinally: () => {
         if (activeRequestController.value === controller) {

@@ -4,12 +4,14 @@ import { useRoute } from 'vue-router'
 
 import { consoleRoutes } from '../router/routes'
 import { useAppStore } from '../stores/app'
+import { useAuthStore } from '../stores/auth'
 
 import type { AppLocale } from '../stores/app'
 
 export function useConsoleLayout() {
   const route = useRoute()
   const appStore = useAppStore()
+  const authStore = useAuthStore()
   const { t } = useI18n()
 
   const navigationItems = computed(() =>
@@ -71,6 +73,7 @@ export function useConsoleLayout() {
 
   return {
     appStore,
+    authStore,
     navigationItems,
     pageTitle,
     themeLabel,

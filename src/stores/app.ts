@@ -6,15 +6,34 @@ const desktopBreakpoint = 1024
 const themeStorageKey = 'chainsentinel-theme'
 const localeStorageKey = 'chainsentinel-locale'
 const sidebarCollapsedStorageKey = 'chainsentinel-sidebar-collapsed'
+const MAX_VISIBLE_TOASTS = 3
 
 export type AppTheme = 'light' | 'dark'
 export type AppLocale = 'zh-CN' | 'en-US'
+export type AppToastTone = 'info' | 'success' | 'error'
+
+export type AppToastItem = {
+  id: number
+  message: string
+  tone: AppToastTone
+  durationMs: number
+  createdAt: number
+  sourceLabel?: string
+}
+
+type ToastTimeoutHandle = ReturnType<typeof window.setTimeout>
+
+const TOAST_DEDUPE_WINDOW_MS = 1800
 
 export const useAppStore = defineStore('app', () => {
   const sidebarOpen = ref(true)
   const sidebarCollapsed = ref(false)
   const theme = ref<AppTheme>('light')
   const locale = ref<AppLocale>('zh-CN')
+  const toasts = ref<AppToastItem[]>([])
+  let toastIdSeed = 0
+  const toastTimeouts = new Map<number, ToastTimeoutHandle>()
+  const latestToastByKey = new Map<string, { id: number; createdAt: number }>()
 
   const isDesktop = computed(() => {
     if (typeof window === 'undefined') {
@@ -108,12 +127,98 @@ export const useAppStore = defineStore('app', () => {
     }
   }
 
+  function removeToast(id: number) {
+    const timeoutHandle = toastTimeouts.get(id)
+    if (timeoutHandle) {
+      window.clearTimeout(timeoutHandle)
+      toastTimeouts.delete(id)
+    }
+
+    toasts.value = toasts.value.filter((item) => item.id !== id)
+  }
+
+  function buildToastKey(message: string, tone: AppToastTone) {
+    return `${tone}::${message.trim()}`
+  }
+
+  function pushToast(
+    message: string,
+    tone: AppToastTone = 'info',
+    durationMs = 3200,
+    sourceLabel?: string,
+  ) {
+    const normalizedMessage = message.trim()
+    if (!normalizedMessage) {
+      return 0
+    }
+
+    const now = Date.now()
+    const toastKey = buildToastKey(normalizedMessage, tone)
+    const currentVisibleToast = toasts.value.find(
+      (item) => item.message === normalizedMessage && item.tone === tone,
+    )
+
+    if (currentVisibleToast) {
+      const refreshedToast = {
+        ...currentVisibleToast,
+        durationMs,
+        createdAt: now,
+        sourceLabel: sourceLabel || currentVisibleToast.sourceLabel,
+      }
+      toasts.value = toasts.value.map((item) => (item.id === currentVisibleToast.id ? refreshedToast : item))
+      latestToastByKey.set(toastKey, { id: currentVisibleToast.id, createdAt: now })
+
+      const existingTimeout = toastTimeouts.get(currentVisibleToast.id)
+      if (existingTimeout) {
+        window.clearTimeout(existingTimeout)
+      }
+
+      if (typeof window !== 'undefined' && durationMs > 0) {
+        const timeoutHandle = window.setTimeout(() => {
+          removeToast(currentVisibleToast.id)
+        }, durationMs)
+        toastTimeouts.set(currentVisibleToast.id, timeoutHandle)
+      }
+
+      return currentVisibleToast.id
+    }
+
+    const previousToast = latestToastByKey.get(toastKey)
+    if (previousToast && now - previousToast.createdAt < TOAST_DEDUPE_WINDOW_MS) {
+      return previousToast.id
+    }
+
+    const id = ++toastIdSeed
+    toasts.value = [
+      ...toasts.value,
+      { id, message: normalizedMessage, tone, durationMs, createdAt: now, sourceLabel },
+    ]
+    latestToastByKey.set(toastKey, { id, createdAt: now })
+
+    if (toasts.value.length > MAX_VISIBLE_TOASTS) {
+      const overflowToasts = toasts.value.slice(0, toasts.value.length - MAX_VISIBLE_TOASTS)
+      for (const toast of overflowToasts) {
+        removeToast(toast.id)
+      }
+    }
+
+    if (typeof window !== 'undefined' && durationMs > 0) {
+      const timeoutHandle = window.setTimeout(() => {
+        removeToast(id)
+      }, durationMs)
+      toastTimeouts.set(id, timeoutHandle)
+    }
+
+    return id
+  }
+
   return {
     sidebarOpen,
     sidebarCollapsed,
     isDesktop,
     theme,
     locale,
+    toasts,
     initializePreferences,
     setTheme,
     toggleTheme,
@@ -122,5 +227,7 @@ export const useAppStore = defineStore('app', () => {
     toggleSidebarCollapsed,
     openSidebar,
     closeSidebar,
+    pushToast,
+    removeToast,
   }
 })

@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, watchEffect } from 'vue'
+import { computed, watch, watchEffect } from 'vue'
+import { onMounted } from 'vue'
 import { RouterView } from 'vue-router'
 import { useRoute, useRouter } from 'vue-router'
 import type { LocationQuery, LocationQueryRaw } from 'vue-router'
@@ -30,6 +31,13 @@ const feedbackMessage = computed(() => {
 
   return ''
 })
+const searchFeedback = computed(() => {
+  const parts: string[] = []
+  if (route.query.keyword) parts.push(`keyword=${String(route.query.keyword)}`)
+  if (route.query.type) parts.push(`type=${String(route.query.type)}`)
+  if (route.query.enabled !== undefined) parts.push(`enabled=${String(route.query.enabled)}`)
+  return parts.join(', ')
+})
 
 watchEffect(() => {
   if (route.query.deleted !== '1' && route.query.templateCreated !== '1') {
@@ -52,7 +60,6 @@ provideRulesPageContext(rulesPage)
 const {
   t,
   loading,
-  errorMessage,
   rules,
   selectedRule,
   filters,
@@ -90,12 +97,71 @@ function restQueryWithoutLegacyEditor(query: LocationQuery): LocationQueryRaw {
   const { editor, ...rest } = query
   return rest as LocationQueryRaw
 }
+
+function clearSearchFeedback() {
+  filters.value.keyword = ''
+  filters.value.type = undefined
+  filters.value.enabled = undefined
+  void router.replace({
+    query: {
+      ...restQueryWithoutLegacyEditor(route.query),
+      keyword: undefined,
+      type: undefined,
+      enabled: undefined,
+    },
+  })
+  void fetchRules()
+}
+
+onMounted(() => {
+  const keywordRaw = route.query.keyword
+  const typeRaw = route.query.type
+  const enabledRaw = route.query.enabled
+
+  if (typeof keywordRaw === 'string' && keywordRaw.trim()) {
+    filters.value.keyword = keywordRaw.trim()
+  }
+  if (typeof typeRaw === 'string' && (typeRaw === 'EVENT' || typeRaw === 'PRICE_THRESHOLD')) {
+    filters.value.type = typeRaw
+  }
+  if (typeof enabledRaw === 'string' && (enabledRaw === 'true' || enabledRaw === 'false')) {
+    filters.value.enabled = enabledRaw === 'true'
+  }
+
+  if (keywordRaw || typeRaw || enabledRaw) {
+    void fetchRules()
+  }
+})
+
+watch(
+  () => [filters.value.keyword, filters.value.type, filters.value.enabled],
+  () => {
+    const keyword = (filters.value.keyword || '').trim()
+    const type = filters.value.type
+    const enabled = filters.value.enabled
+
+    void router.replace({
+      query: {
+        ...restQueryWithoutLegacyEditor(route.query),
+        keyword: keyword || undefined,
+        type: type || undefined,
+        enabled: enabled === undefined ? undefined : String(enabled),
+      },
+    })
+  },
+)
 </script>
 
 <template>
   <section class="space-y-6">
     <AppAlert v-if="feedbackMessage">
       {{ feedbackMessage }}
+    </AppAlert>
+    <AppAlert v-if="searchFeedback" variant="info">
+      <div class="flex items-center justify-between gap-3">
+        <span>{{ t('common.searchApplied', { value: searchFeedback }) }}</span>
+        <AppButton size="sm" variant="secondary" @click="clearSearchFeedback">{{ t('common.clear') }}</AppButton>
+      </div>
     </AppAlert>
 
     <AppCard class="overflow-hidden">
@@ -160,10 +226,6 @@ function restQueryWithoutLegacyEditor(query: LocationQuery): LocationQueryRaw {
         </div>
       </div>
     </AppCard>
-
-    <AppAlert v-if="errorMessage">
-      {{ errorMessage }}
-    </AppAlert>
 
     <div class="items-start gap-5 xl:grid xl:grid-cols-[296px_minmax(0,1fr)] 2xl:grid-cols-[312px_minmax(0,1fr)]">
       <AppCard class="self-start overflow-hidden rounded-[1.75rem] border-border/80 bg-[linear-gradient(180deg,hsl(var(--surface)/0.96),hsl(var(--surface-muted)/0.78))] shadow-[0_18px_48px_rgba(15,23,42,0.08)] xl:sticky xl:top-24">

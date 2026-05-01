@@ -56,7 +56,6 @@ function getColumnValue(columnKey: string, item: Record<string, unknown>) {
         </AppButton>
       </div>
       <p v-if="model.chainErrorMessage" class="text-sm text-rose-500">{{ model.chainErrorMessage }}</p>
-      <p v-if="model.chainSuccessMessage" class="text-sm text-emerald-500">{{ model.chainSuccessMessage }}</p>
       <p class="text-xs text-muted">
         {{ latestChainIdText }}
       </p>

@@ -11,6 +11,7 @@ import {
   getDashboardOverview,
   getDashboardPriceSummary,
 } from '../api'
+import { useAppStore } from '../stores/app'
 
 import type {
   DashboardAlertsRecentItem,
@@ -118,6 +119,8 @@ function coverageTone(index: number) {
 
 export function useDashboardPage() {
   const { t } = useI18n()
+  const appStore = useAppStore()
+  const toastSourceLabel = t('toastSources.dashboard')
 
   const loading = ref(false)
   const errorMessage = ref('')
@@ -315,6 +318,7 @@ export function useDashboardPage() {
       },
       onError: (message) => {
         errorMessage.value = message
+        appStore.pushToast(message, 'error', 3200, toastSourceLabel)
       },
       onFinally: () => {
         loading.value = false

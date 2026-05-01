@@ -1,16 +1,23 @@
 <script setup lang="ts">
 import { RouterView } from 'vue-router'
+import { useRouter } from 'vue-router'
 
 import { AppHeader, AppMainShell, AppSidebar } from '../components/layout'
 import { useConsoleLayout } from '../composables/useConsoleLayout'
 
-const { appStore, navigationItems, pageTitle, themeLabel, languageOptions, t } =
+const router = useRouter()
+const { appStore, authStore, navigationItems, pageTitle, themeLabel, languageOptions, t } =
   useConsoleLayout()
 
 function handleChangeLocale(value: string) {
   if (value === 'zh-CN' || value === 'en-US') {
     appStore.setLocale(value)
   }
+}
+
+async function handleLogout() {
+  await authStore.logout(t('auth.logoutFailed'))
+  await router.push({ name: 'login' })
 }
 </script>
 
@@ -39,12 +46,15 @@ function handleChangeLocale(value: string) {
           :search-placeholder="t('layout.searchPlaceholder')"
           :theme-label="themeLabel"
           :sidebar-collapsed="appStore.sidebarCollapsed"
+          :username="authStore.username"
+          :logging-out="authStore.loggingOut"
           :current-locale="appStore.locale"
           :language-options="languageOptions"
           @toggle-sidebar="appStore.toggleSidebar"
           @toggle-sidebar-collapsed="appStore.toggleSidebarCollapsed"
           @toggle-theme="appStore.toggleTheme"
           @change-locale="handleChangeLocale"
+          @logout="handleLogout"
         />
 
         <RouterView />

@@ -1,6 +1,9 @@
 <script setup lang="ts">
+import { computed, onMounted, watch } from 'vue'
+import { useRoute } from 'vue-router'
+import { useRouter } from 'vue-router'
+
 import {
-  AppAlert,
   AppButton,
   AppEmptyState,
   FilterBar,
@@ -15,7 +18,6 @@ const {
   t,
   loading,
   retryingAlertId,
-  errorMessage,
   alertPage,
   filters,
   severityOptions,
@@ -33,6 +35,110 @@ const {
   getSeverityClass,
   formatFallbackValue,
 } = useAlertsPage()
+
+const route = useRoute()
+const router = useRouter()
+let syncingFromRoute = false
+const searchFeedback = computed(() => {
+  const parts: string[] = []
+  if (route.query.ruleId) parts.push(`ruleId=${String(route.query.ruleId)}`)
+  if (route.query.sendStatus) parts.push(`sendStatus=${String(route.query.sendStatus)}`)
+  if (route.query.severity) parts.push(`severity=${String(route.query.severity)}`)
+  return parts.join(', ')
+})
+
+function normalizeQueryValue(value: unknown) {
+  if (typeof value === 'string') return value
+  if (Array.isArray(value)) return value[0] || ''
+  return ''
+}
+
+function clearSearchFeedback() {
+  filters.value.ruleId = undefined
+  filters.value.sendStatus = undefined
+  filters.value.severity = undefined
+  filters.value.page = 0
+  void router.replace({
+    query: {
+      ...route.query,
+      ruleId: undefined,
+      sendStatus: undefined,
+      severity: undefined,
+    },
+  })
+  void fetchAlerts()
+}
+
+onMounted(() => {
+  syncingFromRoute = true
+  const ruleIdRaw = route.query.ruleId
+  const sendStatusRaw = route.query.sendStatus
+  const severityRaw = route.query.severity
+
+  if (typeof ruleIdRaw === 'string' && ruleIdRaw.trim()) {
+    filters.value.ruleId = Number.parseInt(ruleIdRaw, 10) || undefined
+  }
+
+  if (typeof sendStatusRaw === 'string' && sendStatusRaw.trim()) {
+    filters.value.sendStatus = sendStatusRaw.trim()
+  }
+
+  if (typeof severityRaw === 'string' && severityRaw.trim()) {
+    const normalized = severityRaw.trim().toUpperCase()
+    if (normalized === 'LOW' || normalized === 'MEDIUM' || normalized === 'HIGH' || normalized === 'CRITICAL') {
+      filters.value.severity = normalized
+    }
+  }
+
+  if (ruleIdRaw || sendStatusRaw || severityRaw) {
+    filters.value.page = 0
+    void fetchAlerts()
+  }
+  syncingFromRoute = false
+})
+
+watch(
+  () => [filters.value.ruleId, filters.value.sendStatus, filters.value.severity],
+  () => {
+    if (syncingFromRoute) return
+
+    const nextQuery: Record<string, string> = {}
+    const ruleId = filters.value.ruleId
+    const sendStatus = (filters.value.sendStatus || '').trim()
+    const severity = filters.value.severity
+
+    if (ruleId !== undefined && ruleId !== null && Number.isFinite(Number(ruleId))) {
+      nextQuery.ruleId = String(ruleId)
+    }
+    if (sendStatus) {
+      nextQuery.sendStatus = sendStatus
+    }
+    if (severity) {
+      nextQuery.severity = severity
+    }
+
+    const currentRuleId = normalizeQueryValue(route.query.ruleId)
+    const currentSendStatus = normalizeQueryValue(route.query.sendStatus)
+    const currentSeverity = normalizeQueryValue(route.query.severity)
+
+    if (
+      currentRuleId === (nextQuery.ruleId || '') &&
+      currentSendStatus === (nextQuery.sendStatus || '') &&
+      currentSeverity === (nextQuery.severity || '')
+    ) {
+      return
+    }
+
+    void router.replace({
+      query: {
+        ...route.query,
+        ruleId: nextQuery.ruleId || undefined,
+        sendStatus: nextQuery.sendStatus || undefined,
+        severity: nextQuery.severity || undefined,
+      },
+    })
+  },
+)
 </script>
 
 <template>
@@ -90,8 +196,11 @@ const {
       </template>
     </FilterBar>
 
-    <AppAlert v-if="errorMessage" variant="error" class="rounded-2xl">
-      {{ errorMessage }}
+    <AppAlert v-if="searchFeedback" variant="info" class="rounded-2xl">
+      <div class="flex items-center justify-between gap-3">
+        <span>{{ t('common.searchApplied', { value: searchFeedback }) }}</span>
+        <AppButton size="sm" variant="secondary" @click="clearSearchFeedback">{{ t('common.clear') }}</AppButton>
+      </div>
     </AppAlert>
 
     <!-- Terminal Style List -->

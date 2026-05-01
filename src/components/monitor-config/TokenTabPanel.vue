@@ -117,7 +117,6 @@ function getColumnValue(columnKey: string, item: Record<string, unknown>) {
         </template>
       </FilterBar>
       <p v-if="model.tokenErrorMessage" class="text-sm text-rose-500">{{ model.tokenErrorMessage }}</p>
-      <p v-if="model.tokenSuccessMessage" class="text-sm text-emerald-500">{{ model.tokenSuccessMessage }}</p>
     </div>
   </AppCard>
 

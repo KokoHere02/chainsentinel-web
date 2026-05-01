@@ -1,6 +1,8 @@
 ﻿<script setup lang="ts">
-import { computed, ref } from 'vue'
-import { AppCard } from '../components/ui'
+import { computed, onMounted, ref } from 'vue'
+import { useRoute } from 'vue-router'
+import { useRouter } from 'vue-router'
+import { AppAlert, AppButton, AppCard } from '../components/ui'
 import {
   addressDrawerSchemaConfig,
   addressScopeDrawerSchemaConfig,
@@ -16,6 +18,13 @@ import PriceTabPanel from '../components/monitor-config/PriceTabPanel.vue'
 import PriceProviderTabPanel from '../components/monitor-config/PriceProviderTabPanel.vue'
 import ChainTabPanel from '../components/monitor-config/ChainTabPanel.vue'
 import { useMonitorConfigPage } from '../composables/useMonitorConfigPage'
+
+const route = useRoute()
+const router = useRouter()
+const searchFeedback = computed(() => {
+  const q = typeof route.query.q === 'string' ? route.query.q.trim() : ''
+  return q
+})
 
 const {
   t,
@@ -39,19 +48,12 @@ const {
   creatingPriceProviderConfig,
   addressErrorMessage,
   addressHoldingErrorMessage,
-  addressSuccessMessage,
   addressScopeErrorMessage,
-  addressScopeSuccessMessage,
   scopeTokenErrorMessage,
-  scopeTokenSuccessMessage,
   tokenErrorMessage,
-  tokenSuccessMessage,
   chainErrorMessage,
-  chainSuccessMessage,
   pricePullTargetErrorMessage,
-  pricePullTargetSuccessMessage,
   priceProviderConfigErrorMessage,
-  priceProviderConfigSuccessMessage,
   addresses,
   addressScopes,
   scopeTokens,
@@ -295,6 +297,46 @@ function getEnabledText(enabled: boolean) {
   return enabled ? t('common.enabled') : t('common.disabled')
 }
 
+onMounted(() => {
+  const keywordRaw = route.query.q
+  const tabRaw = route.query.tab
+
+  if (typeof tabRaw === 'string') {
+    if (tabRaw === 'address' || tabRaw === 'token' || tabRaw === 'price' || tabRaw === 'provider' || tabRaw === 'chain') {
+      setActiveTab(tabRaw)
+    }
+  }
+
+  if (typeof keywordRaw === 'string' && keywordRaw.trim()) {
+    const keyword = keywordRaw.trim()
+    addressFilters.value.q = keyword
+    tokenFilters.value.q = keyword
+    pricePullTargetFilters.value.q = keyword
+    priceProviderFilters.value.q = keyword
+    void fetchAddresses()
+    void fetchTokens()
+    void fetchPricePullTargets()
+    void fetchPriceProviderConfigs()
+  }
+})
+
+function clearSearchFeedback() {
+  addressFilters.value.q = ''
+  tokenFilters.value.q = ''
+  pricePullTargetFilters.value.q = ''
+  priceProviderFilters.value.q = ''
+  void fetchAddresses()
+  void fetchTokens()
+  void fetchPricePullTargets()
+  void fetchPriceProviderConfigs()
+  void router.replace({
+    query: {
+      ...route.query,
+      q: undefined,
+    },
+  })
+}
+
 function onAddressFieldChange(payload: { key: string; value: string | boolean }) {
   ;(addressForm.value as Record<string, unknown>)[payload.key] = payload.value
 }
@@ -334,16 +376,13 @@ const addressPanelModel = computed(() => ({
   openAddressCreateDrawer,
   addressErrorMessage: addressErrorMessage.value,
   addressHoldingErrorMessage: addressHoldingErrorMessage.value,
-  addressSuccessMessage: addressSuccessMessage.value,
   addresses: addresses.value,
   addressScopes: addressScopes.value,
   scopeTokens: scopeTokens.value,
   loadingAddressScopes: loadingAddressScopes.value,
   loadingScopeTokens: loadingScopeTokens.value,
   addressScopeErrorMessage: addressScopeErrorMessage.value,
-  addressScopeSuccessMessage: addressScopeSuccessMessage.value,
   scopeTokenErrorMessage: scopeTokenErrorMessage.value,
-  scopeTokenSuccessMessage: scopeTokenSuccessMessage.value,
   formatAddressHoldingBalance,
   formatAddressHoldingUpdatedAt,
   formatTokenHoldingBalance,
@@ -401,7 +440,6 @@ const tokenPanelModel = computed(() => ({
   fetchTokens,
   openTokenCreateDrawer,
   tokenErrorMessage: tokenErrorMessage.value,
-  tokenSuccessMessage: tokenSuccessMessage.value,
   tokens: tokens.value,
   getEnabledText,
   tokenDrawerOpen: tokenDrawerOpen.value,
@@ -424,7 +462,6 @@ const pricePanelModel = computed(() => ({
   openPriceCreateDrawer,
   openPriceEditDrawer,
   pricePullTargetErrorMessage: pricePullTargetErrorMessage.value,
-  pricePullTargetSuccessMessage: pricePullTargetSuccessMessage.value,
   pricePullTargets: pricePullTargets.value,
   getEnabledText,
   pricePullTargetActionKey: pricePullTargetActionKey.value,
@@ -450,7 +487,6 @@ const chainPanelModel = computed(() => ({
   fetchChains,
   openChainCreateDrawer,
   chainErrorMessage: chainErrorMessage.value,
-  chainSuccessMessage: chainSuccessMessage.value,
   latestCreatedChain: latestCreatedChain.value,
   filteredChains: filteredChains.value,
   getEnabledText,
@@ -476,7 +512,6 @@ const providerPanelModel = computed(() => ({
   openPriceProviderCreateDrawer,
   openPriceProviderEditDrawer,
   priceProviderConfigErrorMessage: priceProviderConfigErrorMessage.value,
-  priceProviderConfigSuccessMessage: priceProviderConfigSuccessMessage.value,
   priceProviderConfigs: priceProviderConfigs.value,
   getEnabledText,
   priceProviderConfigActionKey: priceProviderConfigActionKey.value,
@@ -503,6 +538,12 @@ const providerPanelModel = computed(() => ({
         <p class="mt-3 text-sm leading-6 text-muted">{{ t('monitorConfig.description') }}</p>
       </div>
     </AppCard>
+    <AppAlert v-if="searchFeedback" variant="info">
+      <div class="flex items-center justify-between gap-3">
+        <span>{{ t('common.searchApplied', { value: `q=${searchFeedback}` }) }}</span>
+        <AppButton size="sm" variant="secondary" @click="clearSearchFeedback">{{ t('common.clear') }}</AppButton>
+      </div>
+    </AppAlert>
 
     <nav class="ui-pill-nav mx-auto flex max-w-5xl flex-wrap justify-center">
       <button

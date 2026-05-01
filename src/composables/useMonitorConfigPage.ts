@@ -33,6 +33,7 @@ import {
   updatePriceProviderConfig,
   updateScopeToken,
 } from '../api'
+import { useAppStore } from '../stores/app'
 
 import type {
   AddressScope,
@@ -49,6 +50,7 @@ import { formatDateTime } from '../utils/formatters'
 
 export function useMonitorConfigPage() {
   const { t, locale } = useI18n()
+  const appStore = useAppStore()
   const HOLDINGS_POLL_INTERVAL_MS = 45_000
   const HOLDINGS_API_LIMIT = 200
   const MONITOR_TREE_LIMIT = 200
@@ -318,6 +320,14 @@ export function useMonitorConfigPage() {
     }
   }
 
+  function pushConfigToast(message: string, tone: 'success' | 'error' | 'info' = 'info') {
+    if (!message.trim()) {
+      return
+    }
+
+    appStore.pushToast(message, tone, 3200, t('toastSources.monitorConfig'))
+  }
+
   function cancelAddressRequest() {
     addressRequestController.value?.abort()
     addressRequestController.value = null
@@ -549,13 +559,16 @@ export function useMonitorConfigPage() {
       onError: (message) => {
         if (options?.loadingTarget === 'scope') {
           addressScopeErrorMessage.value = message
+          pushConfigToast(message, 'error')
           return
         }
         if (options?.loadingTarget === 'scopeToken') {
           scopeTokenErrorMessage.value = message
+          pushConfigToast(message, 'error')
           return
         }
         addressErrorMessage.value = message
+        pushConfigToast(message, 'error')
       },
       onFinally: () => {
         if (options?.loadingTarget === 'address' && addressRequestController.value === controller) {
@@ -736,6 +749,7 @@ export function useMonitorConfigPage() {
       },
       onError: (message) => {
         addressHoldingErrorMessage.value = message
+        pushConfigToast(message, 'error')
       },
       onFinally: () => {
         if (holdingsRequestController.value === controller) {
@@ -798,6 +812,7 @@ export function useMonitorConfigPage() {
       },
       onError: (message) => {
         tokenErrorMessage.value = message
+        pushConfigToast(message, 'error')
       },
       onFinally: () => {
         if (tokenRequestController.value === controller) {
@@ -851,6 +866,7 @@ export function useMonitorConfigPage() {
           latestCreatedAddress.value = data
           addressSuccessMessage.value = t('monitorConfig.addressCreateSuccess', { id: data.id })
         }
+        pushConfigToast(addressSuccessMessage.value, 'success')
         addressForm.value.address = ''
         addressForm.value.tag = ''
         monitorTreeCache.clear()
@@ -858,6 +874,7 @@ export function useMonitorConfigPage() {
       },
       onError: (message) => {
         addressErrorMessage.value = message
+        pushConfigToast(message, 'error')
       },
       onFinally: () => {
         creatingAddress.value = false
@@ -913,6 +930,7 @@ export function useMonitorConfigPage() {
       fallbackMessage: t('monitorConfig.addressCreateFailed'),
       onSuccess: async () => {
         addressSuccessMessage.value = t('monitorConfig.batchAddressSuccess')
+        pushConfigToast(addressSuccessMessage.value, 'success')
         monitorTreeCache.clear()
         await fetchAddresses()
         // Reset form
@@ -925,6 +943,7 @@ export function useMonitorConfigPage() {
       },
       onError: (message) => {
         addressErrorMessage.value = message
+        pushConfigToast(message, 'error')
       },
       onFinally: () => {
         creatingAddress.value = false
@@ -961,11 +980,13 @@ export function useMonitorConfigPage() {
         tokenForm.value.tokenContract = ''
         tokenForm.value.symbol = ''
         tokenSuccessMessage.value = t('monitorConfig.tokenCreateSuccess', { id: created.id })
+        pushConfigToast(tokenSuccessMessage.value, 'success')
         tokenCache.clear()
         await fetchTokens()
       },
       onError: (message) => {
         tokenErrorMessage.value = message
+        pushConfigToast(message, 'error')
       },
       onFinally: () => {
         creatingToken.value = false
@@ -1011,11 +1032,13 @@ export function useMonitorConfigPage() {
           latestCreatedAddressScope.value = data
           addressScopeSuccessMessage.value = t('monitorConfig.scopeCreateSuccess', { id: data.id })
         }
+        pushConfigToast(addressScopeSuccessMessage.value, 'success')
         monitorTreeCache.clear()
         await fetchAddressScopes()
       },
       onError: (message) => {
         addressScopeErrorMessage.value = message
+        pushConfigToast(message, 'error')
       },
       onFinally: () => {
         creatingAddressScope.value = false
@@ -1069,11 +1092,13 @@ export function useMonitorConfigPage() {
           latestCreatedScopeToken.value = data
           scopeTokenSuccessMessage.value = t('monitorConfig.scopeTokenCreateSuccess', { id: data.id })
         }
+        pushConfigToast(scopeTokenSuccessMessage.value, 'success')
         monitorTreeCache.clear()
         await fetchScopeTokens()
       },
       onError: (message) => {
         scopeTokenErrorMessage.value = message
+        pushConfigToast(message, 'error')
       },
       onFinally: () => {
         creatingScopeToken.value = false
@@ -1089,11 +1114,13 @@ export function useMonitorConfigPage() {
       fallbackMessage: t('monitorConfig.addressDeleteFailed'),
       onSuccess: async () => {
         addressSuccessMessage.value = t('monitorConfig.addressDeleteSuccess')
+        pushConfigToast(addressSuccessMessage.value, 'success')
         monitorTreeCache.clear()
         await fetchAddresses()
       },
       onError: (message) => {
         addressErrorMessage.value = message
+        pushConfigToast(message, 'error')
       },
     })
   }
@@ -1106,11 +1133,13 @@ export function useMonitorConfigPage() {
       fallbackMessage: t('monitorConfig.scopeDeleteFailed'),
       onSuccess: async () => {
         addressScopeSuccessMessage.value = t('monitorConfig.scopeDeleteSuccess')
+        pushConfigToast(addressScopeSuccessMessage.value, 'success')
         monitorTreeCache.clear()
         await fetchAddressScopes()
       },
       onError: (message) => {
         addressScopeErrorMessage.value = message
+        pushConfigToast(message, 'error')
       },
     })
   }
@@ -1123,11 +1152,13 @@ export function useMonitorConfigPage() {
       fallbackMessage: t('monitorConfig.scopeTokenDeleteFailed'),
       onSuccess: async () => {
         scopeTokenSuccessMessage.value = t('monitorConfig.scopeTokenDeleteSuccess')
+        pushConfigToast(scopeTokenSuccessMessage.value, 'success')
         monitorTreeCache.clear()
         await fetchScopeTokens()
       },
       onError: (message) => {
         scopeTokenErrorMessage.value = message
+        pushConfigToast(message, 'error')
       },
     })
   }
@@ -1191,6 +1222,7 @@ export function useMonitorConfigPage() {
       },
       onError: (message) => {
         chainErrorMessage.value = message
+        pushConfigToast(message, 'error')
       },
       onFinally: () => {
         if (chainRequestController.value === controller) {
@@ -1251,6 +1283,7 @@ export function useMonitorConfigPage() {
       },
       onError: (message) => {
         pricePullTargetErrorMessage.value = message
+        pushConfigToast(message, 'error')
       },
       onFinally: () => {
         if (priceTargetRequestController.value === controller) {
@@ -1308,6 +1341,7 @@ export function useMonitorConfigPage() {
       },
       onError: (message) => {
         priceProviderConfigErrorMessage.value = message
+        pushConfigToast(message, 'error')
       },
       onFinally: () => {
         if (priceProviderRequestController.value === controller) {
@@ -1341,6 +1375,7 @@ export function useMonitorConfigPage() {
       },
       onError: (message) => {
         chainErrorMessage.value = message
+        pushConfigToast(message, 'error')
       },
       onFinally: () => {
         loadingChainDetail.value = false
@@ -1394,6 +1429,7 @@ export function useMonitorConfigPage() {
       onSuccess: async (created) => {
         latestCreatedChain.value = created
         chainSuccessMessage.value = t('monitorConfig.chainCreateSuccess', { id: created.id })
+        pushConfigToast(chainSuccessMessage.value, 'success')
         selectedChainKey.value = `${created.chain}::${created.network}`
         chainCache.clear()
         await fetchChains()
@@ -1401,6 +1437,7 @@ export function useMonitorConfigPage() {
       },
       onError: (message) => {
         chainErrorMessage.value = message
+        pushConfigToast(message, 'error')
       },
       onFinally: () => {
         creatingChain.value = false
@@ -1461,6 +1498,8 @@ export function useMonitorConfigPage() {
         })
       }
 
+      pushConfigToast(pricePullTargetSuccessMessage.value, 'success')
+
       resetPricePullTargetForm()
       editingPricePullTargetId.value = null
       priceTargetCache.clear()
@@ -1472,6 +1511,7 @@ export function useMonitorConfigPage() {
           : t('monitorConfig.pricePullTargetCreateFailed'),
       onError: (message) => {
         pricePullTargetErrorMessage.value = message
+        pushConfigToast(message, 'error')
       },
       onFinally: () => {
         creatingPricePullTarget.value = false
@@ -1519,6 +1559,8 @@ export function useMonitorConfigPage() {
           })
         }
 
+        pushConfigToast(priceProviderConfigSuccessMessage.value, 'success')
+
         resetPriceProviderConfigForm()
         editingPriceProviderConfigId.value = null
         priceProviderCache.clear()
@@ -1530,6 +1572,7 @@ export function useMonitorConfigPage() {
           : t('monitorConfig.priceProviderCreateFailed'),
       onError: (message) => {
         priceProviderConfigErrorMessage.value = message
+        pushConfigToast(message, 'error')
       },
       onFinally: () => {
         creatingPriceProviderConfig.value = false
@@ -1595,8 +1638,15 @@ export function useMonitorConfigPage() {
         }
       },
       fallbackMessage: t('monitorConfig.chainToggleFailed'),
+      onSuccess: () => {
+        pushConfigToast(
+          item.enabled ? t('monitorConfig.chainDisabledSuccess') : t('monitorConfig.chainEnabledSuccess'),
+          'success',
+        )
+      },
       onError: (message) => {
         chainErrorMessage.value = message
+        pushConfigToast(message, 'error')
       },
       onFinally: () => {
         chainActionKey.value = ''
@@ -1623,8 +1673,12 @@ export function useMonitorConfigPage() {
         await fetchChains()
       },
       fallbackMessage: t('monitorConfig.chainDeleteFailed'),
+      onSuccess: () => {
+        pushConfigToast(t('common.deleted'), 'success')
+      },
       onError: (message) => {
         chainErrorMessage.value = message
+        pushConfigToast(message, 'error')
       },
       onFinally: () => {
         chainActionKey.value = ''
@@ -1649,8 +1703,12 @@ export function useMonitorConfigPage() {
         await fetchPricePullTargets()
       },
       fallbackMessage: t('monitorConfig.pricePullTargetDeleteFailed'),
+      onSuccess: () => {
+        pushConfigToast(t('common.deleted'), 'success')
+      },
       onError: (message) => {
         pricePullTargetErrorMessage.value = message
+        pushConfigToast(message, 'error')
       },
       onFinally: () => {
         pricePullTargetActionKey.value = ''
@@ -1674,8 +1732,17 @@ export function useMonitorConfigPage() {
         await fetchPriceProviderConfigs()
       },
       fallbackMessage: t('monitorConfig.priceProviderToggleFailed'),
+      onSuccess: () => {
+        pushConfigToast(
+          item.enabled
+            ? t('monitorConfig.priceProviderDisabledSuccess')
+            : t('monitorConfig.priceProviderEnabledSuccess'),
+          'success',
+        )
+      },
       onError: (message) => {
         priceProviderConfigErrorMessage.value = message
+        pushConfigToast(message, 'error')
       },
       onFinally: () => {
         priceProviderConfigActionKey.value = ''
@@ -1701,8 +1768,12 @@ export function useMonitorConfigPage() {
         await fetchPriceProviderConfigs()
       },
       fallbackMessage: t('monitorConfig.priceProviderDeleteFailed'),
+      onSuccess: () => {
+        pushConfigToast(t('common.deleted'), 'success')
+      },
       onError: (message) => {
         priceProviderConfigErrorMessage.value = message
+        pushConfigToast(message, 'error')
       },
       onFinally: () => {
         priceProviderConfigActionKey.value = ''

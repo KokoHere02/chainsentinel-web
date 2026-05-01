@@ -78,7 +78,6 @@ function getColumnValue(columnKey: string, item: Record<string, unknown>) {
         </template>
       </FilterBar>
       <p v-if="model.pricePullTargetErrorMessage" class="text-sm text-rose-500">{{ model.pricePullTargetErrorMessage }}</p>
-      <p v-if="model.pricePullTargetSuccessMessage" class="text-sm text-emerald-500">{{ model.pricePullTargetSuccessMessage }}</p>
     </div>
   </AppCard>
 

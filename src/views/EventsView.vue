@@ -1,5 +1,8 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
+import { useRoute } from 'vue-router'
+import { useRouter } from 'vue-router'
+import { watch } from 'vue'
 import {
   AppAlert,
   AppButton,
@@ -19,7 +22,6 @@ import { useEventsPage } from '../composables/useEventsPage'
 const {
   t,
   loading,
-  errorMessage,
   eventPage,
   filters,
   statusOptions,
@@ -48,6 +50,16 @@ const {
   getTokenTypeText,
 } = useEventsPage()
 
+const route = useRoute()
+const router = useRouter()
+let syncingFromRoute = false
+const searchFeedback = computed(() => {
+  const parts: string[] = []
+  if (route.query.chain) parts.push(`chain=${String(route.query.chain)}`)
+  if (route.query.address) parts.push(`address=${String(route.query.address)}`)
+  if (route.query.status) parts.push(`status=${String(route.query.status)}`)
+  return parts.join(', ')
+})
 const copiedValue = ref('')
 const copiedLabel = ref('')
 const copiedTimer = ref<number | null>(null)
@@ -85,6 +97,83 @@ async function copyText(value: string, label: string) {
     // silently ignore clipboard failures
   }
 }
+
+function clearSearchFeedback() {
+  filters.value.chain = undefined
+  filters.value.address = undefined
+  filters.value.status = undefined
+  filters.value.startTime = undefined
+  filters.value.endTime = undefined
+  filters.value.page = 0
+  void router.replace({
+    query: {
+      ...route.query,
+      chain: undefined,
+      address: undefined,
+      status: undefined,
+      startTime: undefined,
+      endTime: undefined,
+    },
+  })
+  searchEvents()
+}
+
+onMounted(() => {
+  syncingFromRoute = true
+  const chainRaw = route.query.chain
+  const addressRaw = route.query.address
+  const statusRaw = route.query.status
+  const startTimeRaw = route.query.startTime
+  const endTimeRaw = route.query.endTime
+
+  if (typeof chainRaw === 'string' && chainRaw.trim()) {
+    filters.value.chain = chainRaw.trim()
+  }
+  if (typeof addressRaw === 'string' && addressRaw.trim()) {
+    filters.value.address = addressRaw.trim()
+  }
+  if (typeof statusRaw === 'string' && statusRaw.trim()) {
+    const normalized = statusRaw.trim().toUpperCase()
+    if (normalized === 'PENDING' || normalized === 'CONFIRMED' || normalized === 'REORGED') {
+      filters.value.status = normalized
+    }
+  }
+  if (typeof startTimeRaw === 'string' && startTimeRaw.trim()) {
+    filters.value.startTime = startTimeRaw.trim()
+  }
+  if (typeof endTimeRaw === 'string' && endTimeRaw.trim()) {
+    filters.value.endTime = endTimeRaw.trim()
+  }
+
+  if (chainRaw || addressRaw || statusRaw || startTimeRaw || endTimeRaw) {
+    searchEvents()
+  }
+  syncingFromRoute = false
+})
+
+watch(
+  () => [filters.value.chain, filters.value.address, filters.value.status, filters.value.startTime, filters.value.endTime],
+  () => {
+    if (syncingFromRoute) return
+
+    const chain = (filters.value.chain || '').trim()
+    const address = (filters.value.address || '').trim()
+    const status = filters.value.status || ''
+    const startTime = (filters.value.startTime || '').trim()
+    const endTime = (filters.value.endTime || '').trim()
+
+    void router.replace({
+      query: {
+        ...route.query,
+        chain: chain || undefined,
+        address: address || undefined,
+        status: status || undefined,
+        startTime: startTime || undefined,
+        endTime: endTime || undefined,
+      },
+    })
+  },
+)
 </script>
 
 <template>
@@ -158,8 +247,11 @@ async function copyText(value: string, label: string) {
       {{ t('events.timezoneHint', { timezone: browserTimeZone }) }}
     </div>
 
-    <AppAlert v-if="errorMessage">
-      {{ errorMessage }}
+    <AppAlert v-if="searchFeedback" variant="info">
+      <div class="flex items-center justify-between gap-3">
+        <span>{{ t('common.searchApplied', { value: searchFeedback }) }}</span>
+        <AppButton size="sm" variant="secondary" @click="clearSearchFeedback">{{ t('common.clear') }}</AppButton>
+      </div>
     </AppAlert>
 
     <div class="rounded-[1rem] border border-border/70 bg-surface/82 px-4 py-2 text-xs text-muted">

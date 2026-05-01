@@ -562,7 +562,6 @@ function onDelete(row: TreeRow) {
       </FilterBar>
       <p v-if="model.addressErrorMessage" class="text-sm text-rose-500">{{ model.addressErrorMessage }}</p>
       <p v-if="model.addressHoldingErrorMessage" class="text-sm text-rose-500">{{ model.addressHoldingErrorMessage }}</p>
-      <p v-if="model.addressSuccessMessage" class="text-sm text-emerald-500">{{ model.addressSuccessMessage }}</p>
     </div>
   </AppCard>
 
@@ -581,8 +580,6 @@ function onDelete(row: TreeRow) {
 
     <p v-if="model.addressScopeErrorMessage" class="mt-2 text-sm text-rose-500">{{ model.addressScopeErrorMessage }}</p>
     <p v-if="model.scopeTokenErrorMessage" class="mt-2 text-sm text-rose-500">{{ model.scopeTokenErrorMessage }}</p>
-    <p v-if="model.addressScopeSuccessMessage" class="mt-2 text-sm text-emerald-500">{{ model.addressScopeSuccessMessage }}</p>
-    <p v-if="model.scopeTokenSuccessMessage" class="mt-2 text-sm text-emerald-500">{{ model.scopeTokenSuccessMessage }}</p>
   </AppCard>
 
   <TableRenderer

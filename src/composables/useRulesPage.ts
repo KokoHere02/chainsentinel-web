@@ -3,6 +3,7 @@ import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 
 import { executeApi, getRuleById, getRules, setRuleEnabled } from '../api'
+import { useAppStore } from '../stores/app'
 import { useEnumLabels } from './useEnumLabels'
 
 import type { InjectionKey } from 'vue'
@@ -84,6 +85,7 @@ export function useRulesPage() {
   const route = useRoute()
   const router = useRouter()
   const { t } = useI18n()
+  const appStore = useAppStore()
   const { alertRuleTypeLabels, alertSeverityLabels } = useEnumLabels()
 
   const loading = ref(false)
@@ -184,6 +186,7 @@ export function useRulesPage() {
       },
       onError: (message) => {
         errorMessage.value = message
+        appStore.pushToast(message, 'error', 3200, t('toastSources.rules'))
       },
       onFinally: () => {
         detailLoading.value = false
@@ -257,6 +260,7 @@ export function useRulesPage() {
       },
       onError: (message) => {
         errorMessage.value = message
+        appStore.pushToast(message, 'error', 3200, t('toastSources.rules'))
       },
       onFinally: () => {
         loading.value = false
@@ -285,9 +289,17 @@ export function useRulesPage() {
         if (selectedRule.value?.id === updatedRule.id) {
           selectedRule.value = updatedRule
         }
+
+        appStore.pushToast(
+          updatedRule.enabled ? t('rules.enableSuccess') : t('rules.disableSuccess'),
+          'success',
+          3200,
+          t('toastSources.rules'),
+        )
       },
       onError: (message) => {
         errorMessage.value = message
+        appStore.pushToast(message, 'error', 3200, t('toastSources.rules'))
       },
       onFinally: () => {
         actionRuleId.value = null

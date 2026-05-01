@@ -45,7 +45,6 @@ function getColumnValue(columnKey: string, item: Record<string, unknown>) {
         </template>
       </FilterBar>
       <p v-if="model.scopeTokenErrorMessage" class="text-sm text-rose-500">{{ model.scopeTokenErrorMessage }}</p>
-      <p v-if="model.scopeTokenSuccessMessage" class="text-sm text-emerald-500">{{ model.scopeTokenSuccessMessage }}</p>
     </div>
   </AppCard>
 

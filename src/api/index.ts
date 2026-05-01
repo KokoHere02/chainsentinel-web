@@ -1,6 +1,7 @@
 export * from './addresses'
 export * from './addressScopes'
 export * from './alerts'
+export * from './auth'
 export * from './chains'
 export * from './core/http'
 export * from './core/websocket'
