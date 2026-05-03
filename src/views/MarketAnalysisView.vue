@@ -1,11 +1,20 @@
 <script setup lang="ts">
+import { computed, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useRoute } from 'vue-router'
+import { useRouter } from 'vue-router'
 
-import { AppButton, AppCard, AppSelect, PageHeader } from '../components/ui'
+import { AppAlert, AppButton, AppCard, AppSelect, PageHeader } from '../components/ui'
 import PriceKlineChart from '../components/dashboard/PriceKlineChart.vue'
 import { useMarketKline } from '../composables/useMarketKline'
 
 const { t } = useI18n()
+const route = useRoute()
+const router = useRouter()
+const searchFeedback = computed(() => {
+  const instId = typeof route.query.instId === 'string' ? route.query.instId.trim() : ''
+  return instId ? `instId=${instId}` : ''
+})
 
 const {
   livePriceValue,
@@ -29,10 +38,38 @@ const {
   loadingOlderHistory,
   loadOlderHistoryCandles,
 } = useMarketKline({ t })
+
+onMounted(() => {
+  const instIdRaw = route.query.instId
+  if (typeof instIdRaw !== 'string' || !instIdRaw.trim()) {
+    return
+  }
+
+  const normalized = instIdRaw.trim().toUpperCase()
+  const matched = instOptions.value.find((item) => String(item.value).toUpperCase() === normalized)
+  if (matched) {
+    onSelectedInstIdChange(String(matched.value))
+  }
+})
+
+function clearSearchFeedback() {
+  void router.replace({
+    query: {
+      ...route.query,
+      instId: undefined,
+    },
+  })
+}
 </script>
 
 <template>
   <section class="space-y-6">
+    <AppAlert v-if="searchFeedback" variant="info">
+      <div class="flex items-center justify-between gap-3">
+        <span>{{ t('common.searchApplied', { value: searchFeedback }) }}</span>
+        <AppButton size="sm" variant="secondary" @click="clearSearchFeedback">{{ t('common.clear') }}</AppButton>
+      </div>
+    </AppAlert>
     <AppCard class="overflow-hidden">
       <div class="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
         <div class="max-w-2xl">
