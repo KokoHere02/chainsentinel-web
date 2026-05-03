@@ -8,6 +8,7 @@ export type AuthSession = {
 }
 
 export type AuthSessionStorageMode = 'local' | 'session'
+export const AUTH_SESSION_CHANGED_EVENT = 'chainsentinel-auth-session-changed'
 
 const authSessionStorageKey = 'chainsentinel-auth-session'
 
@@ -29,6 +30,18 @@ function isValidSession(value: unknown): value is AuthSession {
 
 function canUseStorage() {
   return typeof localStorage !== 'undefined' && typeof sessionStorage !== 'undefined'
+}
+
+function emitAuthSessionChanged(session: AuthSession | null) {
+  if (typeof window === 'undefined') {
+    return
+  }
+
+  window.dispatchEvent(
+    new CustomEvent<AuthSession | null>(AUTH_SESSION_CHANGED_EVENT, {
+      detail: session,
+    }),
+  )
 }
 
 function readSessionFromStorage(storage: Storage) {
@@ -83,6 +96,7 @@ export function writeStoredAuthSession(session: AuthSession, rememberMe = true) 
 
   targetStorage.setItem(authSessionStorageKey, JSON.stringify(session))
   otherStorage.removeItem(authSessionStorageKey)
+  emitAuthSessionChanged(session)
 }
 
 export function clearStoredAuthSession() {
@@ -92,6 +106,7 @@ export function clearStoredAuthSession() {
 
   localStorage.removeItem(authSessionStorageKey)
   sessionStorage.removeItem(authSessionStorageKey)
+  emitAuthSessionChanged(null)
 }
 
 export function getStoredAccessToken() {

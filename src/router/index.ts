@@ -2,7 +2,9 @@ import { createRouter, createWebHistory } from 'vue-router'
 
 import { validateStoredAuthSession } from '../api/auth'
 import ConsoleLayout from '../layouts/ConsoleLayout.vue'
+import { useAuthStore } from '../stores/auth'
 import { hasStoredAuthSession } from '../utils/authSession'
+import ForbiddenView from '../views/ForbiddenView.vue'
 import NotFoundView from '../views/NotFoundView.vue'
 import { consoleRoutes } from './routes'
 
@@ -19,6 +21,12 @@ export const router = createRouter({
       path: '/',
       component: ConsoleLayout,
       children: consoleRoutes,
+    },
+    {
+      path: '/forbidden',
+      name: 'forbidden',
+      component: ForbiddenView,
+      meta: { titleKey: 'routes.forbidden' },
     },
     {
       path: '/:pathMatch(.*)*',
@@ -53,9 +61,17 @@ router.beforeEach(async (to) => {
   }
 
   if (!isPublicRoute && hasSession) {
+    const authStore = useAuthStore()
     const validationResult = await validateStoredAuthSession()
 
     if (validationResult.status === 'valid' || validationResult.status === 'network-error') {
+      const requiredPermissions = (to.meta as { requiredPermissions?: string[] } | undefined)?.requiredPermissions || []
+      if (requiredPermissions.length > 0 && !authStore.hasAnyPermission(requiredPermissions)) {
+        return {
+          name: 'forbidden',
+        }
+      }
+
       return true
     }
 

@@ -3,6 +3,7 @@ import type { RouteRecordRaw } from 'vue-router'
 export type AppRouteMeta = {
   titleKey: string
   navLabelKey?: string
+  requiredPermissions?: string[]
 }
 
 export const consoleRoutes: RouteRecordRaw[] = [
@@ -49,6 +50,7 @@ export const consoleRoutes: RouteRecordRaw[] = [
     meta: {
       titleKey: 'routes.monitorConfig',
       navLabelKey: 'nav.monitorConfig',
+      requiredPermissions: ['monitor:write'],
     } satisfies AppRouteMeta,
   },
   {
@@ -61,12 +63,49 @@ export const consoleRoutes: RouteRecordRaw[] = [
     } satisfies AppRouteMeta,
   },
   {
+    path: 'auth-users',
+    name: 'auth-users',
+    component: () => import('../views/AuthUsersView.vue'),
+    meta: {
+      titleKey: 'routes.authUsers',
+      navLabelKey: 'nav.authUsers',
+      requiredPermissions: ['user:manage'],
+    } satisfies AppRouteMeta,
+  },
+  {
+    path: 'auth-audit',
+    name: 'auth-audit',
+    component: () => import('../views/AuthAuditView.vue'),
+    meta: {
+      titleKey: 'routes.authAudit',
+      navLabelKey: 'nav.authAudit',
+    } satisfies AppRouteMeta,
+  },
+  {
+    path: 'auth-sessions',
+    name: 'auth-sessions',
+    component: () => import('../views/AuthSessionsView.vue'),
+    meta: {
+      titleKey: 'routes.authSessions',
+      navLabelKey: 'nav.authSessions',
+    } satisfies AppRouteMeta,
+  },
+  {
+    path: 'profile',
+    name: 'profile',
+    component: () => import('../views/ProfileView.vue'),
+    meta: {
+      titleKey: 'routes.profile',
+    } satisfies AppRouteMeta,
+  },
+  {
     path: 'monitor-rules',
     name: 'monitor-rules',
     component: () => import('../views/MonitorRulesView.vue'),
     meta: {
       titleKey: 'routes.monitorRules',
       navLabelKey: 'nav.monitorRules',
+      requiredPermissions: ['rule:write'],
     } satisfies AppRouteMeta,
     children: [
       {

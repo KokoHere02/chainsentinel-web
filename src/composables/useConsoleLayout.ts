@@ -17,8 +17,12 @@ export function useConsoleLayout() {
   const navigationItems = computed(() =>
     consoleRoutes
       .filter((item) => {
-        const meta = item.meta as { navLabelKey?: string } | undefined
-        return Boolean(meta?.navLabelKey)
+        const meta = item.meta as { navLabelKey?: string; requiredPermissions?: string[] } | undefined
+        if (!meta?.navLabelKey) {
+          return false
+        }
+
+        return authStore.hasAnyPermission(meta.requiredPermissions || [])
       })
       .map((item) => {
         const meta = item.meta as { navLabelKey?: string } | undefined

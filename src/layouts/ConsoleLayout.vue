@@ -36,7 +36,6 @@ async function handleLogout() {
         :open="appStore.sidebarOpen"
         :collapsed="appStore.sidebarCollapsed"
         :navigation-items="navigationItems"
-        :subtitle="t('layout.subtitle')"
       />
 
       <AppMainShell>

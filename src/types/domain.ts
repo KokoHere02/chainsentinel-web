@@ -640,3 +640,57 @@ export interface RunScannerResult {
   createdCount?: number
   executedAt: string
 }
+
+export interface AuthAuditItem {
+  action: string
+  result: string
+  reason?: string
+  traceId?: string
+  requestIp?: string
+  requestPath?: string
+  requestMethod?: string
+  createdAt: string
+}
+
+export interface AuthAuditQueryParams {
+  limit?: number
+}
+
+export interface AuthActiveSession {
+  tokenId: string
+  revokeTokenId: string
+  issuedIp?: string
+  issuedUa?: string
+  createdAt?: string
+  expiresAt?: string
+}
+
+export interface RevokeSessionResult {
+  revokedCount: number
+}
+
+export interface AdminUser {
+  id: number
+  username: string
+  enabled: boolean
+  roles: string[]
+}
+
+export interface AdminUserCreatePayload {
+  username: string
+  password: string
+  roles: string[]
+  enabled?: boolean
+}
+
+export interface AdminUserPasswordPayload {
+  password: string
+}
+
+export interface AdminUserRolesPayload {
+  roles: string[]
+}
+
+export interface AdminUserStatusPayload {
+  enabled: boolean
+}
