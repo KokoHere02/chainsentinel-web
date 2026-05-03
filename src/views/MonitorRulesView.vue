@@ -66,6 +66,7 @@ const {
   stats,
   typeOptions,
   enabledOptions,
+  canWriteRules,
   fetchRules,
   selectRule,
   onTypeModelChange,
@@ -217,6 +218,8 @@ watch(
               <AppButton
                 variant="secondary"
                 class="border-primary/45 bg-primary/12 text-primary hover:bg-primary/16"
+                :disabled="!canWriteRules"
+                :title="!canWriteRules ? t('rules.writeForbidden') : ''"
                 @click="openCreateRuleEditor"
               >
                 {{ t('common.create') }}
@@ -241,7 +244,7 @@ watch(
             </span>
           </div>
           <div class="mt-4">
-            <AppButton block @click="openCreateRuleEditor">
+            <AppButton block :disabled="!canWriteRules" :title="!canWriteRules ? t('rules.writeForbidden') : ''" @click="openCreateRuleEditor">
               {{ t('common.create') }}
             </AppButton>
           </div>
@@ -325,6 +328,8 @@ watch(
                 v-if="selectedRule"
                 size="sm"
                 variant="secondary"
+                :disabled="!canWriteRules"
+                :title="!canWriteRules ? t('rules.writeForbidden') : ''"
                 @click="openEditRuleEditor"
               >
                 {{ t('common.edit') }}

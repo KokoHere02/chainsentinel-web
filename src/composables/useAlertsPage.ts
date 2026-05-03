@@ -3,6 +3,7 @@ import { useI18n } from 'vue-i18n'
 
 import { executeApi, getAlerts, retryAlert } from '../api'
 import { useAppStore } from '../stores/app'
+import { useAuthStore } from '../stores/auth'
 import { useEnumLabels } from './useEnumLabels'
 
 import type { AlertItem, AlertSeverity, AlertListParams, TablePageResult } from '../types'
@@ -10,6 +11,7 @@ import type { AlertItem, AlertSeverity, AlertListParams, TablePageResult } from 
 export function useAlertsPage() {
   const { t } = useI18n()
   const appStore = useAppStore()
+  const authStore = useAuthStore()
   const toastSourceLabel = t('toastSources.alerts')
   const { alertSeverityLabels } = useEnumLabels()
 
@@ -42,6 +44,7 @@ export function useAlertsPage() {
   const totalPages = computed(() => Math.max(alertPage.value.totalPages, 1))
   const canGoPrevious = computed(() => !loading.value && alertPage.value.page > 0)
   const canGoNext = computed(() => !loading.value && currentPage.value < totalPages.value)
+  const canRetryAlerts = computed(() => authStore.hasAnyPermission(['alert:retry']))
 
   async function fetchAlerts() {
     loading.value = true
@@ -63,6 +66,11 @@ export function useAlertsPage() {
   }
 
   async function onRetry(item: AlertItem) {
+    if (!canRetryAlerts.value) {
+      appStore.pushToast(t('alerts.retryForbidden'), 'error', 3200, toastSourceLabel)
+      return
+    }
+
     retryingAlertId.value = item.id
     errorMessage.value = ''
     await executeApi({
@@ -152,6 +160,7 @@ export function useAlertsPage() {
     totalPages,
     canGoPrevious,
     canGoNext,
+    canRetryAlerts,
     fetchAlerts,
     onRetry,
     onSeverityModelChange,

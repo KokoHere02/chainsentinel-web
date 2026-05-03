@@ -3,6 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { useRouter } from 'vue-router'
 import { AppAlert, AppButton, AppCard } from '../components/ui'
+import { useAuthStore } from '../stores/auth'
 import {
   addressDrawerSchemaConfig,
   addressScopeDrawerSchemaConfig,
@@ -21,6 +22,8 @@ import { useMonitorConfigPage } from '../composables/useMonitorConfigPage'
 
 const route = useRoute()
 const router = useRouter()
+const authStore = useAuthStore()
+const canWriteMonitorConfig = computed(() => authStore.hasAnyPermission(['monitor:write']))
 const searchFeedback = computed(() => {
   const q = typeof route.query.q === 'string' ? route.query.q.trim() : ''
   return q
@@ -430,6 +433,7 @@ const addressPanelModel = computed(() => ({
   removeMonitorAddress,
   removeAddressScope,
   removeScopeToken,
+  canWriteMonitorConfig: canWriteMonitorConfig.value,
 }))
 
 const tokenPanelModel = computed(() => ({
@@ -451,6 +455,7 @@ const tokenPanelModel = computed(() => ({
   submitTokenDrawer,
   latestCreatedToken: latestCreatedToken.value,
   onTokenFieldChange,
+  canWriteMonitorConfig: canWriteMonitorConfig.value,
 }))
 
 const pricePanelModel = computed(() => ({
@@ -475,6 +480,7 @@ const pricePanelModel = computed(() => ({
   creatingPricePullTarget: creatingPricePullTarget.value,
   submitPriceDrawer,
   onPricePullTargetFieldChange,
+  canWriteMonitorConfig: canWriteMonitorConfig.value,
 }))
 
 const chainPanelModel = computed(() => ({
@@ -501,6 +507,7 @@ const chainPanelModel = computed(() => ({
   creatingChain: creatingChain.value,
   submitChainDrawer,
   onChainFieldChange,
+  canWriteMonitorConfig: canWriteMonitorConfig.value,
 }))
 
 const providerPanelModel = computed(() => ({
@@ -526,6 +533,7 @@ const providerPanelModel = computed(() => ({
   creatingPriceProviderConfig: creatingPriceProviderConfig.value,
   submitPriceProviderDrawer,
   onPriceProviderConfigFieldChange,
+  canWriteMonitorConfig: canWriteMonitorConfig.value,
 }))
 </script>
 

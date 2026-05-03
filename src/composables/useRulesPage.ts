@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 
 import { executeApi, getRuleById, getRules, setRuleEnabled } from '../api'
 import { useAppStore } from '../stores/app'
+import { useAuthStore } from '../stores/auth'
 import { useEnumLabels } from './useEnumLabels'
 
 import type { InjectionKey } from 'vue'
@@ -86,6 +87,7 @@ export function useRulesPage() {
   const router = useRouter()
   const { t } = useI18n()
   const appStore = useAppStore()
+  const authStore = useAuthStore()
   const { alertRuleTypeLabels, alertSeverityLabels } = useEnumLabels()
 
   const loading = ref(false)
@@ -154,6 +156,7 @@ export function useRulesPage() {
     { label: t('common.enabled'), value: 'true' },
     { label: t('common.disabled'), value: 'false' },
   ])
+  const canWriteRules = computed(() => authStore.hasAnyPermission(['rule:write']))
 
   function isCreateRoute() {
     return route.name === 'monitor-rule-create'
@@ -277,6 +280,11 @@ export function useRulesPage() {
   }
 
   async function toggleRule(rule: AlertRule) {
+    if (!canWriteRules.value) {
+      appStore.pushToast(t('rules.writeForbidden'), 'error', 3200, t('toastSources.rules'))
+      return
+    }
+
     actionRuleId.value = rule.id
     errorMessage.value = ''
 
@@ -345,6 +353,7 @@ export function useRulesPage() {
     parsedConditionEntries,
     typeOptions,
     enabledOptions,
+    canWriteRules,
     fetchRules,
     fetchRuleDetail,
     selectRule,

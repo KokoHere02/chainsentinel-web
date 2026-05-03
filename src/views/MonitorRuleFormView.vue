@@ -21,6 +21,7 @@ import { useRuleFormDraft } from '../composables/useRuleFormDraft'
 import { useRuleFormValidation } from '../composables/useRuleFormValidation'
 import { useRulesPageContext } from '../composables/useRulesPage'
 import { useEnumLabels } from '../composables/useEnumLabels'
+import { useAuthStore } from '../stores/auth'
 
 import type {
   AlertRuleConditionPayload,
@@ -46,6 +47,7 @@ type RuleFormModel = {
 const route = useRoute()
 const router = useRouter()
 const { t, selectedRule, fetchRules } = useRulesPageContext()
+const authStore = useAuthStore()
 const { alertRuleTypeLabels, alertSeverityLabels } = useEnumLabels()
 
 const isEditMode = computed(() => route.name === 'monitor-rule-edit')
@@ -262,7 +264,7 @@ const eventFieldOptions = computed(() => [
 ])
 const requestMethodLabel = computed(() => (isEditMode.value ? 'PUT' : 'POST'))
 const isSaveDisabled = computed(
-  () => hasBlockingIssue.value || saveLoading.value,
+  () => hasBlockingIssue.value || saveLoading.value || !authStore.hasAnyPermission(['rule:write']),
 )
 const selectedRuleIdText = computed(() => (selectedRule.value?.id ? String(selectedRule.value.id) : null))
 const saveButtonLabel = computed(() => (saveLoading.value ? t('common.saving') : t('common.save')))
@@ -573,6 +575,11 @@ function formatConditionJson() {
 }
 
 async function handleSave() {
+  if (!authStore.hasAnyPermission(['rule:write'])) {
+    saveError.value = t('rules.writeForbidden')
+    return
+  }
+
   strictValidation.value = true
 
   const conditionPayload = parsedConditionPayload.value
@@ -728,6 +735,11 @@ async function fetchRuleTemplates() {
 }
 
 async function handleCreateFromTemplate(template: AlertRuleTemplate) {
+  if (!authStore.hasAnyPermission(['rule:write'])) {
+    templateActionError.value = t('rules.writeForbidden')
+    return
+  }
+
   if (templateActionKey.value) {
     return
   }

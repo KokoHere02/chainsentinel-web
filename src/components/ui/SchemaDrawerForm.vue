@@ -24,6 +24,7 @@ const props = withDefaults(
     fieldErrors?: Record<string, string>
     enabledOptions: Array<{ label: string; value: string | number }>
     submitting?: boolean
+    submitDisabled?: boolean
     submitLabel: string
     cancelLabel: string
     helperText?: string
@@ -32,6 +33,7 @@ const props = withDefaults(
   {
     subtitle: '',
     submitting: false,
+    submitDisabled: false,
     helperText: '',
     maxWidthClass: 'max-w-[640px]',
   },
@@ -126,7 +128,7 @@ function onTextChange(key: string, value: string) {
         </div>
 
         <div class="mt-5 flex gap-2">
-          <AppButton :disabled="submitting" @click="emit('submit')">{{ submitLabel }}</AppButton>
+          <AppButton :disabled="submitting || submitDisabled" @click="emit('submit')">{{ submitLabel }}</AppButton>
           <AppButton variant="secondary" :disabled="submitting" @click="emit('close')">{{ cancelLabel }}</AppButton>
         </div>
 

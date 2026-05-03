@@ -46,6 +46,7 @@ const {
   selectedRule,
   prettyConditionJson,
   parsedConditionEntries,
+  canWriteRules,
   toggleRule,
   fetchRules,
   alertRuleTypeLabels,
@@ -133,6 +134,8 @@ async function handleDelete() {
         <AppButton
           v-if="selectedRule"
           variant="secondary"
+          :disabled="!canWriteRules"
+          :title="!canWriteRules ? t('rules.writeForbidden') : ''"
           @click="openEditRuleEditor"
         >
           {{ t('common.edit') }}
@@ -141,7 +144,8 @@ async function handleDelete() {
         <AppButton
           v-if="selectedRule"
           variant="danger"
-          :disabled="deleteLoading"
+          :disabled="deleteLoading || !canWriteRules"
+          :title="!canWriteRules ? t('rules.writeForbidden') : ''"
           @click="handleDelete"
         >
           {{ deleteLoading ? t('common.deleting') : t('common.delete') }}
@@ -150,7 +154,8 @@ async function handleDelete() {
         <AppButton
           v-if="selectedRule"
           :variant="selectedRule.enabled ? 'danger' : 'primary'"
-          :disabled="actionRuleId === selectedRule.id"
+          :disabled="actionRuleId === selectedRule.id || !canWriteRules"
+          :title="!canWriteRules ? t('rules.writeForbidden') : ''"
           @click="toggleRule(selectedRule)"
         >
           {{

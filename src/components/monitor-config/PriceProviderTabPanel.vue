@@ -66,7 +66,7 @@ function getColumnValue(columnKey: string, item: Record<string, unknown>) {
           <AppButton :disabled="model.loadingPriceProviderConfigs" @click="model.fetchPriceProviderConfigs">
             {{ model.t('common.search') }}
           </AppButton>
-          <AppButton variant="secondary" class="ui-accent-soft" @click="model.openPriceProviderCreateDrawer">
+          <AppButton variant="secondary" class="ui-accent-soft" :disabled="!model.canWriteMonitorConfig" :title="!model.canWriteMonitorConfig ? model.t('monitorConfig.writeForbidden') : ''" @click="model.openPriceProviderCreateDrawer">
             {{ model.t('common.create') }}
           </AppButton>
         </template>
@@ -95,7 +95,8 @@ function getColumnValue(columnKey: string, item: Record<string, unknown>) {
             <AppButton
               size="sm"
               variant="secondary"
-              :disabled="model.priceProviderConfigActionKey === String(item.id)"
+              :disabled="model.priceProviderConfigActionKey === String(item.id) || !model.canWriteMonitorConfig"
+              :title="!model.canWriteMonitorConfig ? model.t('monitorConfig.writeForbidden') : ''"
               @click="model.togglePriceProviderConfigEnabled(item)"
             >
               {{ item.enabled ? model.t('common.disabled') : model.t('common.enabled') }}
@@ -103,7 +104,8 @@ function getColumnValue(columnKey: string, item: Record<string, unknown>) {
             <AppButton
               size="sm"
               variant="secondary"
-              :disabled="model.priceProviderConfigActionKey === String(item.id)"
+              :disabled="model.priceProviderConfigActionKey === String(item.id) || !model.canWriteMonitorConfig"
+              :title="!model.canWriteMonitorConfig ? model.t('monitorConfig.writeForbidden') : ''"
               @click="model.openPriceProviderEditDrawer(item)"
             >
               {{ model.t('common.edit') }}
@@ -111,7 +113,8 @@ function getColumnValue(columnKey: string, item: Record<string, unknown>) {
             <AppButton
               size="sm"
               variant="danger"
-              :disabled="model.priceProviderConfigActionKey === String(item.id)"
+              :disabled="model.priceProviderConfigActionKey === String(item.id) || !model.canWriteMonitorConfig"
+              :title="!model.canWriteMonitorConfig ? model.t('monitorConfig.writeForbidden') : ''"
               @click="model.removePriceProviderConfig(item)"
             >
               {{ model.t('common.delete') }}
@@ -142,6 +145,7 @@ function getColumnValue(columnKey: string, item: Record<string, unknown>) {
     :form-value="model.priceProviderConfigForm"
     :enabled-options="model.enabledOptions"
     :submitting="model.creatingPriceProviderConfig"
+    :submit-disabled="!model.canWriteMonitorConfig"
     :submit-label="drawerSubmitLabel"
     :cancel-label="model.t('common.cancel')"
     max-width-class="max-w-[720px]"

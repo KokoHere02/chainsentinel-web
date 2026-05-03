@@ -51,7 +51,7 @@ function getColumnValue(columnKey: string, item: Record<string, unknown>) {
       </FilterBar>
       <div class="flex flex-wrap gap-4">
         <AppButton :disabled="model.loadingChains" @click="model.fetchChains">{{ model.t('monitorConfig.chainListRefresh') }}</AppButton>
-        <AppButton variant="secondary" class="ui-accent-soft" @click="model.openChainCreateDrawer">
+        <AppButton variant="secondary" class="ui-accent-soft" :disabled="!model.canWriteMonitorConfig" :title="!model.canWriteMonitorConfig ? model.t('monitorConfig.writeForbidden') : ''" @click="model.openChainCreateDrawer">
           {{ model.t('common.create') }}
         </AppButton>
       </div>
@@ -81,7 +81,8 @@ function getColumnValue(columnKey: string, item: Record<string, unknown>) {
             <AppButton
               size="sm"
               variant="secondary"
-              :disabled="model.chainActionKey === `${item.chain}::${item.network}`"
+              :disabled="model.chainActionKey === `${item.chain}::${item.network}` || !model.canWriteMonitorConfig"
+              :title="!model.canWriteMonitorConfig ? model.t('monitorConfig.writeForbidden') : ''"
               @click="model.toggleChainEnabled(item)"
             >
               {{ item.enabled ? model.t('common.disabled') : model.t('common.enabled') }}
@@ -89,7 +90,8 @@ function getColumnValue(columnKey: string, item: Record<string, unknown>) {
             <AppButton
               size="sm"
               variant="danger"
-              :disabled="model.chainActionKey === `${item.chain}::${item.network}`"
+              :disabled="model.chainActionKey === `${item.chain}::${item.network}` || !model.canWriteMonitorConfig"
+              :title="!model.canWriteMonitorConfig ? model.t('monitorConfig.writeForbidden') : ''"
               @click="model.removeChain(item)"
             >
               {{ model.t('common.delete') }}
@@ -115,6 +117,7 @@ function getColumnValue(columnKey: string, item: Record<string, unknown>) {
     :form-value="model.chainForm"
     :enabled-options="model.enabledOptions"
     :submitting="model.creatingChain"
+    :submit-disabled="!model.canWriteMonitorConfig"
     :submit-label="model.creatingChain ? model.t('monitorConfig.chainCreating') : model.t('common.create')"
     :cancel-label="model.t('common.cancel')"
     max-width-class="max-w-[680px]"

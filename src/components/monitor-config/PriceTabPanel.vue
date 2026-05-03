@@ -72,7 +72,7 @@ function getColumnValue(columnKey: string, item: Record<string, unknown>) {
           <AppButton :disabled="model.loadingPricePullTargets" @click="model.fetchPricePullTargets">
             {{ model.t('common.search') }}
           </AppButton>
-          <AppButton variant="secondary" class="ui-accent-soft" @click="model.openPriceCreateDrawer">
+          <AppButton variant="secondary" class="ui-accent-soft" :disabled="!model.canWriteMonitorConfig" :title="!model.canWriteMonitorConfig ? model.t('monitorConfig.writeForbidden') : ''" @click="model.openPriceCreateDrawer">
             {{ model.t('common.create') }}
           </AppButton>
         </template>
@@ -100,7 +100,8 @@ function getColumnValue(columnKey: string, item: Record<string, unknown>) {
             <AppButton
               size="sm"
               variant="secondary"
-              :disabled="model.pricePullTargetActionKey === String(item.id)"
+              :disabled="model.pricePullTargetActionKey === String(item.id) || !model.canWriteMonitorConfig"
+              :title="!model.canWriteMonitorConfig ? model.t('monitorConfig.writeForbidden') : ''"
               @click="model.openPriceEditDrawer(item)"
             >
               {{ model.t('common.edit') }}
@@ -108,7 +109,8 @@ function getColumnValue(columnKey: string, item: Record<string, unknown>) {
             <AppButton
               size="sm"
               variant="danger"
-              :disabled="model.pricePullTargetActionKey === String(item.id)"
+              :disabled="model.pricePullTargetActionKey === String(item.id) || !model.canWriteMonitorConfig"
+              :title="!model.canWriteMonitorConfig ? model.t('monitorConfig.writeForbidden') : ''"
               @click="model.removePricePullTarget(item)"
             >
               {{ model.t('common.delete') }}
@@ -139,6 +141,7 @@ function getColumnValue(columnKey: string, item: Record<string, unknown>) {
     :form-value="model.pricePullTargetForm"
     :enabled-options="model.enabledOptions"
     :submitting="model.creatingPricePullTarget"
+    :submit-disabled="!model.canWriteMonitorConfig"
     :submit-label="drawerSubmitLabel"
     :cancel-label="model.t('common.cancel')"
     max-width-class="max-w-[720px]"

@@ -26,6 +26,7 @@ const {
   totalPages,
   canGoPrevious,
   canGoNext,
+  canRetryAlerts,
   fetchAlerts,
   onRetry,
   onSeverityModelChange,
@@ -244,11 +245,12 @@ watch(
 
           <!-- Actions -->
           <div class="shrink-0">
-             <AppButton
+            <AppButton
               variant="ghost"
               size="sm"
               class="rounded-xl border border-primary/20 hover:bg-primary/10"
-              :disabled="retryingAlertId === item.id"
+              :disabled="retryingAlertId === item.id || !canRetryAlerts"
+              :title="!canRetryAlerts ? t('alerts.retryForbidden') : ''"
               @click="onRetry(item)"
             >
               <span class="text-[10px] font-bold">{{ retryingAlertId === item.id ? t('alerts.retrying') : t('alerts.retry') }}</span>

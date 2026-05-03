@@ -111,7 +111,7 @@ function getColumnValue(columnKey: string, item: Record<string, unknown>) {
         </template>
         <template #actions>
           <AppButton :disabled="model.loadingTokens" @click="model.fetchTokens">{{ model.t('common.search') }}</AppButton>
-          <AppButton variant="secondary" class="ui-accent-soft" @click="model.openTokenCreateDrawer">
+          <AppButton variant="secondary" class="ui-accent-soft" :disabled="!model.canWriteMonitorConfig" :title="!model.canWriteMonitorConfig ? model.t('monitorConfig.writeForbidden') : ''" @click="model.openTokenCreateDrawer">
             {{ model.t('common.create') }}
           </AppButton>
         </template>
@@ -159,6 +159,7 @@ function getColumnValue(columnKey: string, item: Record<string, unknown>) {
     :field-errors="tokenFieldErrors"
     :enabled-options="model.enabledOptions"
     :submitting="model.creatingToken"
+    :submit-disabled="!model.canWriteMonitorConfig"
     :submit-label="model.creatingToken ? model.t('monitorConfig.tokenCreating') : model.t('common.create')"
     :cancel-label="model.t('common.cancel')"
     :helper-text="model.t('monitorConfig.tokenLatest', { value: model.latestCreatedToken?.id ?? '--' })"
