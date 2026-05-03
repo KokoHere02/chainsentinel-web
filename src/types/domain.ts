@@ -7,6 +7,7 @@ export interface HealthStatus {
   name: string
   status: string
   time: string
+  details?: Record<string, unknown>
 }
 
 export interface ChainConfig {
@@ -296,6 +297,21 @@ export interface DashboardHealthSummary {
   connectedProviders: number
   providersWithRecentError: number
   runningBackfillCount: number
+  tickIngest?: {
+    enabled?: boolean
+    batchSize?: number
+    queueCapacity?: number
+    flushIntervalMs?: number
+    highWatermark?: number
+    minPersistChangeRatio?: number
+    queueFillRatio?: number
+    queueSize?: number
+    flushing?: boolean
+  }
+  tickIngestHealth?: {
+    status?: string
+    reasons?: string[]
+  }
   wsProviders?: PriceStreamProviderStatus[]
 }
 

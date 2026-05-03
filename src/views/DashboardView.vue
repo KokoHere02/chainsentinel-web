@@ -16,6 +16,7 @@ const {
   priceSummaryRows,
   backfillSummaryItems,
   backfillTaskRows,
+  tickIngestSummary,
   fetchDashboard,
 } = useDashboardPage()
 
@@ -74,6 +75,15 @@ function severityBarWidth(value: number) {
   if (!total) return '0%'
   return `${(value / total) * 100}%`
 }
+
+function getIngestHealthTone(status: string) {
+  const normalized = status.trim().toUpperCase()
+  if (normalized === 'HEALTHY') return 'border-emerald-500/25 bg-emerald-500/10 text-emerald-600'
+  if (normalized === 'WARN') return 'border-amber-500/25 bg-amber-500/10 text-amber-600'
+  if (normalized === 'DEGRADED') return 'border-rose-500/25 bg-rose-500/10 text-rose-600'
+  if (normalized === 'DISABLED') return 'border-slate-500/20 bg-slate-500/10 text-slate-500'
+  return 'border-border/60 bg-surface/60 text-muted'
+}
 </script>
 
 <template>
@@ -116,6 +126,75 @@ function severityBarWidth(value: number) {
         :hint="item.hint"
       />
     </div>
+
+    <AppCard>
+      <div class="flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between">
+        <div class="max-w-2xl">
+          <p class="text-[11px] font-semibold uppercase tracking-[0.2em] text-primary/80">
+            {{ t('dashboard.ingestHealthEyebrow') }}
+          </p>
+          <h3 class="mt-3 text-xl font-semibold tracking-tight text-text">
+            {{ t('dashboard.ingestHealthTitle') }}
+          </h3>
+          <p class="mt-2 text-sm leading-6 text-muted">
+            {{ t('dashboard.ingestHealthDescription') }}
+          </p>
+        </div>
+        <span class="inline-flex w-fit rounded-full border px-3 py-1 text-xs font-semibold" :class="getIngestHealthTone(tickIngestSummary.status)">
+          {{ tickIngestSummary.status }}
+        </span>
+      </div>
+
+      <div class="mt-6 grid gap-4 lg:grid-cols-[1.2fr_0.8fr]">
+        <div class="rounded-2xl border border-border/60 bg-surface/60 p-4">
+          <div class="flex items-end justify-between gap-4">
+            <div>
+              <p class="text-[11px] font-semibold uppercase tracking-wide text-muted">
+                {{ t('dashboard.ingestQueueFillRatio') }}
+              </p>
+              <p class="mt-2 text-3xl font-black text-text">
+                {{ tickIngestSummary.queueFillRatio === null ? '--' : formatDashboardPercentFromRatio(tickIngestSummary.queueFillRatio) }}
+              </p>
+            </div>
+            <div class="text-right text-xs text-muted">
+              <p>{{ t('dashboard.ingestQueueSize') }}: {{ tickIngestSummary.queueSize === null ? '--' : formatDashboardNumber(tickIngestSummary.queueSize) }}</p>
+              <p>{{ t('dashboard.ingestQueueCapacity') }}: {{ tickIngestSummary.queueCapacity === null ? '--' : formatDashboardNumber(tickIngestSummary.queueCapacity) }}</p>
+            </div>
+          </div>
+          <div class="mt-4 h-2 overflow-hidden rounded-full bg-border/30">
+            <div
+              class="h-full rounded-full bg-primary transition-all"
+              :style="{ width: `${Math.min(100, Math.max(0, (tickIngestSummary.queueFillRatio ?? 0) * 100))}%` }"
+            ></div>
+          </div>
+        </div>
+
+        <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-1">
+          <div class="rounded-2xl border border-border/60 bg-surface/60 p-4">
+            <p class="text-[11px] font-semibold uppercase tracking-wide text-muted">{{ t('dashboard.ingestHighWatermark') }}</p>
+            <p class="mt-2 text-2xl font-black text-text">
+              {{ tickIngestSummary.highWatermark === null ? '--' : formatDashboardNumber(tickIngestSummary.highWatermark) }}
+            </p>
+          </div>
+          <div class="rounded-2xl border border-border/60 bg-surface/60 p-4">
+            <p class="text-[11px] font-semibold uppercase tracking-wide text-muted">{{ t('dashboard.ingestFlushing') }}</p>
+            <p class="mt-2 text-2xl font-black text-text">
+              {{ tickIngestSummary.flushing ? t('common.enabled') : t('common.disabled') }}
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <div v-if="tickIngestSummary.reasons.length > 0" class="mt-4 flex flex-wrap gap-2">
+        <span
+          v-for="reason in tickIngestSummary.reasons"
+          :key="reason"
+          class="rounded-full border border-border/60 bg-surface/70 px-3 py-1 text-xs text-muted"
+        >
+          {{ reason }}
+        </span>
+      </div>
+    </AppCard>
 
     <div class="grid gap-6 xl:grid-cols-[1.35fr_1fr]">
       <AppCard>

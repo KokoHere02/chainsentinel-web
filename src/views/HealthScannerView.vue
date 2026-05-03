@@ -25,6 +25,8 @@ const {
   loadingPriceWsStatus,
   internalErrorMessage,
   health,
+  readiness,
+  liveness,
   latestScanResult,
   scanHistory,
   priceWsRuntimeRefreshResult,
@@ -111,6 +113,30 @@ const healthNameText = computed(() =>
 )
 const healthTimeText = computed(() =>
   health.value ? formatDateTime(health.value.time) : '--',
+)
+const readinessStatusClass = computed(() =>
+  readiness.value ? getHealthStatusClass(readiness.value.status) : 'text-muted',
+)
+const readinessStatusDotClass = computed(() =>
+  readiness.value ? getHealthStatusClass(readiness.value.status).replace('text-', 'bg-') : 'bg-muted',
+)
+const readinessStatusText = computed(() =>
+  readiness.value ? formatFallbackValue(readiness.value.status) : '--',
+)
+const readinessTimeText = computed(() =>
+  readiness.value ? formatDateTime(readiness.value.time) : '--',
+)
+const livenessStatusClass = computed(() =>
+  liveness.value ? getHealthStatusClass(liveness.value.status) : 'text-muted',
+)
+const livenessStatusDotClass = computed(() =>
+  liveness.value ? getHealthStatusClass(liveness.value.status).replace('text-', 'bg-') : 'bg-muted',
+)
+const livenessStatusText = computed(() =>
+  liveness.value ? formatFallbackValue(liveness.value.status) : '--',
+)
+const livenessTimeText = computed(() =>
+  liveness.value ? formatDateTime(liveness.value.time) : '--',
 )
 const limitedScanHistory = computed(() => scanHistory.value.slice(0, 5))
 
@@ -485,22 +511,56 @@ watch(
                 <div class="flex items-center justify-between px-2">
 	                   <span class="text-[10px] font-black uppercase tracking-widest opacity-40">{{ t('healthScanner.systemHealth') }}</span>
                 </div>
-                <div class="panel-health-card rounded-3xl border border-border/60 bg-surface/15 p-6 backdrop-blur-md">
-                   <div v-if="loadingHealth && !health" class="flex justify-center p-10"><AppLoadingState /></div>
-                   <div v-else class="flex items-center justify-between">
-                      <div class="flex items-center gap-4">
-                         <div class="h-10 w-10 rounded-xl bg-primary/10 flex items-center justify-center">
-                            <div class="h-2 w-2 rounded-full" :class="healthStatusDotClass"></div>
-                         </div>
-                         <div>
-                            <p class="text-sm font-bold text-text">{{ healthNameText }}</p>
-                            <p class="text-[10px] font-mono text-muted">{{ healthTimeText }}</p>
-                         </div>
+                <div class="grid gap-4">
+                  <div class="panel-health-card rounded-3xl border border-border/60 bg-surface/15 p-6 backdrop-blur-md">
+                     <div v-if="loadingHealth && !health" class="flex justify-center p-10"><AppLoadingState /></div>
+                     <div v-else class="flex items-center justify-between">
+                        <div class="flex items-center gap-4">
+                           <div class="h-10 w-10 rounded-xl bg-primary/10 flex items-center justify-center">
+                              <div class="h-2 w-2 rounded-full" :class="healthStatusDotClass"></div>
+                           </div>
+                           <div>
+                              <p class="text-sm font-bold text-text">{{ healthNameText }}</p>
+                              <p class="text-[10px] font-mono text-muted">{{ healthTimeText }}</p>
+                           </div>
+                        </div>
+                        <span class="text-xs font-black uppercase tracking-tighter" :class="healthStatusClass">
+                          {{ healthStatusText }}
+                        </span>
+                     </div>
+                  </div>
+
+                  <div class="grid gap-4 md:grid-cols-2">
+                    <div class="rounded-2xl border border-border/60 bg-surface/10 p-4">
+                      <div class="flex items-center justify-between gap-3">
+                        <div class="flex items-center gap-3">
+                          <div class="h-8 w-8 rounded-lg bg-surface/70 flex items-center justify-center">
+                            <div class="h-2 w-2 rounded-full" :class="readinessStatusDotClass"></div>
+                          </div>
+                          <div>
+                            <p class="text-[10px] font-black uppercase tracking-widest text-muted/70">{{ t('healthScanner.readinessLabel') }}</p>
+                            <p class="text-[10px] font-mono text-muted">{{ readinessTimeText }}</p>
+                          </div>
+                        </div>
+                        <span class="text-[11px] font-black uppercase tracking-wide" :class="readinessStatusClass">{{ readinessStatusText }}</span>
                       </div>
-                      <span class="text-xs font-black uppercase tracking-tighter" :class="healthStatusClass">
-                        {{ healthStatusText }}
-                      </span>
-                   </div>
+                    </div>
+
+                    <div class="rounded-2xl border border-border/60 bg-surface/10 p-4">
+                      <div class="flex items-center justify-between gap-3">
+                        <div class="flex items-center gap-3">
+                          <div class="h-8 w-8 rounded-lg bg-surface/70 flex items-center justify-center">
+                            <div class="h-2 w-2 rounded-full" :class="livenessStatusDotClass"></div>
+                          </div>
+                          <div>
+                            <p class="text-[10px] font-black uppercase tracking-widest text-muted/70">{{ t('healthScanner.livenessLabel') }}</p>
+                            <p class="text-[10px] font-mono text-muted">{{ livenessTimeText }}</p>
+                          </div>
+                        </div>
+                        <span class="text-[11px] font-black uppercase tracking-wide" :class="livenessStatusClass">{{ livenessStatusText }}</span>
+                      </div>
+                    </div>
+                  </div>
                 </div>
              </div>
 

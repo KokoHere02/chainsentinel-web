@@ -4,6 +4,8 @@ import { useI18n } from 'vue-i18n'
 import {
   evaluatePriceRules,
   executeApi,
+  getHealthLiveness,
+  getHealthReadiness,
   getHealthStatus,
   getPricePullTargets,
   getPriceProviderConfigs,
@@ -69,6 +71,8 @@ export function useHealthScannerPage() {
   const internalSuccessMessage = ref('')
 
   const health = ref<HealthStatus | null>(null)
+  const readiness = ref<HealthStatus | null>(null)
+  const liveness = ref<HealthStatus | null>(null)
   const latestScanResult = ref<RunScannerResult | null>(null)
   const scanHistory = ref<ScannerHistoryItem[]>([])
   const batchRetryResult = ref<BatchRetryAlertsResult | null>(null)
@@ -169,10 +173,17 @@ export function useHealthScannerPage() {
     loadingHealth.value = true
     errorMessage.value = ''
     await executeApi({
-      request: () => getHealthStatus(),
+      request: () =>
+        Promise.all([
+          getHealthStatus(),
+          getHealthReadiness(),
+          getHealthLiveness(),
+        ]),
       fallbackMessage: t('healthScanner.healthLoadFailed'),
-      onSuccess: (data) => {
-        health.value = data
+      onSuccess: ([healthData, readinessData, livenessData]) => {
+        health.value = healthData
+        readiness.value = readinessData
+        liveness.value = livenessData
       },
       onError: (message) => {
         errorMessage.value = message
@@ -473,7 +484,7 @@ export function useHealthScannerPage() {
     const normalized = status.trim().toUpperCase()
     if (normalized === 'UP' || normalized === 'HEALTHY' || normalized === 'OK') return 'text-emerald-600'
     if (normalized === 'DEGRADED' || normalized === 'WARN' || normalized === 'WARNING') return 'text-amber-600'
-    if (normalized === 'DOWN' || normalized === 'FAIL' || normalized === 'ERROR') return 'text-rose-600'
+    if (normalized === 'DOWN' || normalized === 'FAIL' || normalized === 'ERROR' || normalized === 'OUT_OF_SERVICE') return 'text-rose-600'
     return 'text-slate-500'
   }
 
@@ -572,6 +583,8 @@ export function useHealthScannerPage() {
     internalErrorMessage,
     internalSuccessMessage,
     health,
+    readiness,
+    liveness,
     latestScanResult,
     scanHistory,
     batchRetryResult,

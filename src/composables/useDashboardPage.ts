@@ -83,6 +83,16 @@ type DashboardBackfillTaskRow = {
   error: string
 }
 
+type DashboardTickIngestSummary = {
+  queueFillRatio: number | null
+  queueSize: number | null
+  queueCapacity: number | null
+  highWatermark: number | null
+  flushing: boolean
+  status: string
+  reasons: string[]
+}
+
 function toNumber(value: unknown) {
   const num = typeof value === 'number' ? value : Number.parseFloat(String(value))
   return Number.isFinite(num) ? num : null
@@ -283,6 +293,23 @@ export function useDashboardPage() {
     })),
   )
 
+  const tickIngestSummary = computed<DashboardTickIngestSummary>(() => {
+    const tickIngest = health.value?.tickIngest
+    const tickIngestHealth = health.value?.tickIngestHealth
+
+    return {
+      queueFillRatio: toNumber(tickIngest?.queueFillRatio),
+      queueSize: toNumber(tickIngest?.queueSize),
+      queueCapacity: toNumber(tickIngest?.queueCapacity),
+      highWatermark: toNumber(tickIngest?.highWatermark),
+      flushing: Boolean(tickIngest?.flushing),
+      status: toText(tickIngestHealth?.status || 'UNKNOWN'),
+      reasons: Array.isArray(tickIngestHealth?.reasons)
+        ? tickIngestHealth!.reasons.filter((item): item is string => typeof item === 'string' && item.trim().length > 0)
+        : [],
+    }
+  })
+
   async function fetchDashboard() {
     loading.value = true
     errorMessage.value = ''
@@ -342,6 +369,7 @@ export function useDashboardPage() {
     priceSummaryRows,
     backfillSummaryItems,
     backfillTaskRows,
+    tickIngestSummary,
     fetchDashboard,
   }
 }
