@@ -710,3 +710,171 @@ export interface AdminUserRolesPayload {
 export interface AdminUserStatusPayload {
   enabled: boolean
 }
+
+export type TradeProvider = 'OKX' | string
+export type TradeAccountType = 'API_KEY' | string
+export type TradeEnvType = 'SIMULATED' | 'LIVE' | string
+export type TradeDataSource = 'WS' | 'HTTP' | 'HTTP_FALLBACK' | string
+export type TradeOrderSide = 'BUY' | 'SELL' | string
+export type TradeOrderType = 'MARKET' | 'LIMIT' | string
+export type TradeOrderStatus =
+  | 'PENDING_SUBMIT'
+  | 'SUBMITTED'
+  | 'PARTIALLY_FILLED'
+  | 'FILLED'
+  | 'CANCELED'
+  | 'FAILED'
+  | string
+
+export interface TradeAccount {
+  id: number
+  name: string
+  provider: TradeProvider
+  accountType: TradeAccountType
+  envType: TradeEnvType
+  apiKeyMasked?: string
+  hasApiSecret: boolean
+  hasPassphrase: boolean
+  enabled: boolean
+  remark?: string
+  createdBy?: number
+  updatedBy?: number
+}
+
+export interface TradeAccountPayload {
+  name: string
+  provider: TradeProvider
+  accountType: TradeAccountType
+  envType: TradeEnvType
+  apiKey: string
+  apiSecret: string
+  passphrase: string
+  enabled?: boolean
+  remark?: string
+}
+
+export interface TradeAccountListParams {
+  enabled?: boolean
+  provider?: string
+  q?: string
+  limit?: number
+}
+
+export interface TradeAccountConnectivityResult {
+  accountId: number
+  provider: TradeProvider
+  success: boolean
+  message: string
+  checkedAt: string
+}
+
+export interface TradeAccountWsStatus {
+  accountId: number
+  provider: TradeProvider
+  enabled: boolean
+  connected: boolean
+  loggedIn: boolean
+  orderSubscribed: boolean
+  assetSubscribed: boolean
+  lastMessageAt?: string | null
+  lastOrderMessageAt?: string | null
+  lastAssetMessageAt?: string | null
+  lastErrorType?: string | null
+  lastErrorMessage?: string | null
+}
+
+export interface TradeAssetSyncResult {
+  accountId: number
+  balanceCount: number
+  positionCount: number
+  snapshotTime: string
+}
+
+export interface TradeBalanceSnapshot {
+  id: number
+  accountId: number
+  asset: string
+  available: string | number
+  frozen: string | number
+  total: string | number
+  source: TradeDataSource
+  snapshotTime: string
+}
+
+export interface TradePositionSnapshot {
+  id: number
+  accountId: number
+  symbol: string
+  baseAsset: string
+  quoteAsset: string
+  quantity: string | number
+  avgCost: string | number
+  marketPrice: string | number
+  marketValue: string | number
+  unrealizedPnl: string | number
+  unrealizedPnlRatio: string | number
+  source: TradeDataSource
+  snapshotTime: string
+}
+
+export interface TradeOrder {
+  id: number
+  accountId: number
+  clientOrderId?: string | null
+  provider: TradeProvider
+  marketType?: string
+  symbol: string
+  side: TradeOrderSide
+  orderType: TradeOrderType
+  price?: string | number | null
+  quantity?: string | number | null
+  quoteAmount?: string | number | null
+  status: TradeOrderStatus
+  providerOrderId?: string | null
+  avgFillPrice?: string | number | null
+  filledQuantity?: string | number | null
+  filledAmount?: string | number | null
+  errorCode?: string | null
+  errorMessage?: string | null
+  createdBy?: number
+  createdAt?: string
+  updatedAt?: string
+}
+
+export interface TradeOrderPayload {
+  accountId: number
+  symbol: string
+  side: TradeOrderSide
+  orderType: TradeOrderType
+  price?: string | number | null
+  quantity?: string | number | null
+  quoteAmount?: string | number | null
+  clientOrderId?: string | null
+}
+
+export interface TradeOrderListParams {
+  accountId?: number
+  status?: string
+  symbol?: string
+  limit?: number
+}
+
+export interface TradeOrderCancelResult {
+  orderId: number
+  status: TradeOrderStatus
+  message?: string
+  canceledAt?: string
+}
+
+export interface TradeOrderFill {
+  id: number
+  orderId: number
+  providerFillId?: string
+  symbol: string
+  side: TradeOrderSide
+  price: string | number
+  quantity: string | number
+  fee?: string | number | null
+  feeCurrency?: string | null
+  filledAt: string
+}

@@ -17,7 +17,7 @@ import type { AuthMeResponse } from '../api/auth'
 const ROLE_CAPABILITIES: Record<string, string[]> = {
   ADMIN: ['*'],
   OPERATOR: ['monitor:write', 'rule:write', 'alert:retry'],
-  TRADER: [],
+  TRADER: ['trade:order'],
 }
 
 function normalizeRoles(roles: unknown) {

@@ -63,6 +63,36 @@ export const consoleRoutes: RouteRecordRaw[] = [
     } satisfies AppRouteMeta,
   },
   {
+    path: 'trade-accounts',
+    name: 'trade-accounts',
+    component: () => import('../views/TradeAccountsView.vue'),
+    meta: {
+      titleKey: 'routes.tradeAccounts',
+      navLabelKey: 'nav.tradeAccounts',
+      requiredPermissions: ['trade:account'],
+    } satisfies AppRouteMeta,
+  },
+  {
+    path: 'trade-orders',
+    name: 'trade-orders',
+    component: () => import('../views/TradeOrdersView.vue'),
+    meta: {
+      titleKey: 'routes.tradeOrders',
+      navLabelKey: 'nav.tradeOrders',
+      requiredPermissions: ['trade:order'],
+    } satisfies AppRouteMeta,
+  },
+  {
+    path: 'trade-assets',
+    name: 'trade-assets',
+    component: () => import('../views/TradeAssetsView.vue'),
+    meta: {
+      titleKey: 'routes.tradeAssets',
+      navLabelKey: 'nav.tradeAssets',
+      requiredPermissions: ['trade:account'],
+    } satisfies AppRouteMeta,
+  },
+  {
     path: 'auth-users',
     name: 'auth-users',
     component: () => import('../views/AuthUsersView.vue'),
