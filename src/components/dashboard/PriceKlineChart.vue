@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, toRef, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, toRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useKlineViewport } from '../../composables/useKlineViewport'
 import { formatDateTime, formatNumber } from '../../utils/formatters'
@@ -25,8 +25,9 @@ const emit = defineEmits<{
 
 const { locale } = useI18n()
 
-const chartWidth = 1200
-const chartHeight = 400
+const containerRef = ref<HTMLElement | null>(null)
+const chartWidth = ref(1200)
+const chartHeight = 520
 const axisLeft = 2
 const axisGap = 6
 const paddingRight = 16
@@ -53,6 +54,9 @@ const {
 })
 const lastOlderRequestAt = ref(0)
 const pendingOlderRequest = ref(false)
+let pointerMoveRaf = 0
+let pendingPointerClientX: number | null = null
+let pendingPointerMovementX = 0
 
 function clamp(value: number, min: number, max: number) {
   return Math.min(Math.max(value, min), max)
@@ -84,10 +88,25 @@ function onResetViewClick() {
 }
 
 function onChartPointerMove(event: PointerEvent) {
-  onPointerMove(event, plotWidth.value)
-  if (visibleStart.value === 0 && event.movementX > 0) {
-    requestOlderIfNeeded()
+  pendingPointerClientX = event.clientX
+  pendingPointerMovementX = event.movementX
+  if (pointerMoveRaf) {
+    return
   }
+  pointerMoveRaf = window.requestAnimationFrame(() => {
+    pointerMoveRaf = 0
+    if (pendingPointerClientX === null) {
+      return
+    }
+    const nextClientX = pendingPointerClientX
+    const movementX = pendingPointerMovementX
+    pendingPointerClientX = null
+    pendingPointerMovementX = 0
+    onPointerMove({ clientX: nextClientX } as PointerEvent, plotWidth.value)
+    if (visibleStart.value === 0 && movementX > 0) {
+      requestOlderIfNeeded()
+    }
+  })
 }
 
 function onChartWheel(event: WheelEvent) {
@@ -143,10 +162,10 @@ const axisLabelChars = computed(() =>
 )
 const axisWidth = computed(() => {
   const estimated = axisLabelChars.value * 6.2
-  return clamp(Math.round(estimated), 30, 58)
+  return clamp(Math.round(estimated), 26, 48)
 })
 const plotLeft = computed(() => axisLeft + axisWidth.value + axisGap)
-const plotWidth = computed(() => chartWidth - plotLeft.value - paddingRight)
+const plotWidth = computed(() => chartWidth.value - plotLeft.value - paddingRight)
 const plotHeight = computed(() => chartHeight - paddingTop - paddingBottom)
 
 function formatAxisPrice(value: number) {
@@ -246,23 +265,62 @@ const xLabels = computed(() => {
     return []
   }
 
-  const desiredTicks = 6
+  const minLabelSpacing = props.intervalMs >= 24 * 60 * 60_000 ? 96 : props.intervalMs >= 60 * 60_000 ? 118 : 132
+  const desiredTicks = Math.max(2, Math.floor(plotWidth.value / minLabelSpacing))
   const lastIndex = visibleCandles.value.length - 1
-  const step = Math.max(1, Math.floor(lastIndex / (desiredTicks - 1)))
+  const step = Math.max(1, Math.ceil(lastIndex / Math.max(desiredTicks - 1, 1)))
   const indexes = new Set<number>([0, lastIndex])
   for (let i = step; i < lastIndex; i += step) {
     indexes.add(i)
   }
 
-  return Array.from(indexes)
+  const roughLabels = Array.from(indexes)
     .sort((a, b) => a - b)
     .map((index) => ({
+      index,
       x: toX(index),
       label: formatAxisTime(visibleCandles.value[index].ts),
     }))
+
+  const accepted: typeof roughLabels = []
+  let lastRight = -Infinity
+
+  for (const item of roughLabels) {
+    const estimatedWidth = Math.max(item.label.length * 6.4, 42)
+    const isFirst = item.index === 0
+    const isLast = item.index === lastIndex
+    const left = isFirst ? item.x : item.x - estimatedWidth / 2
+    const right = isLast ? item.x : item.x + estimatedWidth / 2
+
+    if (left <= lastRight + 6) {
+      if (isLast && accepted.length > 0) {
+        const prev = accepted[accepted.length - 1]
+        const prevWidth = Math.max(prev.label.length * 6.4, 42)
+        const prevLeft = prev.index === 0 ? prev.x : prev.x - prevWidth / 2
+        if (prevLeft > plotLeft.value + 8) {
+          accepted.pop()
+        } else {
+          continue
+        }
+      } else {
+        continue
+      }
+    }
+
+    accepted.push(item)
+    lastRight = right
+  }
+
+  return accepted
 })
 
 const verticalGridX = computed(() => xLabels.value.map((item) => item.x))
+let resizeObserver: ResizeObserver | null = null
+
+function updateChartWidth() {
+  const nextWidth = containerRef.value?.clientWidth ?? 1200
+  chartWidth.value = Math.max(Math.round(nextWidth), 320)
+}
 
 watch(
   () => props.loadingOlder,
@@ -272,46 +330,60 @@ watch(
     pendingOlderRequest.value = false
   },
 )
+
+onMounted(() => {
+  updateChartWidth()
+  if (typeof ResizeObserver !== 'undefined') {
+    resizeObserver = new ResizeObserver(() => {
+      updateChartWidth()
+    })
+    if (containerRef.value) {
+      resizeObserver.observe(containerRef.value)
+    }
+  }
+})
+
+onBeforeUnmount(() => {
+  resizeObserver?.disconnect()
+  resizeObserver = null
+  if (pointerMoveRaf) {
+    window.cancelAnimationFrame(pointerMoveRaf)
+    pointerMoveRaf = 0
+  }
+})
 </script>
 
 <template>
   <div
-    class="select-none overflow-hidden rounded-[1.25rem] border border-border/80 bg-slate-950/95 px-2 py-3"
+    ref="containerRef"
+    class="relative select-none overflow-hidden rounded-[1.25rem] border border-border/80 bg-slate-950/95 px-2 py-2"
     @wheel.prevent="onChartWheel"
   >
-    <div class="mb-3 flex items-center justify-between gap-2 text-[11px] text-slate-300">
-      <button
-        type="button"
-        class="rounded-md border border-slate-700 px-2 py-1 leading-none transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50"
-        :disabled="!canLoadOlder || loadingOlder"
-        @click="requestOlderIfNeeded"
-      >
-        {{ loadingOlder ? $t('dashboard.klineLoadingOlder') : $t('dashboard.klineLoadOlder') }}
-      </button>
-      <span
-        class="inline-flex items-center rounded-md border border-slate-700/80 bg-slate-900/70 px-2 py-1 font-mono tabular-nums leading-none"
-        :title="`${$t('dashboard.klineVisibleCount')}: ${visibleCandles.length}/${candles.length}`"
-      >
-        {{ visibleCandles.length }}/{{ candles.length }}
-      </span>
-      <div class="flex items-center gap-1">
+    <div class="pointer-events-none absolute right-3 top-3 z-[2] flex items-start gap-1.5 text-[11px] text-slate-300">
+      <div class="pointer-events-auto flex items-center gap-1.5">
+        <span
+          class="inline-flex items-center rounded-md border border-slate-700/80 bg-slate-950/88 px-2 py-1 font-mono tabular-nums leading-none backdrop-blur"
+          :title="`${$t('dashboard.klineVisibleCount')}: ${visibleCandles.length}/${candles.length}`"
+        >
+          {{ visibleCandles.length }}/{{ candles.length }}
+        </span>
         <button
           type="button"
-          class="rounded-md border border-slate-700 px-2 py-1 leading-none transition hover:bg-slate-800"
+          class="rounded-md border border-slate-700 bg-slate-950/88 px-2 py-1 leading-none backdrop-blur transition hover:bg-slate-800"
           @click="onZoomOutClick"
         >
           -
         </button>
         <button
           type="button"
-          class="rounded-md border border-slate-700 px-2 py-1 leading-none transition hover:bg-slate-800"
+          class="rounded-md border border-slate-700 bg-slate-950/88 px-2 py-1 leading-none backdrop-blur transition hover:bg-slate-800"
           @click="onResetViewClick"
         >
           {{ zoomPercent }}
         </button>
         <button
           type="button"
-          class="rounded-md border border-slate-700 px-2 py-1 leading-none transition hover:bg-slate-800"
+          class="rounded-md border border-slate-700 bg-slate-950/88 px-2 py-1 leading-none backdrop-blur transition hover:bg-slate-800"
           @click="onZoomInClick"
         >
           +
@@ -321,7 +393,7 @@ watch(
 
     <svg
       :viewBox="`0 0 ${chartWidth} ${chartHeight}`"
-      class="h-72 w-full"
+      class="h-[520px] w-full"
       style="touch-action: none;"
       :class="isDragging ? 'cursor-grabbing' : 'cursor-grab'"
       @pointerdown="onPointerDown"
@@ -342,7 +414,7 @@ watch(
         />
       </g>
 
-      <g>
+      <g v-if="!isDragging">
         <line
           v-for="x in verticalGridX"
           :key="x"
@@ -393,13 +465,13 @@ watch(
         />
       </g>
 
-      <g>
+      <g v-if="!isDragging">
         <text
           v-for="item in xLabels"
           :key="item.label"
           :x="item.x"
           :y="chartHeight - 6"
-          text-anchor="middle"
+          :text-anchor="item.index === 0 ? 'start' : item.index === visibleCandles.length - 1 ? 'end' : 'middle'"
           font-size="11"
           fill="rgba(148,163,184,0.85)"
         >
