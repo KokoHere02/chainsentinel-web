@@ -6,7 +6,7 @@ import { AppHeader, AppMainShell, AppSidebar } from '../components/layout'
 import { useConsoleLayout } from '../composables/useConsoleLayout'
 
 const router = useRouter()
-const { appStore, authStore, navigationItems, pageTitle, themeLabel, languageOptions, t } =
+const { appStore, authStore, navigationGroups, pageTitle, themeLabel, languageOptions, t } =
   useConsoleLayout()
 
 function handleChangeLocale(value: string) {
@@ -35,7 +35,7 @@ async function handleLogout() {
       <AppSidebar
         :open="appStore.sidebarOpen"
         :collapsed="appStore.sidebarCollapsed"
-        :navigation-items="navigationItems"
+        :navigation-groups="navigationGroups"
       />
 
       <AppMainShell>

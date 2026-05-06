@@ -14,25 +14,61 @@ export function useConsoleLayout() {
   const authStore = useAuthStore()
   const { t } = useI18n()
 
-  const navigationItems = computed(() =>
+  const routeToGroupKey: Record<string, string> = {
+    dashboard: 'overview',
+    alerts: 'overview',
+    'market-analysis': 'trading',
+    events: 'markets',
+    'monitor-config': 'monitoring',
+    'monitor-rules': 'monitoring',
+    'health-scanner': 'monitoring',
+    'trade-accounts': 'trading',
+    'trade-orders': 'trading',
+    'trade-assets': 'trading',
+    'auth-users': 'auth',
+    'auth-audit': 'auth',
+    'auth-sessions': 'auth',
+  }
+
+  const groupOrder = ['overview', 'markets', 'monitoring', 'trading', 'auth'] as const
+
+  const groupedNavigationMap = computed(() => {
+    const groups = new Map<string, Array<{ to: string; label: string; match: string }>>()
+
     consoleRoutes
       .filter((item) => {
         const meta = item.meta as { navLabelKey?: string; requiredPermissions?: string[] } | undefined
-        if (!meta?.navLabelKey) {
+        if (!meta?.navLabelKey || !item.name) {
           return false
         }
 
         return authStore.hasAnyPermission(meta.requiredPermissions || [])
       })
-      .map((item) => {
+      .forEach((item) => {
         const meta = item.meta as { navLabelKey?: string } | undefined
+        const groupKey = routeToGroupKey[String(item.name)] || 'overview'
+        const currentItems = groups.get(groupKey) || []
 
-        return {
+        currentItems.push({
           to: item.path ? `/${item.path}` : '/',
           label: t(meta?.navLabelKey || ''),
           match: String(item.name),
-        }
-      }),
+        })
+
+        groups.set(groupKey, currentItems)
+      })
+
+    return groups
+  })
+
+  const navigationGroups = computed(() =>
+    groupOrder
+      .map((groupKey) => ({
+        key: groupKey,
+        label: t(`navGroups.${groupKey}`),
+        items: groupedNavigationMap.value.get(groupKey) || [],
+      }))
+      .filter((group) => group.items.length > 0),
   )
 
   const pageTitle = computed(() => {
@@ -78,7 +114,7 @@ export function useConsoleLayout() {
   return {
     appStore,
     authStore,
-    navigationItems,
+    navigationGroups,
     pageTitle,
     themeLabel,
     languageOptions,
