@@ -1,6 +1,10 @@
 import { apiGet } from './core/http'
 
 import type {
+  MarketDepthQueryParams,
+  MarketDepthSnapshot,
+  MarketTradeItem,
+  MarketTradesQueryParams,
   PriceHistoryAggregateItem,
   PriceHistoryAggregateParams,
   PriceHistoryQueryParams,
@@ -13,4 +17,12 @@ export async function getPriceHistory(params: PriceHistoryQueryParams) {
 
 export async function getPriceHistoryAggregate(params: PriceHistoryAggregateParams) {
   return apiGet<PriceHistoryAggregateItem[]>('/api/prices/history/aggregate', { params })
+}
+
+export async function getMarketDepth(params: MarketDepthQueryParams) {
+  return apiGet<MarketDepthSnapshot>('/api/prices/market/depth', { params })
+}
+
+export async function getMarketTrades(params: MarketTradesQueryParams) {
+  return apiGet<MarketTradeItem[]>('/api/prices/market/trades', { params })
 }

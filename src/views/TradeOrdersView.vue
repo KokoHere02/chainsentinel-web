@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
 
@@ -8,8 +8,11 @@ import { AppAlert, AppButton, AppCard, AppEmptyState, AppInput, AppLoadingState,
 import { useMarketKline } from '../composables/useMarketKline'
 import {
   cancelTradeOrder,
+  createPriceMarketWebSocketClient,
   createTradeOrder,
   executeApi,
+  getMarketDepth,
+  getMarketTrades,
   getTradeOrderById,
   getTradeOrderFills,
   getTradeAccountBalances,
@@ -19,7 +22,21 @@ import {
 } from '../api'
 import { useAppStore } from '../stores/app'
 
-import type { TradeAccount, TradeBalanceSnapshot, TradeOrder, TradeOrderFill } from '../types/domain'
+import type {
+  MarketDepthLevel,
+  MarketDepthSnapshot,
+  MarketTradeItem,
+  TradeAccount,
+  TradeBalanceSnapshot,
+  TradeOrder,
+  TradeOrderFill,
+} from '../types/domain'
+import type {
+  PriceMarketDepthWsMessage,
+  PriceMarketStatusWsMessage,
+  PriceMarketTradeSingleWsMessage,
+  PriceMarketTradeWsMessage,
+} from '../api'
 
 const { t, locale } = useI18n()
 const appStore = useAppStore()
@@ -36,6 +53,14 @@ const orders = ref<TradeOrder[]>([])
 const fills = ref<TradeOrderFill[]>([])
 const selectedOrder = ref<TradeOrder | null>(null)
 const selectedOrderLoading = ref(false)
+const marketDepthLoading = ref(false)
+const marketTradesLoading = ref(false)
+const marketDepth = ref<MarketDepthSnapshot | null>(null)
+const marketTrades = ref<MarketTradeItem[]>([])
+const marketSocketState = ref<'connecting' | 'open' | 'closed' | 'error'>('connecting')
+let marketDepthRefreshTimer: ReturnType<typeof window.setInterval> | null = null
+const selectedDepth = ref(20)
+const flashingTradeKeys = ref<string[]>([])
 const recentSubmission = ref<{
   id: number
   symbol: string
@@ -45,6 +70,7 @@ const accountFilter = ref('')
 const statusFilter = ref('')
 const symbolFilter = ref('')
 const limit = ref('100')
+const currentMarketInstId = ref('')
 
 const form = reactive({
   accountId: '',
@@ -78,6 +104,7 @@ const {
   loadingOlderHistory,
   loadOlderHistoryCandles,
 } = useMarketKline({ t })
+const marketSocket = createPriceMarketWebSocketClient()
 
 const accountOptions = computed(() => [
   { label: t('trade.selectAccount'), value: '' },
@@ -130,6 +157,17 @@ const quickStatusFilters = computed(() => [
   { key: 'FAILED_GROUP', label: t('trade.quickFilterFailed'), count: failedOrderCount.value },
 ])
 const selectedInstLabel = computed(() => selectedInstId.value || '--')
+const orderbookLastUpdatedText = computed(() => formatTimestamp(marketDepth.value?.ts))
+const depthOptions = [10, 20, 50]
+const marketSocketHint = computed(() => {
+  const labels = {
+    connecting: t('trade.marketSocketConnecting'),
+    open: t('trade.marketSocketConnected'),
+    closed: t('trade.marketSocketClosed'),
+    error: t('trade.marketSocketError'),
+  } as const
+  return labels[marketSocketState.value]
+})
 const symbolAssets = computed(() => {
   const symbol = (form.symbol || selectedInstId.value || '').toUpperCase().trim()
   if (!symbol) return { baseAsset: '', quoteAsset: '' }
@@ -191,6 +229,37 @@ const createOrderButtonLabel = computed(() => {
   const symbol = form.symbol || selectedInstLabel.value || '--'
   return `${action} ${symbol}`
 })
+const bestAsk = computed(() => orderbookAsks.value[0] || null)
+const bestBid = computed(() => orderbookBids.value[0] || null)
+const spreadValue = computed(() => {
+  if (!bestAsk.value || !bestBid.value) return null
+  const value = toNumber(bestAsk.value.price) - toNumber(bestBid.value.price)
+  return Number.isFinite(value) ? value : null
+})
+const spreadPercent = computed(() => {
+  if (!bestAsk.value || !bestBid.value) return null
+  const ask = toNumber(bestAsk.value.price)
+  const bid = toNumber(bestBid.value.price)
+  const mid = (ask + bid) / 2
+  if (!mid) return null
+  return ((ask - bid) / mid) * 100
+})
+const orderbookAsks = computed(() => {
+  const rows = marketDepth.value?.asks || []
+  return rows
+    .slice()
+    .sort((a, b) => toNumber(a.price) - toNumber(b.price))
+    .slice(0, selectedDepth.value)
+})
+const orderbookBids = computed(() => {
+  const rows = marketDepth.value?.bids || []
+  return rows
+    .slice()
+    .sort((a, b) => toNumber(b.price) - toNumber(a.price))
+    .slice(0, selectedDepth.value)
+})
+const maxAskSize = computed(() => Math.max(...orderbookAsks.value.map((item) => toNumber(item.size)), 0))
+const maxBidSize = computed(() => Math.max(...orderbookBids.value.map((item) => toNumber(item.size)), 0))
 const detailTimeline = computed(() => {
   if (!selectedOrder.value) return []
 
@@ -274,6 +343,18 @@ function formatDateTime(value?: string | null) {
   }).format(date)
 }
 
+function formatTimestamp(value?: number | null) {
+  if (!value) return '--'
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return '--'
+  return new Intl.DateTimeFormat(locale.value === 'zh-CN' ? 'zh-CN' : 'en-US', {
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hour12: false,
+  }).format(date)
+}
+
 function formatNumber(value?: string | number | null) {
   if (value === null || value === undefined || value === '') return '--'
   const num = Number(value)
@@ -281,6 +362,11 @@ function formatNumber(value?: string | number | null) {
   return num.toLocaleString(locale.value === 'zh-CN' ? 'zh-CN' : 'en-US', {
     maximumFractionDigits: 8,
   })
+}
+
+function toNumber(value?: string | number | null) {
+  const num = Number(value)
+  return Number.isFinite(num) ? num : 0
 }
 
 function getStatusTone(status?: string) {
@@ -311,12 +397,158 @@ function toPositiveNumber(value?: string | number | null) {
   return Number.isFinite(num) && num > 0 ? num : null
 }
 
+function getDepthRowFillWidth(item: MarketDepthLevel, side: 'asks' | 'bids') {
+  const maxSize = side === 'asks' ? maxAskSize.value : maxBidSize.value
+  const size = toNumber(item.size)
+  if (!maxSize || !size) return 0
+  return Math.max(0, Math.min(100, (size / maxSize) * 100))
+}
+
+function flashTradeRow(key: string) {
+  if (!flashingTradeKeys.value.includes(key)) {
+    flashingTradeKeys.value = [key, ...flashingTradeKeys.value].slice(0, 12)
+  }
+  window.setTimeout(() => {
+    flashingTradeKeys.value = flashingTradeKeys.value.filter((item) => item !== key)
+  }, 900)
+}
+
+function normalizeDepthLevel(level: MarketDepthLevel): MarketDepthLevel {
+  return {
+    price: toNumber(level.price),
+    size: toNumber(level.size),
+    orderCount: level.orderCount ?? null,
+  }
+}
+
+function applyDepthSnapshot(snapshot: MarketDepthSnapshot) {
+  marketDepth.value = {
+    ...snapshot,
+    ts: Number(snapshot.ts) || Date.now(),
+    asks: (snapshot.asks || []).map(normalizeDepthLevel),
+    bids: (snapshot.bids || []).map(normalizeDepthLevel),
+  }
+}
+
+function mergeDepthRows(
+  incoming: MarketDepthLevel[],
+  previous: MarketDepthLevel[],
+  side: 'asks' | 'bids',
+) {
+  const normalizedIncoming = incoming.map(normalizeDepthLevel)
+  const remainder = previous
+    .filter((item) => !normalizedIncoming.some((next) => toNumber(next.price) === toNumber(item.price)))
+    .map(normalizeDepthLevel)
+
+  const merged = [...normalizedIncoming, ...remainder].sort((a, b) =>
+    side === 'asks' ? toNumber(a.price) - toNumber(b.price) : toNumber(b.price) - toNumber(a.price),
+  )
+
+  return merged.slice(0, Math.max(selectedDepth.value, normalizedIncoming.length, previous.length))
+}
+
+function applyDepthIncrement(snapshot: MarketDepthSnapshot) {
+  const current = marketDepth.value
+  if (!current || current.instId !== snapshot.instId) {
+    applyDepthSnapshot(snapshot)
+    return
+  }
+
+  marketDepth.value = {
+    ...current,
+    provider: snapshot.provider,
+    instId: snapshot.instId,
+    ts: Number(snapshot.ts) || Date.now(),
+    asks: mergeDepthRows(snapshot.asks || [], current.asks || [], 'asks'),
+    bids: mergeDepthRows(snapshot.bids || [], current.bids || [], 'bids'),
+  }
+}
+
+function normalizeTradeItem(item: MarketTradeItem): MarketTradeItem {
+  return {
+    ...item,
+    price: toNumber(item.price),
+    size: toNumber(item.size),
+    ts: Number(item.ts) || Date.now(),
+  }
+}
+
+function applyTradeSnapshot(items: MarketTradeItem[]) {
+  const deduped = new Map<string, MarketTradeItem>()
+  items
+    .map(normalizeTradeItem)
+    .sort((a, b) => b.ts - a.ts)
+    .forEach((item) => {
+      deduped.set(`${item.instId}-${item.tradeId}`, item)
+    })
+  marketTrades.value = Array.from(deduped.values()).slice(0, 24)
+  flashingTradeKeys.value = []
+}
+
+function prependTradeItem(item: MarketTradeItem) {
+  const normalized = normalizeTradeItem(item)
+  const tradeKey = `${normalized.instId}-${normalized.tradeId}`
+  const deduped = new Map<string, MarketTradeItem>()
+  ;[normalized, ...marketTrades.value].forEach((row) => {
+    deduped.set(`${row.instId}-${row.tradeId}`, row)
+  })
+  marketTrades.value = Array.from(deduped.values())
+    .sort((a, b) => b.ts - a.ts)
+    .slice(0, 24)
+  flashTradeRow(tradeKey)
+}
+
+function subscribeMarketChannels(instId: string) {
+  if (!instId) return
+  marketSocket.sendJson({
+    op: 'subscribe',
+    instId,
+    channels: ['depth', 'trades'],
+  })
+}
+
+function unsubscribeMarketChannels(instId: string) {
+  if (!instId) return
+  marketSocket.sendJson({
+    op: 'unsubscribe',
+    instId,
+    channels: ['depth', 'trades'],
+  })
+}
+
 function applySelectedInstToOrderForm() {
   if (!selectedInstId.value) {
     return
   }
   form.symbol = selectedInstId.value
   applyLatestPriceToOrderForm(true)
+}
+
+function applyPriceFromDepth(price?: string | number | null) {
+  const normalized = toPositiveNumber(price)
+  if (!normalized) return
+  form.orderType = 'LIMIT'
+  form.price = String(normalized)
+  const defaultRatio = 0.1
+  if (form.side === 'BUY') {
+    const quoteAvailable = toPositiveNumber(quoteAssetBalance.value)
+    if (quoteAvailable) {
+      const quoteAmount = Number((quoteAvailable * defaultRatio).toFixed(8))
+      const quantity = Number((quoteAmount / normalized).toFixed(8))
+      if (quantity > 0) {
+        form.quoteAmount = String(quoteAmount)
+        form.quantity = String(quantity)
+      }
+    }
+  } else {
+    const baseAvailable = toPositiveNumber(baseAssetBalance.value)
+    if (baseAvailable) {
+      const quantity = Number((baseAvailable * defaultRatio).toFixed(8))
+      if (quantity > 0) {
+        form.quantity = String(quantity)
+      }
+    }
+  }
 }
 
 function applyLatestPriceToOrderForm(force = false) {
@@ -420,6 +652,73 @@ async function fetchOrders() {
       loading.value = false
     },
   })
+}
+
+async function fetchMarketDepth(instId: string) {
+  if (!instId) {
+    marketDepth.value = null
+    return
+  }
+
+  marketDepthLoading.value = true
+  await executeApi({
+    request: () => getMarketDepth({ instId, depth: selectedDepth.value }),
+    fallbackMessage: t('trade.loadOrderbookFailed'),
+    onSuccess: (data) => {
+      applyDepthSnapshot(data)
+    },
+    onFinally: () => {
+      marketDepthLoading.value = false
+    },
+  })
+}
+
+async function fetchMarketTrades(instId: string) {
+  if (!instId) {
+    marketTrades.value = []
+    return
+  }
+
+  marketTradesLoading.value = true
+  await executeApi({
+    request: () => getMarketTrades({ instId, limit: 20 }),
+    fallbackMessage: t('trade.loadRecentTradesFailed'),
+    onSuccess: (data) => {
+      applyTradeSnapshot(data)
+    },
+    onFinally: () => {
+      marketTradesLoading.value = false
+    },
+  })
+}
+
+async function syncMarketPanel(instId: string) {
+  if (!instId) {
+    marketDepth.value = null
+    marketTrades.value = []
+    return
+  }
+
+  await Promise.all([fetchMarketDepth(instId), fetchMarketTrades(instId)])
+}
+
+function clearMarketDepthRefreshTimer() {
+  if (marketDepthRefreshTimer) {
+    window.clearInterval(marketDepthRefreshTimer)
+    marketDepthRefreshTimer = null
+  }
+}
+
+function scheduleMarketDepthRefresh(instId: string) {
+  clearMarketDepthRefreshTimer()
+  if (!instId) return
+  if (selectedDepth.value <= 5 && marketSocketState.value === 'open') return
+  marketDepthRefreshTimer = window.setInterval(() => {
+    if (document.visibilityState !== 'visible') {
+      return
+    }
+    void fetchMarketDepth(instId)
+  }, 60_000)
 }
 
 async function handleInspectOrder(item: TradeOrder) {
@@ -557,6 +856,63 @@ async function handleRefreshOrder(item: TradeOrder) {
   })
 }
 
+const removeMarketSocketOpenHandler = marketSocket.on('open', () => {
+  marketSocketState.value = 'open'
+  if (currentMarketInstId.value) {
+    subscribeMarketChannels(currentMarketInstId.value)
+  }
+})
+
+const removeMarketSocketCloseHandler = marketSocket.on('close', () => {
+  marketSocketState.value = 'closed'
+})
+
+const removeMarketSocketErrorHandler = marketSocket.on('error', () => {
+  marketSocketState.value = 'error'
+})
+
+const removeMarketSocketMessageHandler = marketSocket.on('message', (payload) => {
+  if (!payload || typeof payload !== 'object' || !('type' in payload)) {
+    return
+  }
+
+  const messageType = String((payload as { type?: string }).type || '')
+
+  if (messageType === 'depth_snapshot' || messageType === 'depth') {
+    const message = payload as PriceMarketDepthWsMessage
+    if (message.data?.instId === currentMarketInstId.value) {
+      if (messageType === 'depth_snapshot') {
+        applyDepthSnapshot(message.data)
+      } else {
+        applyDepthIncrement(message.data)
+      }
+    }
+    return
+  }
+
+  if (messageType === 'trade_snapshot') {
+    const message = payload as PriceMarketTradeWsMessage
+    const instId = message.data?.[0]?.instId
+    if (!instId || instId === currentMarketInstId.value) {
+      applyTradeSnapshot(message.data || [])
+    }
+    return
+  }
+
+  if (messageType === 'trade') {
+    const message = payload as PriceMarketTradeSingleWsMessage
+    if (message.data?.instId === currentMarketInstId.value) {
+      prependTradeItem(message.data)
+    }
+    return
+  }
+
+  if (messageType === 'error') {
+    const message = payload as PriceMarketStatusWsMessage
+    appStore.pushToast(message.message || t('trade.marketSocketError'), 'error', 2600, t('toastSources.trade'))
+  }
+})
+
 onMounted(async () => {
   const instIdRaw = route.query.instId
   if (typeof instIdRaw === 'string' && instIdRaw.trim()) {
@@ -573,11 +929,33 @@ onMounted(async () => {
     applySelectedInstToOrderForm()
   }
   applyLatestPriceToOrderForm()
+  marketSocket.connect()
 })
 
-watch(selectedInstId, () => {
-  applySelectedInstToOrderForm()
+onBeforeUnmount(() => {
+  clearMarketDepthRefreshTimer()
+  if (currentMarketInstId.value) {
+    unsubscribeMarketChannels(currentMarketInstId.value)
+  }
+  removeMarketSocketOpenHandler()
+  removeMarketSocketCloseHandler()
+  removeMarketSocketErrorHandler()
+  removeMarketSocketMessageHandler()
+  marketSocket.disconnect(1000, 'trade-orders-leave')
 })
+
+watch(selectedInstId, async (nextInstId, prevInstId) => {
+  applySelectedInstToOrderForm()
+  if (prevInstId && prevInstId !== nextInstId) {
+    unsubscribeMarketChannels(prevInstId)
+  }
+  currentMarketInstId.value = nextInstId || ''
+  await syncMarketPanel(nextInstId || '')
+  scheduleMarketDepthRefresh(nextInstId || '')
+  if (nextInstId && marketSocket.getReadyState() === WebSocket.OPEN) {
+    subscribeMarketChannels(nextInstId)
+  }
+}, { immediate: true })
 
 watch(latestCandle, () => {
   applyLatestPriceToOrderForm()
@@ -598,6 +976,11 @@ watch(
     }
   },
 )
+
+watch(selectedDepth, async () => {
+  if (!currentMarketInstId.value) return
+  await fetchMarketDepth(currentMarketInstId.value)
+})
 </script>
 
 <template>
@@ -641,7 +1024,7 @@ watch(
         <div class="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
           <div class="max-w-2xl">
             <p class="text-[11px] font-semibold uppercase tracking-[0.22em] text-primary/80">
-              {{ t('marketAnalysis.eyebrow') }}
+              {{ t('trade.tradeDeskEyebrow') }}
             </p>
             <h3 class="mt-3 text-2xl font-semibold tracking-[-0.03em] text-text">
               {{ t('trade.tradeDeskTitle') }}
@@ -826,8 +1209,8 @@ watch(
                         : 'border-rose-500/20 bg-rose-500/10 text-rose-100'"
                     >
                       {{ form.side === 'BUY'
-                        ? '市价买入将按当前最优卖盘成交，最终成交均价以撮合结果为准。'
-                        : '市价卖出将按当前最优买盘成交，最终成交均价以撮合结果为准。' }}
+                        ? t('trade.marketOrderBuyHint')
+                        : t('trade.marketOrderSellHint') }}
                     </div>
 
                     <div class="grid gap-2 md:grid-cols-2">
@@ -836,7 +1219,7 @@ watch(
                         :class="form.side === 'BUY' ? 'border-emerald-500/15' : 'border-rose-500/15'"
                       >
                         <p class="text-[10px] uppercase tracking-[0.18em] text-slate-500">
-                          {{ symbolAssets.baseAsset || 'BASE' }} Available
+                          {{ symbolAssets.baseAsset || 'BASE' }} {{ t('trade.balanceBase') }}
                         </p>
                         <p class="mt-1 text-sm font-semibold text-slate-200">
                           {{ balancesLoading ? '...' : formatCompactNumber(baseAssetBalance) }}
@@ -847,7 +1230,7 @@ watch(
                         :class="form.side === 'BUY' ? 'border-emerald-500/15' : 'border-rose-500/15'"
                       >
                         <p class="text-[10px] uppercase tracking-[0.18em] text-slate-500">
-                          {{ symbolAssets.quoteAsset || 'QUOTE' }} Available
+                          {{ symbolAssets.quoteAsset || 'QUOTE' }} {{ t('trade.balanceQuote') }}
                         </p>
                         <p class="mt-1 text-sm font-semibold text-slate-200">
                           {{ balancesLoading ? '...' : formatCompactNumber(quoteAssetBalance) }}
@@ -861,7 +1244,7 @@ watch(
                         :class="form.side === 'BUY' ? 'border-emerald-500/15' : 'border-rose-500/15'"
                       >
                         <div>
-                          <p class="mb-2 text-[10px] uppercase tracking-[0.18em] text-slate-500">Account</p>
+                          <p class="mb-2 text-[10px] uppercase tracking-[0.18em] text-slate-500">{{ t('trade.orderFormAccount') }}</p>
                           <p class="mb-2 text-[11px] uppercase tracking-[0.16em] text-slate-400">{{ t('trade.accountFilter') }}</p>
                           <AppSelect v-if="accounts.length > 0" v-model="form.accountId" :options="accountOptions" :disabled="!accountOptionsLoaded" />
                           <AppInput v-else v-model="form.accountId" type="number" :placeholder="t('trade.accountId')" />
@@ -909,7 +1292,7 @@ watch(
                         :class="form.side === 'BUY' ? 'border-emerald-500/15' : 'border-rose-500/15'"
                       >
                         <div>
-                          <p class="mb-2 text-[10px] uppercase tracking-[0.18em] text-slate-500">Params</p>
+                          <p class="mb-2 text-[10px] uppercase tracking-[0.18em] text-slate-500">{{ t('trade.orderFormParams') }}</p>
                           <p class="mb-2 text-[11px] uppercase tracking-[0.16em] text-slate-400">{{ t('trade.price') }}</p>
                           <AppInput
                             v-model="form.price"
@@ -962,13 +1345,13 @@ watch(
                       :class="form.side === 'BUY' ? 'border-emerald-500/20 bg-emerald-500/10 text-emerald-100' : 'border-rose-500/20 bg-rose-500/10 text-rose-100'"
                     >
                       <div class="flex flex-wrap items-center justify-between gap-3">
-                        <span>{{ `订单已提交 #${recentSubmission.id} | ${recentSubmission.symbol} | ${recentSubmission.status}` }}</span>
+                        <span>{{ `${t('trade.orderSubmitted')} #${recentSubmission.id} | ${recentSubmission.symbol} | ${recentSubmission.status}` }}</span>
                         <button
                           type="button"
                           class="rounded-full border border-current/25 px-3 py-1 text-xs font-medium transition-colors duration-200 hover:bg-white/10"
                           @click="handleInspectRecentSubmission"
                         >
-                          查看订单详情
+                          {{ t('trade.inspectOrderDetail') }}
                         </button>
                       </div>
                     </AppAlert>
@@ -1010,7 +1393,7 @@ watch(
                         class="text-[11px] uppercase tracking-[0.18em]"
                         :class="form.side === 'BUY' ? 'text-emerald-300/80' : 'text-rose-300/80'"
                       >
-                        确认单
+                        {{ t('trade.confirmOrderTitle') }}
                       </p>
                       <h5 class="mt-2 text-lg font-semibold text-slate-100">{{ form.symbol || selectedInstLabel }}</h5>
                       <p class="mt-1 text-xs text-slate-400">{{ previewIntentText }}</p>
@@ -1053,7 +1436,7 @@ watch(
                       :class="form.side === 'BUY' ? 'border-emerald-500/15' : 'border-rose-500/15'"
                     >
                       <div class="flex items-center justify-between gap-3 text-[11px] text-slate-400">
-                        <span>预计成交额</span>
+                        <span>{{ t('trade.estimatedNotional') }}</span>
                         <span>{{ formatCompactNumber(estimatedNotional) }}</span>
                       </div>
                     </div>
@@ -1062,7 +1445,7 @@ watch(
                       :class="form.side === 'BUY' ? 'border-emerald-500/15' : 'border-rose-500/15'"
                     >
                       <div class="flex items-center justify-between gap-3 text-[11px] text-slate-400">
-                        <span>报价资产占用</span>
+                        <span>{{ t('trade.quoteUsage') }}</span>
                         <span>{{ estimatedBalanceUsage === null ? '--' : `${estimatedBalanceUsage.toFixed(2)}%` }}</span>
                       </div>
                     </div>
@@ -1072,13 +1455,202 @@ watch(
                     class="mt-4 rounded-[1rem] border border-dashed bg-slate-950/45 px-4 py-3 transition-colors duration-300"
                     :class="form.side === 'BUY' ? 'border-emerald-500/20' : 'border-rose-500/20'"
                   >
-                    <p class="text-[10px] uppercase tracking-[0.18em] text-slate-400">账户基数</p>
+                    <p class="text-[10px] uppercase tracking-[0.18em] text-slate-400">{{ t('trade.accountExposure') }}</p>
                     <p class="mt-2 text-sm text-slate-300">
                       {{ symbolAssets.baseAsset || 'BASE' }}: {{ balancesLoading ? '...' : formatCompactNumber(baseAssetBalance) }}
                     </p>
                     <p class="mt-1 text-sm text-slate-300">
                       {{ symbolAssets.quoteAsset || 'QUOTE' }}: {{ balancesLoading ? '...' : formatCompactNumber(quoteAssetBalance) }}
                     </p>
+                  </div>
+                </div>
+              </div>
+
+              <div class="mt-4 grid gap-4 xl:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)]">
+                <div class="rounded-[1.15rem] border border-slate-800/90 bg-slate-950/72 p-4">
+                  <div class="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                      <p class="text-[11px] uppercase tracking-[0.18em] text-slate-400">{{ t('trade.orderbookTitle') }}</p>
+                      <h5 class="mt-2 text-lg font-semibold text-slate-100">{{ selectedInstLabel }}</h5>
+                      <p class="mt-1 text-xs text-slate-500">{{ t('trade.orderbookDescription') }}</p>
+                    </div>
+                    <div class="flex flex-col items-end gap-2 text-right">
+                      <div class="flex flex-wrap justify-end gap-2">
+                        <button
+                          v-for="depth in depthOptions"
+                          :key="`depth-${depth}`"
+                          type="button"
+                          class="rounded-full border px-3 py-1 text-[11px] font-medium transition-colors duration-200"
+                          :class="selectedDepth === depth
+                            ? 'border-primary/30 bg-primary/12 text-primary'
+                            : 'border-slate-700 bg-slate-900/60 text-slate-300 hover:border-primary/25 hover:text-slate-100'"
+                          @click="selectedDepth = depth"
+                        >
+                          {{ t('trade.orderbookDepth') }} {{ depth }}
+                        </button>
+                      </div>
+                      <p class="text-[10px] uppercase tracking-[0.18em] text-slate-500">{{ marketSocketHint }}</p>
+                      <p class="text-xs text-slate-400">{{ t('trade.orderbookUpdatedAt') }} {{ orderbookLastUpdatedText }}</p>
+                    </div>
+                  </div>
+
+                  <div v-if="marketDepthLoading" class="py-10">
+                    <AppLoadingState />
+                  </div>
+
+                  <div v-else-if="!marketDepth" class="pt-6">
+                    <AppEmptyState :title="t('trade.orderbookEmpty')" />
+                  </div>
+
+                  <div v-else class="mt-5 grid gap-4 lg:grid-cols-2">
+                    <div class="grid gap-3 md:grid-cols-4 lg:col-span-2">
+                      <div class="rounded-[0.95rem] border border-rose-500/15 bg-rose-500/5 px-3 py-3">
+                        <p class="text-[10px] uppercase tracking-[0.16em] text-rose-200/65">{{ t('trade.bestAsk') }}</p>
+                        <p class="mt-1 text-base font-semibold text-rose-300">{{ formatCompactNumber(bestAsk?.price) }}</p>
+                      </div>
+                      <div class="rounded-[0.95rem] border border-emerald-500/15 bg-emerald-500/5 px-3 py-3">
+                        <p class="text-[10px] uppercase tracking-[0.16em] text-emerald-200/65">{{ t('trade.bestBid') }}</p>
+                        <p class="mt-1 text-base font-semibold text-emerald-300">{{ formatCompactNumber(bestBid?.price) }}</p>
+                      </div>
+                      <div class="rounded-[0.95rem] border border-slate-700 bg-slate-900/55 px-3 py-3">
+                        <p class="text-[10px] uppercase tracking-[0.16em] text-slate-500">{{ t('trade.spread') }}</p>
+                        <p class="mt-1 text-base font-semibold text-slate-100">{{ formatCompactNumber(spreadValue) }}</p>
+                      </div>
+                      <div class="rounded-[0.95rem] border border-slate-700 bg-slate-900/55 px-3 py-3">
+                        <p class="text-[10px] uppercase tracking-[0.16em] text-slate-500">{{ t('trade.spreadPct') }}</p>
+                        <p class="mt-1 text-base font-semibold text-slate-100">{{ spreadPercent === null ? '--' : `${spreadPercent.toFixed(4)}%` }}</p>
+                      </div>
+                    </div>
+
+                    <div class="flex items-center justify-between rounded-[0.95rem] border border-slate-800 bg-slate-900/45 px-3 py-2 lg:col-span-2">
+                      <p class="text-xs text-slate-500">{{ t('trade.clickPriceToFill') }}</p>
+                      <button
+                        v-if="bestAsk || bestBid"
+                        type="button"
+                        class="rounded-full border border-slate-700 px-3 py-1 text-[11px] font-medium text-slate-300 transition-colors duration-200 hover:border-primary/25 hover:text-slate-100"
+                        @click="applyPriceFromDepth(form.side === 'BUY' ? bestAsk?.price : bestBid?.price)"
+                      >
+                        {{ t('trade.useCurrentInst') }}
+                      </button>
+                    </div>
+
+                    <div class="rounded-[1rem] border border-rose-500/15 bg-rose-500/5 p-3">
+                      <div class="mb-3 flex items-center justify-between gap-3">
+                        <p class="text-sm font-semibold text-rose-200">{{ t('trade.orderbookAsks') }}</p>
+                        <span class="text-[11px] text-rose-200/70">{{ orderbookAsks.length }}</span>
+                      </div>
+                      <div class="grid grid-cols-[1.2fr_1fr_72px] gap-2 px-2 text-[10px] uppercase tracking-[0.16em] text-rose-200/55">
+                        <span>{{ t('trade.orderbookPrice') }}</span>
+                        <span class="text-right">{{ t('trade.orderbookSize') }}</span>
+                        <span class="text-right">{{ t('trade.orderbookOrders') }}</span>
+                      </div>
+                      <div class="mt-2 space-y-1.5">
+                        <div
+                          v-for="(item, index) in orderbookAsks"
+                          :key="`ask-${index}-${item.price}`"
+                          class="relative grid grid-cols-[1.2fr_1fr_72px] gap-2 overflow-hidden rounded-[0.85rem] bg-slate-950/55 px-2 py-2 text-sm"
+                        >
+                          <div
+                            class="pointer-events-none absolute inset-y-0 right-0 bg-rose-500/10"
+                            :style="{ width: `${getDepthRowFillWidth(item, 'asks')}%` }"
+                          ></div>
+                          <button
+                            type="button"
+                            class="relative text-left font-medium text-rose-300 transition-opacity duration-200 hover:opacity-80"
+                            @click="applyPriceFromDepth(item.price)"
+                          >
+                            {{ formatCompactNumber(item.price) }}
+                          </button>
+                          <span class="relative text-right text-slate-200">{{ formatCompactNumber(item.size) }}</span>
+                          <span class="relative text-right text-slate-500">{{ item.orderCount ?? '--' }}</span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div class="rounded-[1rem] border border-emerald-500/15 bg-emerald-500/5 p-3">
+                      <div class="mb-3 flex items-center justify-between gap-3">
+                        <p class="text-sm font-semibold text-emerald-200">{{ t('trade.orderbookBids') }}</p>
+                        <span class="text-[11px] text-emerald-200/70">{{ orderbookBids.length }}</span>
+                      </div>
+                      <div class="grid grid-cols-[1.2fr_1fr_72px] gap-2 px-2 text-[10px] uppercase tracking-[0.16em] text-emerald-200/55">
+                        <span>{{ t('trade.orderbookPrice') }}</span>
+                        <span class="text-right">{{ t('trade.orderbookSize') }}</span>
+                        <span class="text-right">{{ t('trade.orderbookOrders') }}</span>
+                      </div>
+                      <div class="mt-2 space-y-1.5">
+                        <div
+                          v-for="(item, index) in orderbookBids"
+                          :key="`bid-${index}-${item.price}`"
+                          class="relative grid grid-cols-[1.2fr_1fr_72px] gap-2 overflow-hidden rounded-[0.85rem] bg-slate-950/55 px-2 py-2 text-sm"
+                        >
+                          <div
+                            class="pointer-events-none absolute inset-y-0 right-0 bg-emerald-500/10"
+                            :style="{ width: `${getDepthRowFillWidth(item, 'bids')}%` }"
+                          ></div>
+                          <button
+                            type="button"
+                            class="relative text-left font-medium text-emerald-300 transition-opacity duration-200 hover:opacity-80"
+                            @click="applyPriceFromDepth(item.price)"
+                          >
+                            {{ formatCompactNumber(item.price) }}
+                          </button>
+                          <span class="relative text-right text-slate-200">{{ formatCompactNumber(item.size) }}</span>
+                          <span class="relative text-right text-slate-500">{{ item.orderCount ?? '--' }}</span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="rounded-[1.15rem] border border-slate-800/90 bg-slate-950/72 p-4">
+                  <div class="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                      <p class="text-[11px] uppercase tracking-[0.18em] text-slate-400">{{ t('trade.recentTradesTitle') }}</p>
+                      <h5 class="mt-2 text-lg font-semibold text-slate-100">{{ selectedInstLabel }}</h5>
+                      <p class="mt-1 text-xs text-slate-500">{{ t('trade.recentTradesDescription') }}</p>
+                    </div>
+                    <span class="rounded-full border border-slate-700 bg-slate-900/65 px-3 py-1 text-[11px] font-medium text-slate-300">
+                      {{ marketTrades.length }}
+                    </span>
+                  </div>
+
+                  <div v-if="marketTradesLoading" class="py-10">
+                    <AppLoadingState />
+                  </div>
+
+                  <div v-else-if="marketTrades.length === 0" class="pt-6">
+                    <AppEmptyState :title="t('trade.recentTradesEmpty')" />
+                  </div>
+
+                  <div v-else class="mt-5 space-y-1.5">
+                    <div class="grid grid-cols-[88px_1fr_1fr_82px] gap-2 px-2 text-[10px] uppercase tracking-[0.16em] text-slate-500">
+                      <span>{{ t('trade.tradeTime') }}</span>
+                      <span>{{ t('trade.orderbookPrice') }}</span>
+                      <span class="text-right">{{ t('trade.orderbookSize') }}</span>
+                      <span class="text-right">{{ t('trade.side') }}</span>
+                    </div>
+                    <div
+                      v-for="item in marketTrades"
+                      :key="`${item.instId}-${item.tradeId}`"
+                      class="grid grid-cols-[88px_1fr_1fr_82px] gap-2 rounded-[0.85rem] px-2 py-2 text-sm transition-all duration-500"
+                      :class="flashingTradeKeys.includes(`${item.instId}-${item.tradeId}`)
+                        ? (String(item.side).toLowerCase() === 'buy'
+                          ? 'bg-emerald-500/12 ring-1 ring-emerald-500/20'
+                          : 'bg-rose-500/12 ring-1 ring-rose-500/20')
+                        : 'bg-slate-900/55'"
+                    >
+                      <span class="text-slate-500">{{ formatTimestamp(item.ts) }}</span>
+                      <span :class="String(item.side).toLowerCase() === 'buy' ? 'font-medium text-emerald-300' : 'font-medium text-rose-300'">
+                        {{ formatCompactNumber(item.price) }}
+                      </span>
+                      <span class="text-right text-slate-200">{{ formatCompactNumber(item.size) }}</span>
+                      <span
+                        class="text-right text-xs font-medium"
+                        :class="String(item.side).toLowerCase() === 'buy' ? 'text-emerald-300' : 'text-rose-300'"
+                      >
+                        {{ String(item.side).toLowerCase() === 'buy' ? t('trade.tradeSideBuy') : t('trade.tradeSideSell') }}
+                      </span>
+                    </div>
                   </div>
                 </div>
               </div>

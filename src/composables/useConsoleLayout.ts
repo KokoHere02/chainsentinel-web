@@ -17,7 +17,6 @@ export function useConsoleLayout() {
   const routeToGroupKey: Record<string, string> = {
     dashboard: 'overview',
     alerts: 'overview',
-    'market-analysis': 'trading',
     events: 'markets',
     'monitor-config': 'monitoring',
     'monitor-rules': 'monitoring',

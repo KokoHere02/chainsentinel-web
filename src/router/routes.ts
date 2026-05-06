@@ -26,15 +26,6 @@ export const consoleRoutes: RouteRecordRaw[] = [
     } satisfies AppRouteMeta,
   },
   {
-    path: 'market-analysis',
-    name: 'market-analysis',
-    component: () => import('../views/MarketAnalysisView.vue'),
-    meta: {
-      titleKey: 'routes.marketAnalysis',
-      navLabelKey: 'nav.marketAnalysis',
-    } satisfies AppRouteMeta,
-  },
-  {
     path: 'events',
     name: 'events',
     component: () => import('../views/EventsView.vue'),

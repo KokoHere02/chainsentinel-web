@@ -604,6 +604,42 @@ export interface PriceHistoryAggregateParams {
   limit?: number
 }
 
+export interface MarketDepthLevel {
+  price: string | number
+  size: string | number
+  orderCount?: number | null
+}
+
+export interface MarketDepthQueryParams {
+  instId: string
+  provider?: string
+  depth?: number
+}
+
+export interface MarketDepthSnapshot {
+  provider: string
+  instId: string
+  ts: number
+  asks: MarketDepthLevel[]
+  bids: MarketDepthLevel[]
+}
+
+export interface MarketTradesQueryParams {
+  instId: string
+  provider?: string
+  limit?: number
+}
+
+export interface MarketTradeItem {
+  provider: string
+  instId: string
+  tradeId: string
+  price: string | number
+  size: string | number
+  side: 'buy' | 'sell' | string
+  ts: number
+}
+
 export interface AlertFailureSummary {
   [key: string]: unknown
 }

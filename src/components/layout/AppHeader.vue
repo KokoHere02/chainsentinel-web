@@ -189,7 +189,7 @@ async function navigateByKeyword(rawKeyword: string) {
   if (isAddress) {
     targetRoute = { name: 'events', query: { address: keyword } }
   } else if (isInstId) {
-    targetRoute = { name: 'market-analysis', query: { instId: keyword.toUpperCase() } }
+    targetRoute = { name: 'trade-orders', query: { instId: keyword.toUpperCase() } }
   } else if (isRuleId) {
     const ruleId = keyword.replace(/[^0-9]/g, '')
     targetRoute = { name: 'alerts', query: { ruleId } }
