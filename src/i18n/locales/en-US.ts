@@ -674,6 +674,7 @@
     alertItemTitle: 'Alert #{id} · Rule #{ruleId}',
     alertItemDetail: 'Send status: {status}',
     loadFailed: 'Failed to load dashboard data.',
+    partialLoadFailed: 'Dashboard loaded partially. {count} endpoint(s) failed.',
     channelWebhook: 'Webhook Delivery',
     channelWebhookValue: 'Healthy',
     channelWebhookHint: '99.98% success rate',

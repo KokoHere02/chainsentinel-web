@@ -10,6 +10,7 @@ import {
   getDashboardHealth,
   getDashboardOverview,
   getDashboardPriceSummary,
+  getHealthStatus,
 } from '../api'
 import { useAppStore } from '../stores/app'
 
@@ -22,6 +23,7 @@ import type {
   DashboardHealthSummary,
   DashboardOverview,
   DashboardPriceSummaryItem,
+  HealthStatus,
 } from '../types'
 
 const DEFAULT_PRICE_WINDOW = '24h'
@@ -84,6 +86,10 @@ type DashboardBackfillTaskRow = {
 }
 
 type DashboardTickIngestSummary = {
+  enabled: boolean | null
+  batchSize: number | null
+  flushIntervalMs: number | null
+  minPersistChangeRatio: number | null
   queueFillRatio: number | null
   queueSize: number | null
   queueCapacity: number | null
@@ -107,6 +113,45 @@ function toText(value: unknown) {
   if (typeof value === 'string') return value
   if (typeof value === 'number') return String(value)
   return ''
+}
+
+function toStringArray(value: unknown) {
+  if (!Array.isArray(value)) return []
+
+  return value.filter((item): item is string => typeof item === 'string' && item.trim().length > 0)
+}
+
+function readTickIngestHealth(details: Record<string, unknown> | undefined) {
+  if (!details) return null
+
+  const raw = details.tickIngestHealth
+  if (typeof raw === 'string') {
+    const status = raw.trim()
+    return status ? { status, reasons: [] as string[] } : null
+  }
+
+  if (typeof raw === 'object' && raw !== null) {
+    const entry = raw as Record<string, unknown>
+    const status = toText(entry.status || '')
+    const reasons = toStringArray(entry.reasons)
+    if (status || reasons.length > 0) {
+      return {
+        status,
+        reasons,
+      }
+    }
+  }
+
+  return null
+}
+
+function readTickIngestMetrics(source: Record<string, unknown> | undefined) {
+  if (!source) return null
+
+  const raw = source.tickIngest
+  if (typeof raw !== 'object' || raw === null) return null
+
+  return raw as Record<string, unknown>
 }
 
 function readList<T>(value: T[] | { content?: T[]; items?: T[]; list?: T[]; records?: T[] }) {
@@ -137,6 +182,7 @@ export function useDashboardPage() {
 
   const overview = ref<DashboardOverview | null>(null)
   const health = ref<DashboardHealthSummary | null>(null)
+  const runtimeHealth = ref<HealthStatus | null>(null)
   const alertsSummary = ref<DashboardAlertsSummary | null>(null)
   const recentAlerts = ref<DashboardAlertsRecentItem[]>([])
   const priceSummary = ref<DashboardPriceSummaryItem[]>([])
@@ -296,61 +342,127 @@ export function useDashboardPage() {
   const tickIngestSummary = computed<DashboardTickIngestSummary>(() => {
     const tickIngest = health.value?.tickIngest
     const tickIngestHealth = health.value?.tickIngestHealth
+    const runtimeTickIngestHealth = readTickIngestHealth(runtimeHealth.value?.details)
+    const runtimeTickIngestMetrics = readTickIngestMetrics(runtimeHealth.value?.details)
+    const mergedTickIngest = tickIngest || runtimeTickIngestMetrics
 
     return {
-      queueFillRatio: toNumber(tickIngest?.queueFillRatio),
-      queueSize: toNumber(tickIngest?.queueSize),
-      queueCapacity: toNumber(tickIngest?.queueCapacity),
-      highWatermark: toNumber(tickIngest?.highWatermark),
-      flushing: Boolean(tickIngest?.flushing),
-      status: toText(tickIngestHealth?.status || 'UNKNOWN'),
-      reasons: Array.isArray(tickIngestHealth?.reasons)
-        ? tickIngestHealth!.reasons.filter((item): item is string => typeof item === 'string' && item.trim().length > 0)
-        : [],
+      enabled: typeof mergedTickIngest?.enabled === 'boolean' ? mergedTickIngest.enabled : null,
+      batchSize: toNumber(mergedTickIngest?.batchSize),
+      flushIntervalMs: toNumber(mergedTickIngest?.flushIntervalMs),
+      minPersistChangeRatio: toNumber(mergedTickIngest?.minPersistChangeRatio),
+      queueFillRatio: toNumber(mergedTickIngest?.queueFillRatio),
+      queueSize: toNumber(mergedTickIngest?.queueSize),
+      queueCapacity: toNumber(mergedTickIngest?.queueCapacity),
+      highWatermark: toNumber(mergedTickIngest?.highWatermark),
+      flushing: Boolean(mergedTickIngest?.flushing),
+      status: toText(tickIngestHealth?.status || runtimeTickIngestHealth?.status || 'UNKNOWN'),
+      reasons: Array.isArray(tickIngestHealth?.reasons) && tickIngestHealth.reasons.length > 0
+        ? tickIngestHealth.reasons.filter((item): item is string => typeof item === 'string' && item.trim().length > 0)
+        : runtimeTickIngestHealth?.reasons || [],
     }
   })
 
   async function fetchDashboard() {
     loading.value = true
     errorMessage.value = ''
+    const loadErrors: string[] = []
 
-    await executeApi({
-      request: () =>
-        Promise.all([
-          getDashboardOverview(),
-          getDashboardHealth(),
-          getDashboardAlertsSummary({ topRules: DEFAULT_TOP_RULES }),
-          getDashboardAlertsRecent({ limit: DEFAULT_RECENT_ALERT_LIMIT }),
-          getDashboardPriceSummary({ window: DEFAULT_PRICE_WINDOW, limit: DEFAULT_PRICE_LIMIT }),
-          getDashboardBackfillSummary(),
-          getDashboardBackfillTasks({ page: 0, size: DEFAULT_BACKFILL_TASK_LIMIT }),
-        ]),
-      fallbackMessage: t('dashboard.loadFailed'),
-      onSuccess: ([
-        overviewData,
-        healthData,
-        alertsSummaryData,
-        recentAlertsData,
-        priceSummaryData,
-        backfillSummaryData,
-        backfillTasksData,
-      ]) => {
-        overview.value = overviewData
-        health.value = healthData
-        alertsSummary.value = alertsSummaryData
-        recentAlerts.value = recentAlertsData
-        priceSummary.value = priceSummaryData
-        backfillSummary.value = backfillSummaryData
-        backfillTasks.value = readList(backfillTasksData as DashboardBackfillTasksResponse)
-      },
-      onError: (message) => {
-        errorMessage.value = message
-        appStore.pushToast(message, 'error', 3200, toastSourceLabel)
-      },
-      onFinally: () => {
-        loading.value = false
-      },
-    })
+    const tasks = [
+      executeApi({
+        request: () => getDashboardOverview(),
+        fallbackMessage: t('dashboard.loadFailed'),
+        onSuccess: (data) => {
+          overview.value = data
+        },
+        onError: (message) => {
+          loadErrors.push(message)
+        },
+      }),
+      executeApi({
+        request: () => getDashboardHealth(),
+        fallbackMessage: t('dashboard.loadFailed'),
+        onSuccess: (data) => {
+          health.value = data
+        },
+        onError: (message) => {
+          loadErrors.push(message)
+        },
+      }),
+      executeApi({
+        request: () => getHealthStatus(),
+        fallbackMessage: t('dashboard.loadFailed'),
+        onSuccess: (data) => {
+          runtimeHealth.value = data
+        },
+        onError: (message) => {
+          loadErrors.push(message)
+        },
+      }),
+      executeApi({
+        request: () => getDashboardAlertsSummary({ topRules: DEFAULT_TOP_RULES }),
+        fallbackMessage: t('dashboard.loadFailed'),
+        onSuccess: (data) => {
+          alertsSummary.value = data
+        },
+        onError: (message) => {
+          loadErrors.push(message)
+        },
+      }),
+      executeApi({
+        request: () => getDashboardAlertsRecent({ limit: DEFAULT_RECENT_ALERT_LIMIT }),
+        fallbackMessage: t('dashboard.loadFailed'),
+        onSuccess: (data) => {
+          recentAlerts.value = data
+        },
+        onError: (message) => {
+          loadErrors.push(message)
+        },
+      }),
+      executeApi({
+        request: () => getDashboardPriceSummary({ window: DEFAULT_PRICE_WINDOW, limit: DEFAULT_PRICE_LIMIT }),
+        fallbackMessage: t('dashboard.loadFailed'),
+        onSuccess: (data) => {
+          priceSummary.value = data
+        },
+        onError: (message) => {
+          loadErrors.push(message)
+        },
+      }),
+      executeApi({
+        request: () => getDashboardBackfillSummary(),
+        fallbackMessage: t('dashboard.loadFailed'),
+        onSuccess: (data) => {
+          backfillSummary.value = data
+        },
+        onError: (message) => {
+          loadErrors.push(message)
+        },
+      }),
+      executeApi({
+        request: () => getDashboardBackfillTasks({ page: 0, size: DEFAULT_BACKFILL_TASK_LIMIT }),
+        fallbackMessage: t('dashboard.loadFailed'),
+        onSuccess: (data) => {
+          backfillTasks.value = readList(data as DashboardBackfillTasksResponse)
+        },
+        onError: (message) => {
+          loadErrors.push(message)
+        },
+      }),
+    ]
+
+    await Promise.all(tasks)
+
+    if (loadErrors.length > 0) {
+      const message =
+        loadErrors.length === 1
+          ? loadErrors[0]
+          : t('dashboard.partialLoadFailed', { count: loadErrors.length })
+      errorMessage.value = message
+      appStore.pushToast(message, 'error', 3200, toastSourceLabel)
+    }
+
+    loading.value = false
   }
 
   onMounted(() => {

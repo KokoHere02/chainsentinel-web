@@ -668,6 +668,7 @@
     alertItemTitle: '告警 #{id} · 规则 #{ruleId}',
     alertItemDetail: '发送状态：{status}',
     loadFailed: '加载仪表盘失败。',
+    partialLoadFailed: '仪表盘部分数据加载失败，共 {count} 个接口异常。',
     channelWebhook: 'Webhook 投递',
     channelWebhookValue: '健康',
     channelWebhookHint: '成功率 99.98%',
