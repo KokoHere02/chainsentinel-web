@@ -24,6 +24,7 @@ export function useConsoleLayout() {
     'trade-accounts': 'trading',
     'trade-orders': 'trading',
     'trade-assets': 'trading',
+    'trade-audit': 'trading',
     'auth-users': 'auth',
     'auth-audit': 'auth',
     'auth-sessions': 'auth',

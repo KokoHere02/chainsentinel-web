@@ -84,6 +84,16 @@ export const consoleRoutes: RouteRecordRaw[] = [
     } satisfies AppRouteMeta,
   },
   {
+    path: 'trade-audit',
+    name: 'trade-audit',
+    component: () => import('../views/TradeAuditView.vue'),
+    meta: {
+      titleKey: 'routes.tradeAudit',
+      navLabelKey: 'nav.tradeAudit',
+      requiredPermissions: ['trade:audit'],
+    } satisfies AppRouteMeta,
+  },
+  {
     path: 'auth-users',
     name: 'auth-users',
     component: () => import('../views/AuthUsersView.vue'),

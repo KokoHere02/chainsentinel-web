@@ -914,3 +914,68 @@ export interface TradeOrderFill {
   feeCurrency?: string | null
   filledAt: string
 }
+
+export type TradeAuditResult = 'SUCCESS' | 'FAIL' | string
+
+export interface TradeAuditOrderCreateItem {
+  id: number
+  action: string
+  result: TradeAuditResult
+  userId?: number | null
+  username?: string | null
+  rejectCode?: string | null
+  accountId?: number | null
+  orderId?: number | null
+  symbol?: string | null
+  orderStatus?: string | null
+  reason?: string | null
+  traceId?: string | null
+  requestIp?: string | null
+  createdAt: string
+}
+
+export interface TradeAuditOrderCreateQueryParams {
+  result?: TradeAuditResult
+  username?: string
+  rejectCode?: string
+  from?: string
+  to?: string
+  page?: number
+  size?: number
+}
+
+export interface TradeAuditSummaryQueryParams {
+  username?: string
+  rejectCode?: string
+  from?: string
+  to?: string
+  top?: number
+}
+
+export interface TradeAuditTopRejectCodeItem {
+  rejectCode: string
+  total: number
+}
+
+export interface TradeAuditOrderCreateSummary {
+  totalCount: number
+  successCount: number
+  rejectCount: number
+  rejectRate: number | string
+  topRejectCodes: TradeAuditTopRejectCodeItem[]
+}
+
+export interface TradeAuditTrendQueryParams {
+  username?: string
+  from?: string
+  to?: string
+  bucketSec?: number
+}
+
+export interface TradeAuditOrderCreateTrendItem {
+  bucketStartTs: number
+  totalCount: number
+  successCount: number
+  rejectCount: number
+  rejectRate: number | string
+}
