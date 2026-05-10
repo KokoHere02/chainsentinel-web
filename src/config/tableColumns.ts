@@ -29,9 +29,10 @@ export type MonitorConfigColumnConfig = {
 }
 
 export const eventsTableLayout: I18nTableLayout = {
-  columnsClass: 'grid grid-cols-[110px_150px_minmax(180px,1fr)_minmax(180px,1fr)_130px_minmax(180px,1fr)_110px_220px_230px] gap-4',
+  columnsClass:
+    'grid min-w-[1360px] grid-cols-[110px_150px_minmax(180px,1fr)_minmax(180px,1fr)_130px_minmax(180px,1fr)_110px_220px_230px] gap-4',
   rowClass:
-    'grid grid-cols-[110px_150px_minmax(180px,1fr)_minmax(180px,1fr)_130px_minmax(180px,1fr)_110px_220px_230px] gap-4 border-b border-border/60 px-5 py-4 text-sm last:border-b-0 transition-colors duration-200 hover:bg-surface-muted/70',
+    'grid min-w-[1360px] grid-cols-[110px_150px_minmax(180px,1fr)_minmax(180px,1fr)_130px_minmax(180px,1fr)_110px_220px_230px] gap-4 border-b border-border/60 px-5 py-4 text-sm last:border-b-0 transition-colors duration-200 hover:bg-surface-muted/70',
   headerKeys: [
     'events.status',
     'events.chainNetwork',

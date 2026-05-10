@@ -260,7 +260,6 @@ watch(
 
     <div class="overflow-x-auto">
       <DataTableShell
-        class="min-w-[1360px]"
         :columns-class="eventsTableLayout.columnsClass"
         :headers="eventTableHeaders"
       >
