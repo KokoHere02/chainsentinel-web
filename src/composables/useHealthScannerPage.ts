@@ -488,6 +488,27 @@ export function useHealthScannerPage() {
     return 'text-slate-500'
   }
 
+  function getHealthStatusText(status: unknown) {
+    const normalized = String(status || '').trim().toUpperCase()
+    if (!normalized) return '--'
+
+    const labelMap: Record<string, string> = {
+      UP: 'healthScanner.statusUp',
+      HEALTHY: 'healthScanner.statusHealthy',
+      OK: 'healthScanner.statusOk',
+      DEGRADED: 'healthScanner.statusDegraded',
+      WARN: 'healthScanner.statusWarn',
+      WARNING: 'healthScanner.statusWarning',
+      DOWN: 'healthScanner.statusDown',
+      FAIL: 'healthScanner.statusFail',
+      ERROR: 'healthScanner.statusError',
+      OUT_OF_SERVICE: 'healthScanner.statusOutOfService',
+    }
+
+    const key = labelMap[normalized]
+    return key ? t(key) : normalized
+  }
+
   function formatFallbackValue(value: unknown) {
     if (value === null || value === undefined || value === '') return '--'
     return String(value)
@@ -619,6 +640,7 @@ export function useHealthScannerPage() {
     fetchPriceTickAggregateData,
     fetchPriceWsStatusData,
     getHealthStatusClass,
+    getHealthStatusText,
     getHistoryStatusText,
     getHistoryStatusClass,
     getHistoryModeText,

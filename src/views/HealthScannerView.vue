@@ -57,6 +57,7 @@ const {
   fetchPriceTickAggregateData,
   fetchPriceWsStatusData,
   getHealthStatusClass,
+  getHealthStatusText,
   getHistoryStatusClass,
   getHistoryModeText,
   getHistoryDetailText,
@@ -105,7 +106,7 @@ const healthStatusDotClass = computed(() =>
   health.value ? getHealthStatusClass(health.value.status).replace('text-', 'bg-') : 'bg-muted',
 )
 const healthStatusText = computed(() =>
-  health.value ? formatFallbackValue(health.value.status) : '--',
+  health.value ? getHealthStatusText(health.value.status) : '--',
 )
 const healthStatusInitial = computed(() => healthStatusText.value.slice(0, 1))
 const healthNameText = computed(() =>
@@ -121,7 +122,7 @@ const readinessStatusDotClass = computed(() =>
   readiness.value ? getHealthStatusClass(readiness.value.status).replace('text-', 'bg-') : 'bg-muted',
 )
 const readinessStatusText = computed(() =>
-  readiness.value ? formatFallbackValue(readiness.value.status) : '--',
+  readiness.value ? getHealthStatusText(readiness.value.status) : '--',
 )
 const readinessTimeText = computed(() =>
   readiness.value ? formatDateTime(readiness.value.time) : '--',
@@ -133,7 +134,7 @@ const livenessStatusDotClass = computed(() =>
   liveness.value ? getHealthStatusClass(liveness.value.status).replace('text-', 'bg-') : 'bg-muted',
 )
 const livenessStatusText = computed(() =>
-  liveness.value ? formatFallbackValue(liveness.value.status) : '--',
+  liveness.value ? getHealthStatusText(liveness.value.status) : '--',
 )
 const livenessTimeText = computed(() =>
   liveness.value ? formatDateTime(liveness.value.time) : '--',
@@ -144,7 +145,7 @@ const summaryItems = computed(() => [
   { key: 'run', label: t('healthScanner.summaryLastRun'), value: latestExecutedAtText.value },
   { key: 'total', label: t('healthScanner.summaryTotalRuns'), value: formatLocalizedNumber(totalHistoryCount.value, { maximumFractionDigits: 0 }) },
   { key: 'rate', label: t('healthScanner.summarySuccessRate'), value: historySuccessRateText.value },
-  { key: 'health', label: t('healthScanner.summaryHealth'), value: health.value ? formatFallbackValue(health.value.status) : '--' },
+  { key: 'health', label: t('healthScanner.summaryHealth'), value: health.value ? getHealthStatusText(health.value.status) : '--' },
 ])
 
 type InternalActionKey = 'evaluate' | 'stats' | 'refreshPrice' | 'refreshWs'
@@ -271,8 +272,29 @@ const dataColumnLabelMap: Record<string, string> = {
   'ws.cachedQueryCount': 'healthScanner.dataColumns.cachedQueryCount',
 }
 
+const inlineResultColumnLabelMap: Record<string, string> = {
+  field: 'common.field',
+  value: 'common.value',
+  insertedCount: 'healthScanner.inlineColumns.insertedCount',
+  createdCount: 'healthScanner.inlineColumns.createdCount',
+  executedAt: 'healthScanner.inlineColumns.executedAt',
+  refreshed: 'healthScanner.inlineColumns.refreshed',
+  refreshedAt: 'healthScanner.inlineColumns.refreshedAt',
+  total: 'healthScanner.inlineColumns.total',
+  success: 'healthScanner.inlineColumns.success',
+  failed: 'healthScanner.inlineColumns.failed',
+  skipped: 'healthScanner.inlineColumns.skipped',
+  failedAlertIds: 'healthScanner.inlineColumns.failedAlertIds',
+  retriedAt: 'healthScanner.inlineColumns.retriedAt',
+}
+
 function getDataColumnLabel(panelKey: string, columnKey: string) {
   const i18nKey = dataColumnLabelMap[`${panelKey}.${columnKey}`]
+  return i18nKey ? t(i18nKey) : columnKey
+}
+
+function getInlineResultColumnLabel(columnKey: string) {
+  const i18nKey = inlineResultColumnLabelMap[columnKey]
   return i18nKey ? t(i18nKey) : columnKey
 }
 
@@ -286,6 +308,8 @@ function formatPanelCell(columnKey: string, value: unknown) {
 
 function formatInlineResultValue(value: unknown) {
   if (value === null || value === undefined || value === '') return '--'
+  if (typeof value === 'boolean') return value ? t('common.enabled') : t('common.disabled')
+  if (typeof value === 'number') return formatLocalizedNumber(value)
   if (typeof value === 'object') return JSON.stringify(value)
   return String(value)
 }
@@ -636,7 +660,7 @@ watch(
                   <thead>
                     <tr class="text-[10px] font-black uppercase text-muted/80 border-b border-border/70">
                       <th v-for="column in internalResultColumns" :key="column" class="px-3 py-2.5">
-                        {{ column }}
+                        {{ getInlineResultColumnLabel(column) }}
                       </th>
                     </tr>
                   </thead>
