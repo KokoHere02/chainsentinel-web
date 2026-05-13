@@ -4,26 +4,26 @@
 
 @layer base {
   :root {
-    --background: 215 40% 98%;
-    --surface: 0 0% 100%;
-    --surface-muted: 215 30% 96%;
+    --background: 218 42% 96%;
+    --surface: 210 40% 99%;
+    --surface-muted: 215 32% 93%;
     --surface-elevated: 0 0% 100%;
-    --border: 215 25% 90%;
-    --border-strong: 215 30% 84%;
-    --text: 215 50% 10%;
-    --muted: 215 15% 45%;
-    --primary: 199 90% 45%;
+    --border: 215 24% 84%;
+    --border-strong: 215 28% 72%;
+    --text: 221 48% 9%;
+    --muted: 217 16% 39%;
+    --primary: 188 94% 38%;
     --primary-foreground: 215 40% 98%;
-    --accent: 250 85% 60%;
+    --accent: 37 92% 50%;
     --accent-foreground: 215 40% 98%;
     --success: 155 85% 35%;
     --warning: 40 95% 48%;
     --danger: 0 85% 55%;
     --info: 210 90% 48%;
     --ring: 199 90% 45%;
-    --shadow-soft: 0 8px 30px rgba(0, 0, 0, 0.04);
-    --shadow-panel: 0 20px 50px rgba(0, 0, 0, 0.08);
-    --grid-line: rgba(199, 210, 254, 0.15);
+    --shadow-soft: 0 14px 35px rgba(15, 23, 42, 0.08);
+    --shadow-panel: 0 24px 60px rgba(15, 23, 42, 0.12);
+    --grid-line: rgba(20, 184, 166, 0.08);
     color-scheme: light;
     font-family: "Inter", "IBM Plex Sans", "PingFang SC", sans-serif;
     line-height: 1.5;
@@ -31,17 +31,17 @@
   }
 
   .dark {
-    --background: 222 47% 4%;
-    --surface: 222 47% 7%;
-    --surface-muted: 222 47% 10%;
-    --surface-elevated: 222 47% 12%;
-    --border: 217 32% 16%;
-    --border-strong: 217 32% 24%;
+    --background: 224 50% 4%;
+    --surface: 222 44% 7%;
+    --surface-muted: 221 42% 10%;
+    --surface-elevated: 221 40% 12%;
+    --border: 210 35% 15%;
+    --border-strong: 196 38% 24%;
     --text: 210 40% 98%;
-    --muted: 215 20% 65%;
-    --primary: 190 95% 50%;
+    --muted: 213 18% 67%;
+    --primary: 181 96% 44%;
     --primary-foreground: 222 47% 4%;
-    --accent: 260 90% 70%;
+    --accent: 38 96% 56%;
     --accent-foreground: 222 47% 4%;
     --success: 150 90% 60%;
     --warning: 45 95% 60%;
@@ -50,7 +50,7 @@
     --ring: 190 95% 50%;
     --shadow-soft: 0 10px 40px rgba(0, 0, 0, 0.5);
     --shadow-panel: 0 30px 80px rgba(0, 0, 0, 0.7);
-    --grid-line: rgba(100, 116, 139, 0.05);
+    --grid-line: rgba(45, 212, 191, 0.055);
     color-scheme: dark;
   }
 
@@ -67,11 +67,12 @@
   body {
     margin: 0;
     background:
-      radial-gradient(circle at 0% 0%, hsl(var(--primary) / 0.12), transparent 45%),
-      radial-gradient(circle at 100% 0%, hsl(var(--accent) / 0.1), transparent 40%),
-      radial-gradient(circle at 50% 100%, hsl(var(--primary) / 0.05), transparent 50%),
+      linear-gradient(90deg, hsl(var(--primary) / 0.045) 1px, transparent 1px),
+      linear-gradient(180deg, hsl(var(--primary) / 0.035) 1px, transparent 1px),
+      linear-gradient(180deg, hsl(var(--background)), hsl(var(--background))),
       hsl(var(--background));
     background-attachment: fixed;
+    background-size: 40px 40px, 40px 40px, auto, auto;
     color: hsl(var(--text));
   }
 
@@ -161,19 +162,19 @@
 
 @layer components {
   .ui-panel {
-    border-radius: 1.4rem;
-    border: 1px solid hsl(var(--border) / 0.8);
-    background: hsl(var(--surface) / 0.84);
-    box-shadow: var(--shadow-soft);
-    backdrop-filter: blur(4px);
+    border-radius: 0.5rem;
+    border: 1px solid hsl(var(--border) / 0.9);
+    background: hsl(var(--surface) / 0.76);
+    box-shadow: none;
+    backdrop-filter: blur(10px);
   }
 
   .ui-panel-strong {
-    border-radius: 1.6rem;
+    border-radius: 0.5rem;
     border: 1px solid hsl(var(--border) / 0.8);
-    background: hsl(var(--surface) / 0.86);
+    background: hsl(var(--surface) / 0.9);
     box-shadow: var(--shadow-soft);
-    backdrop-filter: blur(4px);
+    backdrop-filter: blur(14px);
   }
 
   .ui-panel-muted {
@@ -198,7 +199,7 @@
   }
 
   .ui-subpanel {
-    border-radius: 1.1rem;
+    border-radius: 0.5rem;
     border: 1px solid hsl(var(--border) / 0.8);
     background: hsl(var(--surface) / 0.82);
   }
@@ -241,7 +242,7 @@
 
   .ui-field {
     width: 100%;
-    border-radius: 0.95rem;
+    border-radius: 0.5rem;
     border: 1px solid hsl(var(--border) / 0.8);
     background: hsl(var(--surface) / 0.9);
     padding: 0.75rem 1rem;

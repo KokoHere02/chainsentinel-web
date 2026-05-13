@@ -1,4 +1,4 @@
-import { computed, onBeforeUnmount, onMounted, watchEffect } from 'vue'
+import { computed, watchEffect } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
 
@@ -12,25 +12,44 @@ export function useConsoleLayout() {
   const route = useRoute()
   const appStore = useAppStore()
   const authStore = useAuthStore()
-  const { t } = useI18n()
+  const { t, locale } = useI18n()
 
   const routeToGroupKey: Record<string, string> = {
     dashboard: 'overview',
-    alerts: 'overview',
-    events: 'markets',
-    'monitor-config': 'monitoring',
+    alerts: 'monitoring',
+    events: 'monitoring',
+    'monitor-config': 'web3',
     'monitor-rules': 'monitoring',
     'health-scanner': 'monitoring',
     'trade-accounts': 'trading',
     'trade-orders': 'trading',
     'trade-assets': 'trading',
     'trade-audit': 'trading',
-    'auth-users': 'auth',
-    'auth-audit': 'auth',
-    'auth-sessions': 'auth',
+    'auth-users': 'personal',
+    'auth-audit': 'personal',
+    'auth-sessions': 'personal',
   }
 
-  const groupOrder = ['overview', 'markets', 'monitoring', 'trading', 'auth'] as const
+  const groupOrder = ['overview', 'monitoring', 'web3', 'trading', 'personal'] as const
+  const groupLabels = computed<Record<string, string>>(() => {
+    if (locale.value === 'zh-CN') {
+      return {
+        overview: '看板',
+        monitoring: '监控',
+        web3: '链上',
+        trading: '交易',
+        personal: '账户',
+      }
+    }
+
+    return {
+      overview: 'Desk',
+      monitoring: 'Monitor',
+      web3: 'On-chain',
+      trading: 'Trading',
+      personal: 'Account',
+    }
+  })
 
   const groupedNavigationMap = computed(() => {
     const groups = new Map<string, Array<{ to: string; label: string; match: string }>>()
@@ -65,11 +84,33 @@ export function useConsoleLayout() {
     groupOrder
       .map((groupKey) => ({
         key: groupKey,
-        label: t(`navGroups.${groupKey}`),
+        label: groupLabels.value[groupKey],
         items: groupedNavigationMap.value.get(groupKey) || [],
       }))
       .filter((group) => group.items.length > 0),
   )
+
+  const primaryNavigationGroups = computed(() =>
+    navigationGroups.value.map((group) => ({
+      label: group.label,
+      value: group.key,
+      items: group.items.map((item) => ({
+        label: item.label,
+        value: item.match,
+        to: item.to,
+        groupLabel: group.label,
+      })),
+    })),
+  )
+
+  const primaryNavigationOptions = computed(() =>
+    primaryNavigationGroups.value.flatMap((group) => group.items),
+  )
+
+  const currentPrimaryNavigation = computed(() => {
+    const routeName = String(route.name || '')
+    return primaryNavigationOptions.value.find((item) => item.value === routeName)?.value || ''
+  })
 
   const pageTitle = computed(() => {
     const meta = route.meta as { titleKey?: string }
@@ -85,24 +126,6 @@ export function useConsoleLayout() {
     { label: 'EN', value: 'en-US' },
   ]
 
-  function syncSidebarState() {
-    if (window.innerWidth < 1024) {
-      appStore.closeSidebar()
-      return
-    }
-
-    appStore.openSidebar()
-  }
-
-  onMounted(() => {
-    syncSidebarState()
-    window.addEventListener('resize', syncSidebarState)
-  })
-
-  onBeforeUnmount(() => {
-    window.removeEventListener('resize', syncSidebarState)
-  })
-
   watchEffect(() => {
     if (typeof document === 'undefined') {
       return
@@ -114,8 +137,12 @@ export function useConsoleLayout() {
   return {
     appStore,
     authStore,
-    navigationGroups,
+    primaryNavigationGroups,
+    primaryNavigationOptions,
+    currentPrimaryNavigation,
     pageTitle,
+    headerSectionOptions: computed(() => appStore.headerSectionOptions),
+    headerSectionValue: computed(() => appStore.headerSectionValue),
     themeLabel,
     languageOptions,
     t,

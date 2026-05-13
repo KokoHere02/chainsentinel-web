@@ -13,12 +13,12 @@ withDefaults(
 
 <template>
   <section
-    class="ui-panel border-border/60 backdrop-blur-md transition-all duration-300"
+    class="ui-panel border-border/80 backdrop-blur-xl"
     :class="[
       muted
-        ? 'bg-surface-muted/50'
-        : 'bg-surface/70 hover:bg-surface/80 hover:border-border-strong/50',
-      padded ? 'p-5 sm:p-6' : 'p-0',
+        ? 'bg-surface-muted/62'
+        : 'bg-surface/74',
+      padded ? 'p-3 sm:p-4' : 'p-0',
     ]"
   >
     <slot />

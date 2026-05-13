@@ -12,6 +12,11 @@ export type AppTheme = 'light' | 'dark'
 export type AppLocale = 'zh-CN' | 'en-US'
 export type AppToastTone = 'info' | 'success' | 'error'
 
+export type AppHeaderSectionOption = {
+  label: string
+  value: string
+}
+
 export type AppToastItem = {
   id: number
   message: string
@@ -28,9 +33,11 @@ const TOAST_DEDUPE_WINDOW_MS = 1800
 export const useAppStore = defineStore('app', () => {
   const sidebarOpen = ref(true)
   const sidebarCollapsed = ref(false)
-  const theme = ref<AppTheme>('light')
+  const theme = ref<AppTheme>('dark')
   const locale = ref<AppLocale>('zh-CN')
   const toasts = ref<AppToastItem[]>([])
+  const headerSectionOptions = ref<AppHeaderSectionOption[]>([])
+  const headerSectionValue = ref('')
   let toastIdSeed = 0
   const toastTimeouts = new Map<number, ToastTimeoutHandle>()
   const latestToastByKey = new Map<string, { id: number; createdAt: number }>()
@@ -212,6 +219,20 @@ export const useAppStore = defineStore('app', () => {
     return id
   }
 
+  function setHeaderSections(options: AppHeaderSectionOption[], value = '') {
+    headerSectionOptions.value = options
+    headerSectionValue.value = value || options[0]?.value || ''
+  }
+
+  function setHeaderSectionValue(value: string) {
+    headerSectionValue.value = value
+  }
+
+  function clearHeaderSections() {
+    headerSectionOptions.value = []
+    headerSectionValue.value = ''
+  }
+
   return {
     sidebarOpen,
     sidebarCollapsed,
@@ -219,6 +240,8 @@ export const useAppStore = defineStore('app', () => {
     theme,
     locale,
     toasts,
+    headerSectionOptions,
+    headerSectionValue,
     initializePreferences,
     setTheme,
     toggleTheme,
@@ -229,5 +252,8 @@ export const useAppStore = defineStore('app', () => {
     closeSidebar,
     pushToast,
     removeToast,
+    setHeaderSections,
+    setHeaderSectionValue,
+    clearHeaderSections,
   }
 })

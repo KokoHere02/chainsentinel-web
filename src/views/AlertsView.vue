@@ -143,34 +143,14 @@ watch(
 </script>
 
 <template>
-  <section class="space-y-8 pb-10">
-    <!-- Header: HUD Accent -->
-    <header class="relative px-8 py-10 rounded-[2.5rem] border border-white/5 bg-surface/5 backdrop-blur-3xl overflow-hidden">
-      <div class="absolute top-0 right-0 p-6 flex gap-2">
-         <div v-for="i in 3" :key="i" class="h-1 w-4 bg-primary/20 rounded-full"></div>
-      </div>
-      <div class="relative z-10 flex flex-col gap-10 lg:flex-row lg:items-center lg:justify-between">
-        <div class="max-w-2xl">
-          <div class="flex items-center gap-3 mb-4">
-             <div class="h-2 w-2 rounded-full bg-primary animate-pulse"></div>
-             <span class="text-[10px] font-black uppercase tracking-[0.4em] text-primary/80">{{ t('alerts.streamEyebrow') }}</span>
-          </div>
-          <h2 class="text-4xl font-black tracking-tight text-text sm:text-5xl">{{ t('alerts.streamTitle') }}</h2>
-          <p class="mt-4 text-base font-medium leading-relaxed text-muted/70">
-            {{ t('alerts.streamDescription') }}
-          </p>
-        </div>
-        
-        <div class="flex gap-4">
-          <div v-for="(val, _, idx) in { triage: t('alerts.triageValue'), delivery: t('alerts.deliveryValue') }" :key="idx" class="hud-bracket rounded-2xl p-6 min-w-[160px]">
-            <p class="text-[10px] font-bold uppercase tracking-[0.2em] text-muted/60">{{ idx === 0 ? t('alerts.triageLabel') : t('alerts.deliveryLabel') }}</p>
-            <p class="mt-2 text-2xl font-black text-text">{{ val }}</p>
-          </div>
-        </div>
+  <section class="space-y-4 pb-8">
+    <header class="flex items-center justify-between border-b border-border/70 pb-3">
+      <div class="flex min-w-0 items-center gap-3">
+        <span class="h-2 w-2 rounded-full bg-primary shadow-[0_0_12px_hsl(var(--primary)/0.75)]"></span>
+        <h1 class="truncate text-base font-semibold uppercase text-text">{{ t('routes.alerts') }}</h1>
       </div>
     </header>
 
-    <!-- Filter Bar: Minimal HUD style -->
     <FilterBar>
       <template #filters>
         <div class="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
@@ -204,7 +184,6 @@ watch(
       </div>
     </AppAlert>
 
-    <!-- Terminal Style List -->
     <div class="relative min-h-[400px]">
       <div v-if="loading && rows.length === 0" class="absolute inset-0 flex items-center justify-center">
          <AppLoadingState :label="t('alerts.loadingAlerts')" />
@@ -212,19 +191,17 @@ watch(
 
       <AppEmptyState v-if="!loading && rows.length === 0" :title="t('alerts.noAlerts')" />
 
-      <div v-if="rows.length > 0" class="space-y-4">
+      <div v-if="rows.length > 0" class="space-y-2">
         <div
           v-for="item in rows"
           :key="item.id"
-          class="group relative flex items-center gap-6 p-6 rounded-[1.5rem] transition-all hover:bg-primary/5 border border-transparent hover:border-primary/10"
+          class="group relative flex items-center gap-5 border border-transparent px-4 py-4 transition-colors hover:border-primary/10 hover:bg-primary/5"
         >
-          <!-- Left Status Indicator -->
           <div class="relative shrink-0 w-12 flex flex-col items-center">
              <div class="text-[10px] font-black opacity-20 group-hover:opacity-100 mb-2">#{{ item.id }}</div>
-             <div class="h-8 w-1 rounded-full transition-all group-hover:h-12" :class="getSeverityClass(item).replace('text-', 'bg-')"></div>
+             <div class="h-8 w-1 transition-all group-hover:h-12" :class="getSeverityClass(item).replace('text-', 'bg-')"></div>
           </div>
 
-          <!-- Main Content -->
           <div class="flex-1 grid grid-cols-1 md:grid-cols-[1fr_2fr_1fr] gap-6 items-center">
             <div>
               <p class="text-[10px] font-bold text-muted/60 uppercase tracking-widest mb-1">{{ t('alerts.severity') }}</p>
@@ -243,12 +220,11 @@ watch(
             </div>
           </div>
 
-          <!-- Actions -->
           <div class="shrink-0">
             <AppButton
               variant="ghost"
               size="sm"
-              class="rounded-xl border border-primary/20 hover:bg-primary/10"
+              class="rounded border border-primary/20 hover:bg-primary/10"
               :disabled="retryingAlertId === item.id || !canRetryAlerts"
               :title="!canRetryAlerts ? t('alerts.retryForbidden') : ''"
               @click="onRetry(item)"
