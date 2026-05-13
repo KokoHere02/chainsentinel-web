@@ -1,8 +1,9 @@
 ﻿<script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useRouter } from 'vue-router'
-import { AppAlert, AppButton, AppCard } from '../components/ui'
+import { AppAlert, AppButton } from '../components/ui'
+import { useAppStore } from '../stores/app'
 import { useAuthStore } from '../stores/auth'
 import {
   addressDrawerSchemaConfig,
@@ -11,10 +12,8 @@ import {
   priceProviderDrawerSchemaConfig,
   pricePullTargetDrawerSchemaConfig,
   scopeTokenDrawerSchemaConfig,
-  tokenDrawerSchemaConfig,
 } from '../config/monitorConfigDrawerSchemas'
 import AddressTabPanel from '../components/monitor-config/AddressTabPanel.vue'
-import TokenTabPanel from '../components/monitor-config/TokenTabPanel.vue'
 import PriceTabPanel from '../components/monitor-config/PriceTabPanel.vue'
 import PriceProviderTabPanel from '../components/monitor-config/PriceProviderTabPanel.vue'
 import ChainTabPanel from '../components/monitor-config/ChainTabPanel.vue'
@@ -22,6 +21,7 @@ import { useMonitorConfigPage } from '../composables/useMonitorConfigPage'
 
 const route = useRoute()
 const router = useRouter()
+const appStore = useAppStore()
 const authStore = useAuthStore()
 const canWriteMonitorConfig = computed(() => authStore.hasAnyPermission(['monitor:write']))
 const searchFeedback = computed(() => {
@@ -35,7 +35,6 @@ const {
   loadingAddressHoldings,
   loadingAddressScopes,
   loadingScopeTokens,
-  loadingTokens,
   loadingChains,
   loadingPricePullTargets,
   loadingPriceProviderConfigs,
@@ -45,7 +44,6 @@ const {
   creatingAddress,
   creatingAddressScope,
   creatingScopeToken,
-  creatingToken,
   creatingChain,
   creatingPricePullTarget,
   creatingPriceProviderConfig,
@@ -53,20 +51,17 @@ const {
   addressHoldingErrorMessage,
   addressScopeErrorMessage,
   scopeTokenErrorMessage,
-  tokenErrorMessage,
   chainErrorMessage,
   pricePullTargetErrorMessage,
   priceProviderConfigErrorMessage,
   addresses,
   addressScopes,
   scopeTokens,
-  tokens,
   pricePullTargets,
   priceProviderConfigs,
   latestCreatedAddress,
   latestCreatedAddressScope,
   latestCreatedScopeToken,
-  latestCreatedToken,
   latestCreatedChain,
   editingAddressId,
   editingAddressScopeId,
@@ -76,12 +71,10 @@ const {
   addressForm,
   addressScopeForm,
   scopeTokenForm,
-  tokenForm,
   chainForm,
   pricePullTargetForm,
   priceProviderConfigForm,
   addressFilters,
-  tokenFilters,
   pricePullTargetFilters,
   priceProviderFilters,
   chainFilterDraft,
@@ -99,7 +92,6 @@ const {
   formatTokenHoldingUpdatedAt,
   fetchAddressScopes,
   fetchScopeTokens,
-  fetchTokens,
   fetchPricePullTargets,
   fetchPriceProviderConfigs,
   applyChainFilter,
@@ -107,7 +99,6 @@ const {
   submitAddress,
   submitAddressScope,
   submitScopeToken,
-  submitToken,
   fetchChains,
   submitChain,
   submitPricePullTarget,
@@ -140,15 +131,14 @@ const {
   scopeTokenDrawerOpen,
 } = useMonitorConfigPage()
 
-type MonitorConfigTabKey = 'address' | 'token' | 'price' | 'provider' | 'chain'
+type MonitorConfigTabKey = 'address' | 'price' | 'provider' | 'chain'
 
 const activeTab = ref<MonitorConfigTabKey>('address')
 const tabItems = computed(() => [
-  { key: 'address' as const, label: t('monitorConfig.addressConfig') },
-  { key: 'token' as const, label: t('monitorConfig.tokenConfig') },
-  { key: 'price' as const, label: t('monitorConfig.pricePullTargetConfig') },
-  { key: 'provider' as const, label: t('monitorConfig.priceProviderConfig') },
-  { key: 'chain' as const, label: t('monitorConfig.chainConfig') },
+  { key: 'address' as const, label: t('monitorConfig.addressTab') },
+  { key: 'price' as const, label: t('monitorConfig.priceTab') },
+  { key: 'provider' as const, label: t('monitorConfig.providerTab') },
+  { key: 'chain' as const, label: t('monitorConfig.chainTab') },
 ])
 const addressDrawerSchema = computed(() =>
   addressDrawerSchemaConfig.map((field) => ({ ...field, placeholder: t(field.placeholderKey) })),
@@ -158,9 +148,6 @@ const addressScopeDrawerSchema = computed(() =>
 )
 const scopeTokenDrawerSchema = computed(() =>
   scopeTokenDrawerSchemaConfig.map((field) => ({ ...field, placeholder: t(field.placeholderKey) })),
-)
-const tokenDrawerSchema = computed(() =>
-  tokenDrawerSchemaConfig.map((field) => ({ ...field, placeholder: t(field.placeholderKey) })),
 )
 const pricePullTargetDrawerSchema = computed(() =>
   pricePullTargetDrawerSchemaConfig.map((field) => ({ ...field, placeholder: t(field.placeholderKey) })),
@@ -188,16 +175,12 @@ const chainDrawerSchema = computed(() =>
 function setActiveTab(key: MonitorConfigTabKey) {
   cancelRequestsForTabSwitch(key)
   activeTab.value = key
-}
-
-function getTabButtonClass(key: MonitorConfigTabKey) {
-  return activeTab.value === key
-    ? 'bg-primary text-white shadow-md'
-    : 'text-muted hover:text-text'
+  if (appStore.headerSectionValue !== key) {
+    appStore.setHeaderSectionValue(key)
+  }
 }
 
 const priceDrawerOpen = ref(false)
-const tokenDrawerOpen = ref(false)
 const chainDrawerOpen = ref(false)
 const priceProviderDrawerOpen = ref(false)
 
@@ -266,21 +249,6 @@ async function submitScopeTokenDrawer() {
   }
 }
 
-function openTokenCreateDrawer() {
-  tokenDrawerOpen.value = true
-}
-
-function closeTokenDrawer() {
-  tokenDrawerOpen.value = false
-}
-
-async function submitTokenDrawer() {
-  await submitToken()
-  if (!tokenErrorMessage.value) {
-    tokenDrawerOpen.value = false
-  }
-}
-
 function openChainCreateDrawer() {
   chainDrawerOpen.value = true
 }
@@ -305,7 +273,7 @@ onMounted(() => {
   const tabRaw = route.query.tab
 
   if (typeof tabRaw === 'string') {
-    if (tabRaw === 'address' || tabRaw === 'token' || tabRaw === 'price' || tabRaw === 'provider' || tabRaw === 'chain') {
+    if (tabRaw === 'address' || tabRaw === 'price' || tabRaw === 'provider' || tabRaw === 'chain') {
       setActiveTab(tabRaw)
     }
   }
@@ -313,23 +281,56 @@ onMounted(() => {
   if (typeof keywordRaw === 'string' && keywordRaw.trim()) {
     const keyword = keywordRaw.trim()
     addressFilters.value.q = keyword
-    tokenFilters.value.q = keyword
     pricePullTargetFilters.value.q = keyword
     priceProviderFilters.value.q = keyword
     void fetchAddresses()
-    void fetchTokens()
     void fetchPricePullTargets()
     void fetchPriceProviderConfigs()
   }
 })
 
+watch(
+  tabItems,
+  (items) => {
+    appStore.setHeaderSections(
+      items.map((item) => ({
+        label: item.label,
+        value: item.key,
+      })),
+      activeTab.value,
+    )
+  },
+  { immediate: true },
+)
+
+watch(
+  () => appStore.headerSectionValue,
+  (value) => {
+    if (
+      value === activeTab.value ||
+      (value !== 'address' && value !== 'price' && value !== 'provider' && value !== 'chain')
+    ) {
+      return
+    }
+    setActiveTab(value)
+  },
+)
+
+watch(activeTab, (value) => {
+  if (appStore.headerSectionValue !== value) {
+    appStore.setHeaderSectionValue(value)
+  }
+})
+
+onBeforeUnmount(() => {
+  appStore.clearHeaderSections()
+})
+
 function clearSearchFeedback() {
   addressFilters.value.q = ''
-  tokenFilters.value.q = ''
   pricePullTargetFilters.value.q = ''
   priceProviderFilters.value.q = ''
   void fetchAddresses()
-  void fetchTokens()
   void fetchPricePullTargets()
   void fetchPriceProviderConfigs()
   void router.replace({
@@ -350,10 +351,6 @@ function onAddressScopeFieldChange(payload: { key: string; value: string | boole
 
 function onScopeTokenFieldChange(payload: { key: string; value: string | boolean }) {
   ;(scopeTokenForm.value as Record<string, unknown>)[payload.key] = payload.value
-}
-
-function onTokenFieldChange(payload: { key: string; value: string | boolean }) {
-  ;(tokenForm.value as Record<string, unknown>)[payload.key] = payload.value
 }
 
 function onPricePullTargetFieldChange(payload: { key: string; value: string | boolean }) {
@@ -433,28 +430,6 @@ const addressPanelModel = computed(() => ({
   removeMonitorAddress,
   removeAddressScope,
   removeScopeToken,
-  canWriteMonitorConfig: canWriteMonitorConfig.value,
-}))
-
-const tokenPanelModel = computed(() => ({
-  t,
-  tokenFilters: tokenFilters.value,
-  enabledFilterOptions: enabledFilterOptions.value,
-  loadingTokens: loadingTokens.value,
-  fetchTokens,
-  openTokenCreateDrawer,
-  tokenErrorMessage: tokenErrorMessage.value,
-  tokens: tokens.value,
-  getEnabledText,
-  tokenDrawerOpen: tokenDrawerOpen.value,
-  closeTokenDrawer,
-  tokenDrawerSchema: tokenDrawerSchema.value,
-  tokenForm: tokenForm.value,
-  enabledOptions: enabledOptions.value,
-  creatingToken: creatingToken.value,
-  submitTokenDrawer,
-  latestCreatedToken: latestCreatedToken.value,
-  onTokenFieldChange,
   canWriteMonitorConfig: canWriteMonitorConfig.value,
 }))
 
@@ -539,13 +514,6 @@ const providerPanelModel = computed(() => ({
 
 <template>
   <section class="space-y-6">
-    <AppCard>
-      <div class="max-w-3xl">
-        <p class="text-[11px] font-semibold uppercase tracking-[0.22em] text-primary/80">{{ t('monitorConfig.eyebrow') }}</p>
-        <h2 class="mt-3 text-3xl font-semibold tracking-[-0.04em] text-text">{{ t('monitorConfig.title') }}</h2>
-        <p class="mt-3 text-sm leading-6 text-muted">{{ t('monitorConfig.description') }}</p>
-      </div>
-    </AppCard>
     <AppAlert v-if="searchFeedback" variant="info">
       <div class="flex items-center justify-between gap-3">
         <span>{{ t('common.searchApplied', { value: `q=${searchFeedback}` }) }}</span>
@@ -553,20 +521,7 @@ const providerPanelModel = computed(() => ({
       </div>
     </AppAlert>
 
-    <nav class="ui-pill-nav mx-auto flex max-w-5xl flex-wrap justify-center">
-      <button
-        v-for="item in tabItems"
-        :key="item.key"
-        class="ui-pill-nav-button"
-        :class="getTabButtonClass(item.key)"
-        @click="setActiveTab(item.key)"
-      >
-        {{ item.label }}
-      </button>
-    </nav>
-
     <AddressTabPanel v-if="activeTab === 'address'" :model="addressPanelModel" />
-    <TokenTabPanel v-else-if="activeTab === 'token'" :model="tokenPanelModel" />
     <PriceTabPanel v-else-if="activeTab === 'price'" :model="pricePanelModel" />
     <PriceProviderTabPanel v-else-if="activeTab === 'provider'" :model="providerPanelModel" />
     <ChainTabPanel v-else :model="chainPanelModel" />

@@ -53,7 +53,9 @@ function getColumnValue(columnKey: string, item: Record<string, unknown>) {
   <AppCard>
     <div class="space-y-4">
       <p class="ui-section-label">{{ model.t('monitorConfig.priceProviderConfig') }}</p>
-      <p class="text-sm text-muted">{{ model.t('monitorConfig.priceProviderConfigHint') }}</p>
+      <p v-if="model.t('monitorConfig.priceProviderConfigHint')" class="text-sm text-muted">
+        {{ model.t('monitorConfig.priceProviderConfigHint') }}
+      </p>
       <FilterBar>
         <template #filters>
           <div class="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
