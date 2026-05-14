@@ -214,7 +214,7 @@ async function onMenuEnter() {
         <div
           v-if="isOpen"
           ref="menuRef"
-          class="max-h-64 overflow-y-auto rounded-[0.9rem] border border-border bg-surface p-1.5 shadow-[0_18px_38px_rgba(15,23,42,0.2)]"
+          class="max-h-64 overflow-y-auto rounded-lg border border-border bg-[hsl(var(--surface-elevated))] p-1.5 shadow-[0_18px_38px_rgba(15,23,42,0.2)]"
           :style="menuStyle"
           role="listbox"
         >
@@ -222,7 +222,7 @@ async function onMenuEnter() {
             v-for="(item, index) in options"
             :key="`${item.label}-${item.value}`"
             type="button"
-            class="flex w-full items-center justify-between rounded-[0.7rem] px-3 py-2.5 text-left text-sm text-text transition-colors hover:bg-primary/10"
+            class="flex w-full items-center justify-between rounded-md px-3 py-2.5 text-left text-sm text-text transition-colors hover:bg-primary/10"
             :class="[
               String(modelValue ?? '') === String(item.value) ? 'bg-primary/12 text-primary' : '',
               highlightedIndex === index ? 'bg-primary/10' : '',

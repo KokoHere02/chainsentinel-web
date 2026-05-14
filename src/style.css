@@ -269,6 +269,11 @@
     -webkit-box-shadow: 0 0 0 1000px hsl(var(--surface) / 0.9) inset;
   }
 
+  .ui-field option {
+    background: hsl(var(--surface-elevated));
+    color: hsl(var(--text));
+  }
+
   .ui-state-shell {
     border-radius: 1.45rem;
     border: 1px dashed hsl(var(--border) / 0.8);
