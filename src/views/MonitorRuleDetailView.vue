@@ -8,9 +8,6 @@ import {
   AppButton,
   AppEmptyState,
   AppLoadingState,
-  DetailFieldGrid,
-  DetailFieldItem,
-  PageHeader,
 } from '../components/ui'
 import { useRulesPageContext } from '../composables/useRulesPage'
 
@@ -24,18 +21,15 @@ const statusToneClass = computed(() =>
     ? 'border-success/20 bg-success/10 text-success'
     : 'border-danger/20 bg-danger/10 text-danger',
 )
-const detailSummaryItems = computed(() => {
+const detailMetaItems = computed(() => {
   if (!selectedRule.value) {
     return []
   }
 
   return [
+    { label: 'ID', value: String(selectedRule.value.id) },
     { label: t('rules.type'), value: alertRuleTypeLabels.value[selectedRule.value.type] },
     { label: t('rules.severity'), value: alertSeverityLabels.value[selectedRule.value.severity] },
-    {
-      label: t('rules.status'),
-      value: selectedRule.value.enabled ? t('common.enabled') : t('common.disabled'),
-    },
     { label: t('rules.detailEntries'), value: String(parsedConditionEntries.value.length || 1) },
   ]
 })
@@ -124,147 +118,119 @@ async function handleDelete() {
     {{ actionError }}
   </AppAlert>
 
-  <PageHeader :title="t('rules.ruleDetail')" :description="t('rules.ruleDetailLoadedFrom')">
-    <template #actions>
-      <div class="flex flex-wrap items-center gap-3">
-        <span v-if="detailLoading && selectedRule" class="text-xs text-muted">
-          {{ t('rules.loadingRuleDetail') }}
-        </span>
-
-        <AppButton
-          v-if="selectedRule"
-          variant="secondary"
-          :disabled="!canWriteRules"
-          :title="!canWriteRules ? t('rules.writeForbidden') : ''"
-          @click="openEditRuleEditor"
-        >
-          {{ t('common.edit') }}
-        </AppButton>
-
-        <AppButton
-          v-if="selectedRule"
-          variant="danger"
-          :disabled="deleteLoading || !canWriteRules"
-          :title="!canWriteRules ? t('rules.writeForbidden') : ''"
-          @click="handleDelete"
-        >
-          {{ deleteLoading ? t('common.deleting') : t('common.delete') }}
-        </AppButton>
-
-        <AppButton
-          v-if="selectedRule"
-          :variant="selectedRule.enabled ? 'danger' : 'primary'"
-          :disabled="actionRuleId === selectedRule.id || !canWriteRules"
-          :title="!canWriteRules ? t('rules.writeForbidden') : ''"
-          @click="toggleRule(selectedRule)"
-        >
-          {{
-            actionRuleId === selectedRule.id
-              ? t('common.updating')
-              : selectedRule.enabled
-                ? t('common.disabled')
-                : t('common.enabled')
-          }}
-        </AppButton>
-      </div>
-    </template>
-  </PageHeader>
-
   <AppLoadingState
     v-if="detailLoading && !selectedRule"
-    class="mt-6"
     :label="t('rules.loadingRuleDetail')"
   />
 
-  <div v-else-if="selectedRule" class="mt-6 space-y-6">
-    <div class="rounded-[1.35rem] border border-border/80 bg-surface-muted/60 p-4">
-      <div class="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-        <div class="min-w-0">
-          <p class="text-[11px] font-semibold uppercase tracking-[0.2em] text-primary/80">{{ t('rules.detailInspector') }}</p>
-          <h3 class="mt-2 truncate text-xl font-semibold tracking-[-0.02em] text-text">{{ selectedRule.name }}</h3>
-        </div>
-        <div class="flex flex-wrap items-center gap-2">
-          <span class="ui-chip">
-            ID {{ selectedRule.id }}
-          </span>
-          <span class="rounded-full border px-3 py-1 text-xs font-medium" :class="statusToneClass">
+  <div v-else-if="selectedRule" class="space-y-4">
+    <section class="border border-border/80 bg-surface/58">
+      <div class="flex flex-col gap-3 border-b border-border/70 px-4 py-3 lg:flex-row lg:items-center lg:justify-between">
+        <div class="min-w-0 flex items-center gap-3">
+          <span
+            class="h-2 w-2 shrink-0 rounded-full"
+            :class="selectedRule.enabled ? 'bg-success shadow-[0_0_10px_hsl(var(--success)/0.55)]' : 'bg-border-strong'"
+          ></span>
+          <h3 class="truncate text-sm font-semibold uppercase text-text">{{ selectedRule.name }}</h3>
+          <span class="border px-2 py-0.5 text-[11px] font-medium" :class="statusToneClass">
             {{ selectedRule.enabled ? t('common.enabled') : t('common.disabled') }}
           </span>
         </div>
-      </div>
-    </div>
 
-    <div class="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-      <div
-        v-for="item in detailSummaryItems"
-        :key="item.label"
-        class="rounded-[1.1rem] border border-border/80 bg-surface/82 px-4 py-3"
-      >
-        <p class="text-[11px] uppercase tracking-[0.16em] text-muted">{{ item.label }}</p>
-        <p class="mt-2 text-sm font-semibold text-text">{{ item.value }}</p>
-      </div>
-    </div>
-
-    <DetailFieldGrid>
-      <DetailFieldItem :label="t('rules.name')" :value="selectedRule.name" break-mode="all" />
-      <DetailFieldItem :label="t('rules.type')" :value="alertRuleTypeLabels[selectedRule.type]" />
-      <DetailFieldItem :label="t('rules.severity')" :value="alertSeverityLabels[selectedRule.severity]" />
-      <DetailFieldItem
-        :label="t('rules.status')"
-        :value="selectedRule.enabled ? t('common.enabled') : t('common.disabled')"
-      />
-    </DetailFieldGrid>
-
-    <div class="rounded-[1.45rem] border border-border/80 bg-surface-muted/72 p-5">
-      <div class="flex items-start justify-between gap-4">
-        <div>
-          <p class="text-[11px] font-semibold uppercase tracking-[0.18em] text-primary/80">{{ t('rules.detailParsedView') }}</p>
-          <p class="mt-2 text-sm leading-6 text-muted">{{ t('rules.detailParsedDescription') }}</p>
-        </div>
-        <span class="ui-chip">
-          {{ t('rules.detailEntriesCount', { count: parsedConditionEntries.length || 1 }) }}
-        </span>
-      </div>
-
-      <div
-        v-if="parsedConditionEntries.length > 0"
-        class="mt-4 space-y-3"
-      >
-        <div
-          v-for="entry in parsedConditionEntries"
-          :key="entry.key"
-          class="rounded-[1.25rem] border border-border/80 bg-surface/82 p-4"
-        >
-          <p class="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted">
-            {{ entry.key }}
-          </p>
-
-          <pre
-            v-if="entry.isObject"
-            class="mt-3 overflow-auto rounded-xl border border-slate-800 bg-slate-950 p-5 text-xs leading-6 text-slate-100"
-          >{{ JSON.stringify(entry.value, null, 2) }}</pre>
-          <p v-else class="mt-3 break-all text-sm font-medium leading-6 text-text">
-            {{ String(entry.value) }}
-          </p>
+        <div class="flex flex-wrap items-center gap-2">
+          <span v-if="detailLoading" class="text-xs text-muted">
+            {{ t('rules.loadingRuleDetail') }}
+          </span>
+          <AppButton
+            size="sm"
+            variant="secondary"
+            :disabled="!canWriteRules"
+            :title="!canWriteRules ? t('rules.writeForbidden') : ''"
+            @click="openEditRuleEditor"
+          >
+            {{ t('common.edit') }}
+          </AppButton>
+          <AppButton
+            size="sm"
+            :variant="selectedRule.enabled ? 'danger' : 'primary'"
+            :disabled="actionRuleId === selectedRule.id || !canWriteRules"
+            :title="!canWriteRules ? t('rules.writeForbidden') : ''"
+            @click="toggleRule(selectedRule)"
+          >
+            {{
+              actionRuleId === selectedRule.id
+                ? t('common.updating')
+                : selectedRule.enabled
+                  ? t('common.disabled')
+                  : t('common.enabled')
+            }}
+          </AppButton>
+          <AppButton
+            size="sm"
+            variant="danger"
+            :disabled="deleteLoading || !canWriteRules"
+            :title="!canWriteRules ? t('rules.writeForbidden') : ''"
+            @click="handleDelete"
+          >
+            {{ deleteLoading ? t('common.deleting') : t('common.delete') }}
+          </AppButton>
         </div>
       </div>
 
-      <pre
-        v-else
-        class="mt-4 overflow-auto rounded-xl border border-slate-800 bg-slate-950 p-5 text-xs leading-6 text-slate-100"
-      >{{ prettyConditionJson }}</pre>
-    </div>
+      <div class="grid divide-y divide-border/60 sm:grid-cols-2 sm:divide-x sm:divide-y-0 xl:grid-cols-4">
+        <div v-for="item in detailMetaItems" :key="item.label" class="px-4 py-3">
+          <p class="text-[11px] font-semibold uppercase text-muted">{{ item.label }}</p>
+          <p class="mt-1 truncate font-mono text-sm text-text">{{ item.value }}</p>
+        </div>
+      </div>
+    </section>
 
-    <div class="rounded-[1.45rem] border border-border/80 bg-surface/82 p-5 shadow-soft">
-      <p class="text-[11px] font-semibold uppercase tracking-[0.18em] text-primary/80">{{ t('rules.detailRawJson') }}</p>
-      <p class="mt-2 text-sm leading-6 text-muted">
-        {{ t('rules.detailRawDescription') }}
-      </p>
-      <pre
-        class="mt-4 overflow-auto rounded-xl border border-slate-800 bg-slate-950 p-5 text-xs leading-6 text-slate-100"
-      >{{ prettyConditionJson }}</pre>
-    </div>
+    <section class="grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(360px,0.8fr)]">
+      <div class="border border-border/80 bg-surface/58">
+        <div class="flex items-center justify-between gap-3 border-b border-border/70 px-4 py-3">
+          <h3 class="text-sm font-semibold uppercase text-text">{{ t('rules.detailParsedView') }}</h3>
+          <span class="font-mono text-xs text-muted">
+            {{ parsedConditionEntries.length || 1 }}
+          </span>
+        </div>
+
+        <div v-if="parsedConditionEntries.length > 0" class="divide-y divide-border/60">
+          <div
+            v-for="entry in parsedConditionEntries"
+            :key="entry.key"
+            class="grid gap-2 px-4 py-3 lg:grid-cols-[180px_minmax(0,1fr)]"
+          >
+            <p class="truncate font-mono text-xs uppercase text-muted">
+              {{ entry.key }}
+            </p>
+
+            <pre
+              v-if="entry.isObject"
+              class="max-h-[320px] overflow-auto border border-slate-800 bg-slate-950 p-3 text-xs leading-6 text-slate-100"
+            >{{ JSON.stringify(entry.value, null, 2) }}</pre>
+            <p v-else class="break-all font-mono text-xs leading-6 text-text">
+              {{ String(entry.value) }}
+            </p>
+          </div>
+        </div>
+
+        <pre
+          v-else
+          class="m-4 max-h-[420px] overflow-auto border border-slate-800 bg-slate-950 p-3 text-xs leading-6 text-slate-100"
+        >{{ prettyConditionJson }}</pre>
+      </div>
+
+      <div class="border border-border/80 bg-surface/58">
+        <div class="flex items-center justify-between gap-3 border-b border-border/70 px-4 py-3">
+          <h3 class="text-sm font-semibold uppercase text-text">{{ t('rules.detailRawJson') }}</h3>
+          <span class="font-mono text-xs text-muted">json</span>
+        </div>
+        <pre
+          class="max-h-[520px] overflow-auto bg-slate-950 p-4 text-xs leading-6 text-slate-100"
+        >{{ prettyConditionJson }}</pre>
+      </div>
+    </section>
   </div>
 
-  <AppEmptyState v-else class="mt-6" :title="t('rules.selectRule')" />
+  <AppEmptyState v-else :title="t('rules.selectRule')" />
 </template>

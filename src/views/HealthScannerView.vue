@@ -108,7 +108,6 @@ const healthStatusDotClass = computed(() =>
 const healthStatusText = computed(() =>
   health.value ? getHealthStatusText(health.value.status) : '--',
 )
-const healthStatusInitial = computed(() => healthStatusText.value.slice(0, 1))
 const healthNameText = computed(() =>
   health.value ? formatFallbackValue(health.value.name) : '--',
 )
@@ -444,56 +443,36 @@ watch(
 </script>
 
 <template>
-  <section class="health-scanner space-y-10 pb-10">
-    <!-- Immersive Diagnostic Header -->
-    <header class="relative overflow-hidden rounded-[2.5rem] border border-primary/35 bg-surface/10 p-10 backdrop-blur-3xl cyber-grid">
-      <div class="scanline"></div>
-      <div class="relative z-10 flex flex-col gap-10 lg:flex-row lg:items-center">
-        <!-- Diagnostic Radar/Circle -->
-        <div class="shrink-0 relative flex items-center justify-center">
-           <div class="h-48 w-48 rounded-full border-2 border-primary/20 flex items-center justify-center">
-              <div class="absolute inset-0 rounded-full border-t-2 border-primary animate-spin" :style="{ animationDuration: '3s' }"></div>
-              <div class="absolute inset-4 rounded-full border-b-2 border-accent/30 animate-spin" :style="{ animationDuration: '5s', animationDirection: 'reverse' }"></div>
-              <div class="text-center">
-                 <p class="text-[10px] font-black text-primary/60 uppercase tracking-widest mb-1">{{ t('healthScanner.healthLabel') }}</p>
-                 <p class="text-3xl font-black" :class="healthStatusClass">
-                    {{ healthStatusInitial }}
-                 </p>
-              </div>
-           </div>
-        </div>
-
-        <div class="flex-1">
-          <div class="flex items-center gap-3 mb-4">
-             <div class="h-[1px] w-8 bg-primary/40"></div>
-             <span class="text-[10px] font-black uppercase tracking-[0.4em] text-primary">{{ t('healthScanner.eyebrow') }}</span>
-          </div>
-          <h2 class="text-5xl font-black tracking-tighter text-text">{{ t('healthScanner.title') }}</h2>
-	          <div class="mt-8 grid grid-cols-2 md:grid-cols-4 gap-6">
-	             <div v-for="item in summaryItems" :key="item.key" class="hud-bracket p-4 rounded-2xl">
-	                <p class="text-[10px] font-bold text-muted/60 uppercase tracking-wider">{{ item.label }}</p>
-	                <p class="mt-1 text-lg font-black text-text truncate">{{ item.value }}</p>
-	             </div>
-	          </div>
-        </div>
-
-        <div class="shrink-0 flex flex-col gap-3">
-          <AppButton variant="ghost" class="rounded-2xl border border-border/70 px-8 hover:bg-surface-muted/60" :disabled="loadingHealth" @click="fetchHealthStatus">
-            <span class="text-xs font-bold">{{ t('healthScanner.refreshHealth') }}</span>
-          </AppButton>
-          <AppButton class="rounded-2xl px-8 shadow-lg shadow-primary/20" :disabled="runningScanner" @click="triggerScanner">
-            <span class="text-xs font-bold">{{ scannerPrimaryActionLabel }}</span>
-          </AppButton>
-        </div>
+  <section class="space-y-4 pb-8">
+    <header class="flex flex-col gap-3 border-b border-border/70 pb-3 lg:flex-row lg:items-center lg:justify-between">
+      <div class="flex min-w-0 items-center gap-3">
+        <span class="h-2 w-2 rounded-full shadow-[0_0_12px_currentColor]" :class="[healthStatusDotClass, healthStatusClass]"></span>
+        <h1 class="truncate text-base font-semibold uppercase text-text">{{ t('routes.healthScanner') }}</h1>
+        <span class="font-mono text-xs" :class="healthStatusClass">{{ healthStatusText }}</span>
+      </div>
+      <div class="flex flex-wrap gap-2">
+        <AppButton variant="secondary" size="sm" :disabled="loadingHealth" @click="fetchHealthStatus">
+          {{ t('healthScanner.refreshHealth') }}
+        </AppButton>
+        <AppButton size="sm" :disabled="runningScanner" @click="triggerScanner">
+          {{ scannerPrimaryActionLabel }}
+        </AppButton>
       </div>
     </header>
 
-    <!-- Content Navigator -->
-    <nav class="ui-pill-nav mx-auto flex max-w-2xl justify-center">
+    <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div v-for="item in summaryItems" :key="item.key" class="border border-border/80 bg-surface/58 px-4 py-3">
+        <p class="truncate text-[11px] font-semibold uppercase text-muted">{{ item.label }}</p>
+        <p class="mt-2 truncate font-mono text-xl font-semibold text-text">{{ item.value }}</p>
+      </div>
+    </div>
+
+    <nav class="flex w-full gap-1 border border-border/80 bg-surface/60 p-1 sm:w-fit">
       <button
         v-for="item in tabItems"
         :key="item.key"
-        class="ui-pill-nav-button"
+        type="button"
+        class="h-8 min-w-0 flex-1 px-3 text-xs font-semibold uppercase transition-colors sm:flex-none"
         :class="getTabButtonClass(item.key)"
         @click="setActiveTab(item.key)"
       >
@@ -501,329 +480,254 @@ watch(
       </button>
     </nav>
 
-    <!-- Tab Sections: Borderless HUD style -->
     <div class="relative">
       <template v-if="activeTab === 'scanner'">
-        <div class="grid gap-8">
-          <!-- Configuration Console -->
-          <div class="hud-bracket panel-scanner-control rounded-[2rem] p-8">
-            <div class="flex items-center gap-4 mb-8">
-               <div class="h-6 w-1 bg-primary"></div>
-               <h3 class="text-lg font-black text-text uppercase tracking-tight">{{ t('healthScanner.runConfig') }}</h3>
-            </div>
-            <div class="grid gap-6 md:grid-cols-3 items-end">
-              <div class="space-y-2">
-                 <p class="text-[10px] font-bold text-muted/60 uppercase">{{ t('healthScanner.historyMode') }}</p>
-                 <AppSelect :model-value="scannerMode" :options="scannerModeOptions" class="!bg-transparent border-white/10" @update:model-value="onScannerModeModelChange" />
+        <div class="grid gap-4 xl:grid-cols-[420px_minmax(0,1fr)]">
+          <div class="space-y-4">
+            <section class="ui-panel p-4">
+              <div class="mb-4 flex items-center justify-between">
+                <h2 class="text-sm font-semibold uppercase text-text">{{ t('healthScanner.runConfig') }}</h2>
+                <span class="text-xs text-muted">{{ t('healthScanner.effectiveTimes', { times: parsedTimes }) }}</span>
               </div>
-              <div class="space-y-2">
-                 <p class="text-[10px] font-bold text-muted/60 uppercase">{{ t('healthScanner.times') }}</p>
-                 <AppInput v-model="scannerTimesInput" type="number" min="1" class="!bg-transparent border-white/10" :placeholder="t('healthScanner.times')" />
-              </div>
-                 <div class="flex flex-col gap-2">
-                     <p class="text-[10px] font-bold text-primary italic">{{ t('healthScanner.effectiveTimes', { times: parsedTimes }) }}</p>
-                 <AppButton class="rounded-xl" :disabled="runningScanner" @click="triggerScanner">
-                   {{ scannerPrimaryActionLabel }}
-                 </AppButton>
-              </div>
-            </div>
-          </div>
-
-          <!-- History Feed -->
-          <div class="grid gap-8 xl:grid-cols-2">
-             <div class="relative space-y-4">
-                <div class="flex items-center justify-between px-2">
-	                   <span class="text-[10px] font-black uppercase tracking-widest opacity-40">{{ t('healthScanner.systemHealth') }}</span>
+              <div class="grid gap-3">
+                <div class="space-y-1.5">
+                  <p class="text-[11px] font-semibold uppercase text-muted">{{ t('healthScanner.historyMode') }}</p>
+                  <AppSelect :model-value="scannerMode" :options="scannerModeOptions" @update:model-value="onScannerModeModelChange" />
                 </div>
-                <div class="grid gap-4">
-                  <div class="panel-health-card rounded-3xl border border-border/60 bg-surface/15 p-6 backdrop-blur-md">
-                     <div v-if="loadingHealth && !health" class="flex justify-center p-10"><AppLoadingState /></div>
-                     <div v-else class="flex items-center justify-between">
-                        <div class="flex items-center gap-4">
-                           <div class="h-10 w-10 rounded-xl bg-primary/10 flex items-center justify-center">
-                              <div class="h-2 w-2 rounded-full" :class="healthStatusDotClass"></div>
-                           </div>
-                           <div>
-                              <p class="text-sm font-bold text-text">{{ healthNameText }}</p>
-                              <p class="text-[10px] font-mono text-muted">{{ healthTimeText }}</p>
-                           </div>
-                        </div>
-                        <span class="text-xs font-black uppercase tracking-tighter" :class="healthStatusClass">
-                          {{ healthStatusText }}
-                        </span>
-                     </div>
+                <div class="space-y-1.5">
+                  <p class="text-[11px] font-semibold uppercase text-muted">{{ t('healthScanner.times') }}</p>
+                  <AppInput v-model="scannerTimesInput" type="number" min="1" :placeholder="t('healthScanner.times')" />
+                </div>
+                <AppButton :disabled="runningScanner" @click="triggerScanner">
+                  {{ scannerPrimaryActionLabel }}
+                </AppButton>
+              </div>
+            </section>
+
+            <section class="ui-panel p-4">
+              <h2 class="mb-3 text-sm font-semibold uppercase text-text">{{ t('healthScanner.systemHealth') }}</h2>
+              <div v-if="loadingHealth && !health" class="py-8">
+                <AppLoadingState :label="t('common.loading')" />
+              </div>
+              <div v-else class="divide-y divide-border/60 border-y border-border/60">
+                <div class="flex items-center justify-between gap-3 px-2 py-3">
+                  <div class="min-w-0">
+                    <p class="truncate text-sm font-semibold text-text">{{ healthNameText }}</p>
+                    <p class="mt-1 font-mono text-[11px] text-muted">{{ healthTimeText }}</p>
                   </div>
+                  <span class="text-xs font-semibold uppercase" :class="healthStatusClass">{{ healthStatusText }}</span>
+                </div>
 
-                  <div class="grid gap-4 md:grid-cols-2">
-                    <div class="rounded-2xl border border-border/60 bg-surface/10 p-4">
-                      <div class="flex items-center justify-between gap-3">
-                        <div class="flex items-center gap-3">
-                          <div class="h-8 w-8 rounded-lg bg-surface/70 flex items-center justify-center">
-                            <div class="h-2 w-2 rounded-full" :class="readinessStatusDotClass"></div>
-                          </div>
-                          <div>
-                            <p class="text-[10px] font-black uppercase tracking-widest text-muted/70">{{ t('healthScanner.readinessLabel') }}</p>
-                            <p class="text-[10px] font-mono text-muted">{{ readinessTimeText }}</p>
-                          </div>
-                        </div>
-                        <span class="text-[11px] font-black uppercase tracking-wide" :class="readinessStatusClass">{{ readinessStatusText }}</span>
-                      </div>
-                    </div>
-
-                    <div class="rounded-2xl border border-border/60 bg-surface/10 p-4">
-                      <div class="flex items-center justify-between gap-3">
-                        <div class="flex items-center gap-3">
-                          <div class="h-8 w-8 rounded-lg bg-surface/70 flex items-center justify-center">
-                            <div class="h-2 w-2 rounded-full" :class="livenessStatusDotClass"></div>
-                          </div>
-                          <div>
-                            <p class="text-[10px] font-black uppercase tracking-widest text-muted/70">{{ t('healthScanner.livenessLabel') }}</p>
-                            <p class="text-[10px] font-mono text-muted">{{ livenessTimeText }}</p>
-                          </div>
-                        </div>
-                        <span class="text-[11px] font-black uppercase tracking-wide" :class="livenessStatusClass">{{ livenessStatusText }}</span>
-                      </div>
+                <div class="flex items-center justify-between gap-3 px-2 py-3">
+                  <div class="flex min-w-0 items-center gap-3">
+                    <span class="h-1.5 w-1.5 rounded-full" :class="readinessStatusDotClass"></span>
+                    <div class="min-w-0">
+                      <p class="text-[11px] font-semibold uppercase text-muted">{{ t('healthScanner.readinessLabel') }}</p>
+                      <p class="mt-1 font-mono text-[11px] text-muted">{{ readinessTimeText }}</p>
                     </div>
                   </div>
+                  <span class="text-xs font-semibold uppercase" :class="readinessStatusClass">{{ readinessStatusText }}</span>
                 </div>
-             </div>
 
-             <div class="relative space-y-4">
-                <div class="flex items-center justify-between px-2">
-	                   <span class="text-[10px] font-black uppercase tracking-widest opacity-40">{{ t('healthScanner.scanLogs') }}</span>
+                <div class="flex items-center justify-between gap-3 px-2 py-3">
+                  <div class="flex min-w-0 items-center gap-3">
+                    <span class="h-1.5 w-1.5 rounded-full" :class="livenessStatusDotClass"></span>
+                    <div class="min-w-0">
+                      <p class="text-[11px] font-semibold uppercase text-muted">{{ t('healthScanner.livenessLabel') }}</p>
+                      <p class="mt-1 font-mono text-[11px] text-muted">{{ livenessTimeText }}</p>
+                    </div>
+                  </div>
+                  <span class="text-xs font-semibold uppercase" :class="livenessStatusClass">{{ livenessStatusText }}</span>
                 </div>
-                <div class="space-y-3">
-                   <div v-if="scanHistory.length === 0" class="p-10 text-center"><AppEmptyState :title="t('healthScanner.noHistory')" /></div>
-	                   <div v-for="item in limitedScanHistory" :key="item.id" class="panel-scan-log-item group relative flex items-center gap-4 p-4 rounded-2xl bg-surface/10 border border-transparent hover:border-primary/20 transition-all">
-                      <div class="shrink-0 h-2 w-2 rounded-full" :class="getHistoryStatusClass(item).replace('text-', 'bg-')"></div>
-                      <div class="flex-1 min-w-0">
-                         <div class="flex justify-between">
-                            <span class="text-xs font-bold text-text">{{ getHistoryModeText(item.mode) }}</span>
-                            <span class="text-[10px] font-mono text-muted/50">{{ formatDateTime(item.executedAt) }}</span>
-                         </div>
-                         <p class="mt-1 text-[10px] text-muted truncate">{{ getHistoryDetailText(item) }}</p>
-                      </div>
-                   </div>
-                </div>
-             </div>
+              </div>
+            </section>
           </div>
+
+          <section class="ui-panel p-4">
+            <h2 class="mb-3 text-sm font-semibold uppercase text-text">{{ t('healthScanner.scanLogs') }}</h2>
+            <AppEmptyState v-if="scanHistory.length === 0" :title="t('healthScanner.noHistory')" />
+            <div v-else class="max-h-[540px] overflow-y-auto border-y border-border/60">
+              <div
+                v-for="item in limitedScanHistory"
+                :key="item.id"
+                class="grid grid-cols-[0.75rem_6rem_minmax(0,1fr)_11rem] items-center gap-3 border-b border-border/50 px-2 py-2 text-sm last:border-0"
+              >
+                <span class="h-1.5 w-1.5 rounded-full" :class="getHistoryStatusClass(item).replace('text-', 'bg-')"></span>
+                <span class="text-xs font-semibold text-text">{{ getHistoryModeText(item.mode) }}</span>
+                <p class="truncate text-xs text-muted">{{ getHistoryDetailText(item) }}</p>
+                <span class="truncate text-right font-mono text-[11px] text-muted">{{ formatDateTime(item.executedAt) }}</span>
+              </div>
+            </div>
+          </section>
         </div>
       </template>
 
       <template v-else-if="activeTab === 'internal'">
-         <div class="grid gap-8 lg:grid-cols-2">
-            <div class="hud-bracket panel-internal-ops rounded-[2rem] p-8 space-y-6">
-               <h4 class="text-xs font-black uppercase tracking-widest text-primary/80">{{ t('healthScanner.internalOps') }}</h4>
-               <div class="grid gap-3">
-                  <AppButton v-for="btn in internalActionButtons" :key="btn.key" variant="secondary" class="rounded-xl text-left justify-start border border-border/60 hover:bg-primary/10" :disabled="btn.loading" @click="runInternalAction(btn)">
-                    <span class="text-xs font-bold">{{ getActionButtonLabel(btn.loading, t('common.updating'), btn.label) }}</span>
+        <div class="grid gap-4 xl:grid-cols-[1fr_1fr]">
+          <section class="ui-panel p-4">
+            <h2 class="mb-3 text-sm font-semibold uppercase text-text">{{ t('healthScanner.internalOps') }}</h2>
+            <div class="grid gap-2 sm:grid-cols-2">
+              <AppButton
+                v-for="btn in internalActionButtons"
+                :key="btn.key"
+                variant="secondary"
+                class="justify-start"
+                :disabled="btn.loading"
+                @click="runInternalAction(btn)"
+              >
+                {{ getActionButtonLabel(btn.loading, t('common.updating'), btn.label) }}
+              </AppButton>
+            </div>
+          </section>
+
+          <section class="ui-panel p-4">
+            <h2 class="mb-3 text-sm font-semibold uppercase text-text">{{ t('healthScanner.internalRetryFailed') }}</h2>
+            <div class="grid gap-3 md:grid-cols-2">
+              <div class="space-y-1.5">
+                <p class="text-[11px] font-semibold uppercase text-muted">{{ t('healthScanner.internalRetryLimit') }}</p>
+                <div class="flex gap-2">
+                  <AppInput v-model="retryFailedLimitInput" type="number" class="min-w-0 flex-1" :placeholder="t('healthScanner.internalRetryLimit')" />
+                  <AppButton :disabled="retryingFailedAlerts" @click="runRetryFailedAlerts">
+                    {{ t('healthScanner.internalRetryFailed') }}
                   </AppButton>
-               </div>
-            </div>
-
-            <div class="hud-bracket panel-internal-retry rounded-[2rem] p-8 space-y-8">
-               <h4 class="text-xs font-black uppercase tracking-widest text-accent/80">{{ t('healthScanner.internalRetryFailed') }}</h4>
-               <div class="space-y-6">
-                  <div class="space-y-3">
-                     <p class="text-[10px] font-bold text-muted/60 uppercase">{{ t('healthScanner.internalRetryLimit') }}</p>
-                     <div class="flex gap-2">
-                        <AppInput v-model="retryFailedLimitInput" type="number" class="flex-1 !bg-transparent border-white/10" :placeholder="t('healthScanner.internalRetryLimit')" />
-                        <AppButton class="rounded-xl px-6" :disabled="retryingFailedAlerts" @click="runRetryFailedAlerts">{{ t('healthScanner.internalRetryFailed') }}</AppButton>
-                     </div>
-                  </div>
-                  <div class="h-px bg-border/70"></div>
-                  <div class="space-y-3">
-                     <p class="text-[10px] font-bold text-muted/60 uppercase">{{ t('healthScanner.internalRetrySingleId') }}</p>
-                     <div class="flex gap-2">
-                        <AppInput v-model="retryInternalAlertIdInput" type="number" class="flex-1 !bg-transparent border-white/10" :placeholder="t('healthScanner.internalRetrySingleId')" />
-                        <AppButton class="rounded-xl px-6" :disabled="retryingSingleInternalAlert" @click="runRetryInternalAlert">{{ t('healthScanner.internalRetrySingle') }}</AppButton>
-                     </div>
-                  </div>
-               </div>
-            </div>
-
-            <div class="hud-bracket panel-internal-result rounded-[2rem] p-8 space-y-4 lg:col-span-2">
-              <div class="flex items-center justify-between">
-                <h4 class="text-xs font-black uppercase tracking-widest text-primary/80">
-                  {{ t('healthScanner.internalResultSummaryTitle') }}
-                </h4>
-                <span class="text-[11px] text-muted">{{ internalResultTitle || '--' }}</span>
+                </div>
               </div>
-              <p v-if="internalResultSummary" class="rounded-xl border border-primary/30 bg-primary/10 px-3 py-2 text-xs text-text">
-                {{ internalResultSummary }}
-              </p>
-              <div v-if="internalResultColumns.length === 0" class="rounded-xl border border-border/60 bg-surface/20 px-4 py-10 text-center text-xs text-muted">
-                {{ t('healthScanner.internalActionSummaryNoData') }}
+              <div class="space-y-1.5">
+                <p class="text-[11px] font-semibold uppercase text-muted">{{ t('healthScanner.internalRetrySingleId') }}</p>
+                <div class="flex gap-2">
+                  <AppInput v-model="retryInternalAlertIdInput" type="number" class="min-w-0 flex-1" :placeholder="t('healthScanner.internalRetrySingleId')" />
+                  <AppButton :disabled="retryingSingleInternalAlert" @click="runRetryInternalAlert">
+                    {{ t('healthScanner.internalRetrySingle') }}
+                  </AppButton>
+                </div>
               </div>
-              <div v-else class="overflow-x-auto rounded-xl border border-border/60">
-                <table class="w-full min-w-[680px] table-fixed text-left">
+            </div>
+          </section>
+
+          <section class="ui-panel p-4 xl:col-span-2">
+            <div class="mb-3 flex items-center justify-between gap-3">
+              <h2 class="text-sm font-semibold uppercase text-text">{{ t('healthScanner.internalResultSummaryTitle') }}</h2>
+              <span class="truncate text-right text-xs text-muted">{{ internalResultTitle || '--' }}</span>
+            </div>
+            <p v-if="internalResultSummary" class="mb-3 border border-primary/30 bg-primary/10 px-3 py-2 text-xs text-text">
+              {{ internalResultSummary }}
+            </p>
+            <div v-if="internalResultColumns.length === 0" class="border-y border-border/60 py-8 text-center text-xs text-muted">
+              {{ t('healthScanner.internalActionSummaryNoData') }}
+            </div>
+            <div v-else class="overflow-x-auto border border-border/60">
+              <table class="w-full min-w-[680px] table-fixed text-left">
+                <thead>
+                  <tr class="border-b border-border/70 text-[10px] font-semibold uppercase text-muted">
+                    <th v-for="column in internalResultColumns" :key="column" class="px-3 py-2.5">
+                      {{ getInlineResultColumnLabel(column) }}
+                    </th>
+                  </tr>
+                </thead>
+                <tbody class="text-xs">
+                  <tr v-for="(row, idx) in internalResultRows" :key="idx" class="border-b border-border/50 last:border-0">
+                    <td v-for="column in internalResultColumns" :key="`${idx}-${column}`" class="truncate px-3 py-2.5 text-text/90">
+                      {{ row[column] ?? '--' }}
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+        </div>
+      </template>
+
+      <template v-else>
+        <div class="space-y-4">
+          <section class="ui-panel p-4">
+            <div class="mb-3 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+              <h2 class="text-sm font-semibold uppercase text-text">{{ t('healthScanner.internalFetchPriceTicks') }}</h2>
+              <div class="flex flex-wrap gap-2">
+                <AppButton
+                  v-for="btn in dataActionButtons"
+                  :key="btn.key"
+                  variant="secondary"
+                  size="sm"
+                  :disabled="btn.loading"
+                  @click="btn.action"
+                >
+                  {{ getActionButtonLabel(btn.loading, t('common.loading'), btn.label) }}
+                </AppButton>
+              </div>
+            </div>
+            <div class="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+              <div class="space-y-1.5">
+                <p class="text-[11px] font-semibold uppercase text-muted">{{ t('healthScanner.internalPriceProvider') }}</p>
+                <AppSelect
+                  :model-value="priceQueryForm.provider"
+                  :options="priceProviderOptions"
+                  @update:model-value="onPriceProviderModelChange"
+                />
+              </div>
+              <div class="space-y-1.5">
+                <p class="text-[11px] font-semibold uppercase text-muted">{{ t('healthScanner.internalPriceInstId') }}</p>
+                <AppSelect
+                  :model-value="priceQueryForm.instId"
+                  :options="priceInstIdOptions"
+                  @update:model-value="onPriceInstIdModelChange"
+                />
+              </div>
+              <div class="space-y-1.5">
+                <p class="text-[11px] font-semibold uppercase text-muted">{{ t('healthScanner.internalPriceFrom') }}</p>
+                <AppInput v-model="priceQueryForm.from" :placeholder="t('healthScanner.internalPriceFrom')" />
+              </div>
+              <div class="space-y-1.5">
+                <p class="text-[11px] font-semibold uppercase text-muted">{{ t('healthScanner.internalPriceTo') }}</p>
+                <AppInput v-model="priceQueryForm.to" :placeholder="t('healthScanner.internalPriceTo')" />
+              </div>
+              <div class="space-y-1.5">
+                <p class="text-[11px] font-semibold uppercase text-muted">{{ t('healthScanner.internalPriceLimit') }}</p>
+                <AppInput v-model="priceQueryForm.limit" :placeholder="t('healthScanner.internalPriceLimit')" />
+              </div>
+              <div class="space-y-1.5">
+                <p class="text-[11px] font-semibold uppercase text-muted">{{ t('healthScanner.internalPriceBucketMs') }}</p>
+                <AppInput v-model="priceQueryForm.bucketMs" :placeholder="t('healthScanner.internalPriceBucketMs')" />
+              </div>
+            </div>
+          </section>
+
+          <div class="grid gap-4">
+            <section v-for="panel in dataPanelsWithColumns" :key="panel.key" class="ui-panel p-4">
+              <div class="mb-3 flex items-center justify-between border-b border-border/60 pb-3">
+                <h2 class="text-sm font-semibold uppercase text-text">{{ panel.title }}</h2>
+                <span class="font-mono text-xs text-muted">{{ panel.data.length }}</span>
+              </div>
+              <div class="overflow-x-auto">
+                <div v-if="panel.data.length === 0" class="border-y border-border/60 p-8 text-center text-xs text-muted">{{ panel.emptyText }}</div>
+                <table v-else class="w-full min-w-[720px] table-fixed text-left">
                   <thead>
-                    <tr class="text-[10px] font-black uppercase text-muted/80 border-b border-border/70">
-                      <th v-for="column in internalResultColumns" :key="column" class="px-3 py-2.5">
-                        {{ getInlineResultColumnLabel(column) }}
+                    <tr class="border-b border-border/70 text-[10px] font-semibold uppercase text-muted">
+                      <th
+                        v-for="column in panel.columns"
+                        :key="column"
+                        class="px-3 pb-3 text-left align-middle"
+                      >
+                        {{ getDataColumnLabel(panel.key, column) }}
                       </th>
                     </tr>
                   </thead>
-                  <tbody class="text-xs">
-                    <tr v-for="(row, idx) in internalResultRows" :key="idx" class="border-b border-border/50 last:border-0">
-                      <td v-for="column in internalResultColumns" :key="`${idx}-${column}`" class="px-3 py-2.5 text-text/90 truncate">
-                        {{ row[column] ?? '--' }}
+                  <tbody class="font-mono text-xs">
+                    <tr v-for="(row, ridx) in panel.previewRows" :key="ridx" class="border-b border-border/50 last:border-0">
+                      <td
+                        v-for="column in panel.columns"
+                        :key="`${ridx}-${column}`"
+                        class="truncate px-3 py-3 align-middle text-text/85"
+                      >
+                        {{ formatPanelCell(column, row[column]) }}
                       </td>
                     </tr>
                   </tbody>
                 </table>
               </div>
-            </div>
-         </div>
+            </section>
+          </div>
+        </div>
       </template>
-
-      <template v-else>
-         <div class="space-y-8">
-            <div class="hud-bracket panel-data-query rounded-[2rem] p-8">
-               <div class="flex items-center justify-between mb-8">
-                  <h4 class="text-xs font-black uppercase tracking-widest text-primary/80">{{ t('healthScanner.internalFetchPriceTicks') }}</h4>
-                  <div class="flex gap-2">
-                     <AppButton v-for="btn in dataActionButtons" :key="btn.key" variant="secondary" size="sm" class="rounded-xl" :disabled="btn.loading" @click="btn.action">
-                        {{ getActionButtonLabel(btn.loading, t('common.loading'), btn.label) }}
-                     </AppButton>
-                  </div>
-               </div>
-               <p class="mb-4 text-xs text-muted">{{ t('healthScanner.internalPriceQueryHint') }}</p>
-               <div class="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-                  <div class="space-y-2 rounded-xl border border-border/70 bg-surface/30 p-3">
-                     <p class="text-[10px] font-bold text-muted uppercase tracking-wide">{{ t('healthScanner.internalPriceProvider') }}</p>
-                     <AppSelect
-                       :model-value="priceQueryForm.provider"
-                       :options="priceProviderOptions"
-                       @update:model-value="onPriceProviderModelChange"
-                     />
-                  </div>
-                  <div class="space-y-2 rounded-xl border border-border/70 bg-surface/30 p-3">
-                     <p class="text-[10px] font-bold text-muted uppercase tracking-wide">{{ t('healthScanner.internalPriceInstId') }}</p>
-                     <AppSelect
-                       :model-value="priceQueryForm.instId"
-                       :options="priceInstIdOptions"
-                       @update:model-value="onPriceInstIdModelChange"
-                     />
-                  </div>
-                  <div class="space-y-2 rounded-xl border border-border/70 bg-surface/30 p-3">
-                     <p class="text-[10px] font-bold text-muted uppercase tracking-wide">{{ t('healthScanner.internalPriceFrom') }}</p>
-                     <AppInput
-                       v-model="priceQueryForm.from"
-                       class="!bg-surface/55 border-border/70 text-xs"
-                       :placeholder="t('healthScanner.internalPriceFrom')"
-                     />
-                  </div>
-                  <div class="space-y-2 rounded-xl border border-border/70 bg-surface/30 p-3">
-                     <p class="text-[10px] font-bold text-muted uppercase tracking-wide">{{ t('healthScanner.internalPriceTo') }}</p>
-                     <AppInput
-                       v-model="priceQueryForm.to"
-                       class="!bg-surface/55 border-border/70 text-xs"
-                       :placeholder="t('healthScanner.internalPriceTo')"
-                     />
-                  </div>
-                  <div class="space-y-2 rounded-xl border border-border/70 bg-surface/30 p-3">
-                     <p class="text-[10px] font-bold text-muted uppercase tracking-wide">{{ t('healthScanner.internalPriceLimit') }}</p>
-                     <AppInput
-                       v-model="priceQueryForm.limit"
-                       class="!bg-surface/55 border-border/70 text-xs"
-                       :placeholder="t('healthScanner.internalPriceLimit')"
-                     />
-                  </div>
-                  <div class="space-y-2 rounded-xl border border-border/70 bg-surface/30 p-3">
-                     <p class="text-[10px] font-bold text-muted uppercase tracking-wide">{{ t('healthScanner.internalPriceBucketMs') }}</p>
-                     <AppInput
-                       v-model="priceQueryForm.bucketMs"
-                       class="!bg-surface/55 border-border/70 text-xs"
-                       :placeholder="t('healthScanner.internalPriceBucketMs')"
-                     />
-                  </div>
-               </div>
-            </div>
-            
-	            <div class="grid gap-6">
-	               <div v-for="panel in dataPanelsWithColumns" :key="panel.key" class="panel-data-result rounded-3xl border border-border/60 bg-surface/15 p-6 backdrop-blur-md">
-	                  <div class="mb-4 flex items-center justify-between border-b border-border/60 pb-3">
-	                     <span class="text-[11px] font-black tracking-wide text-primary">{{ panel.title }}</span>
-	                     <span class="text-[10px] font-mono text-muted">{{ panel.data.length }}</span>
-	                  </div>
-	                  <div class="overflow-x-auto">
-	                     <div v-if="panel.data.length === 0" class="p-8 text-center text-xs text-muted">{{ panel.emptyText }}</div>
-	                     <table v-else class="w-full min-w-[720px] table-fixed text-left">
-	                        <thead>
-	                           <tr class="text-[10px] font-black text-muted/70 uppercase border-b border-border/70">
-	                              <th
-	                                v-for="column in panel.columns"
-	                                :key="column"
-	                                class="px-3 pb-3 text-left align-middle"
-	                              >
-	                                {{ getDataColumnLabel(panel.key, column) }}
-	                              </th>
-	                           </tr>
-	                        </thead>
-	                        <tbody class="text-xs font-mono">
-	                           <tr v-for="(row, ridx) in panel.previewRows" :key="ridx" class="border-b border-border/50 last:border-0">
-	                              <td
-	                                v-for="column in panel.columns"
-	                                :key="`${ridx}-${column}`"
-	                                class="px-3 py-3 align-middle text-text/85 truncate"
-	                              >
-	                                {{ formatPanelCell(column, row[column]) }}
-	                              </td>
-	                           </tr>
-	                        </tbody>
-	                     </table>
-	                  </div>
-	               </div>
-	            </div>
-	         </div>
-	      </template>
     </div>
   </section>
 </template>
-
-<style scoped>
-.health-scanner :deep(.hud-bracket) {
-  border-color: hsl(var(--border-strong) / 0.72);
-  background: hsl(var(--surface) / 0.2);
-}
-
-.health-scanner :deep(.hud-bracket::before),
-.health-scanner :deep(.hud-bracket::after) {
-  border-color: hsl(var(--primary) / 0.82);
-}
-
-.health-scanner :deep(.cyber-grid) {
-  background-image:
-    linear-gradient(hsl(var(--border-strong) / 0.2) 1px, transparent 1px),
-    linear-gradient(90deg, hsl(var(--border-strong) / 0.2) 1px, transparent 1px);
-}
-
-.health-scanner .panel-scanner-control {
-  background: linear-gradient(160deg, hsl(var(--primary) / 0.09), hsl(var(--surface) / 0.2));
-}
-
-.health-scanner .panel-health-card {
-  background: linear-gradient(180deg, hsl(var(--primary) / 0.07), hsl(var(--surface) / 0.2));
-}
-
-.health-scanner .panel-scan-log-item {
-  background: linear-gradient(180deg, hsl(var(--surface) / 0.28), hsl(var(--surface) / 0.12));
-}
-
-.health-scanner .panel-internal-ops {
-  background: linear-gradient(145deg, hsl(var(--primary) / 0.08), hsl(var(--surface) / 0.19));
-}
-
-.health-scanner .panel-internal-retry {
-  background: linear-gradient(145deg, hsl(var(--accent) / 0.08), hsl(var(--surface) / 0.19));
-}
-
-.health-scanner .panel-data-query {
-  background: linear-gradient(150deg, hsl(var(--primary) / 0.07), hsl(var(--surface) / 0.2));
-}
-
-.health-scanner .panel-data-result {
-  background: linear-gradient(180deg, hsl(var(--accent) / 0.06), hsl(var(--surface) / 0.18));
-}
-</style>

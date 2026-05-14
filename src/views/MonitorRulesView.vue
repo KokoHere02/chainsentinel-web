@@ -8,7 +8,6 @@ import type { LocationQuery, LocationQueryRaw } from 'vue-router'
 import {
   AppAlert,
   AppButton,
-  AppCard,
   AppEmptyState,
   AppInput,
   AppLoadingState,
@@ -154,7 +153,27 @@ watch(
 </script>
 
 <template>
-  <section class="space-y-6">
+  <section class="space-y-4 pb-8">
+    <header class="flex flex-col gap-3 border-b border-border/70 pb-3 lg:flex-row lg:items-center lg:justify-between">
+      <div class="flex min-w-0 items-center gap-3">
+        <span class="h-2 w-2 rounded-full bg-primary shadow-[0_0_12px_hsl(var(--primary)/0.75)]"></span>
+        <h1 class="truncate text-base font-semibold uppercase text-text">{{ t('routes.monitorRules') }}</h1>
+        <span class="font-mono text-xs text-muted">{{ t('common.itemsCount', { count: rules.length }) }}</span>
+      </div>
+      <div class="flex flex-wrap gap-2">
+        <AppButton size="sm" @click="fetchRules">{{ t('common.search') }}</AppButton>
+        <AppButton
+          size="sm"
+          variant="secondary"
+          :disabled="!canWriteRules"
+          :title="!canWriteRules ? t('rules.writeForbidden') : ''"
+          @click="openCreateRuleEditor"
+        >
+          {{ t('common.create') }}
+        </AppButton>
+      </div>
+    </header>
+
     <AppAlert v-if="feedbackMessage">
       {{ feedbackMessage }}
     </AppAlert>
@@ -165,93 +184,72 @@ watch(
       </div>
     </AppAlert>
 
-    <AppCard class="overflow-hidden">
-      <div class="rounded-[1.5rem] border border-border/80 bg-[linear-gradient(135deg,hsl(var(--surface-muted)/0.8),transparent)] p-5">
-        <div class="flex flex-col gap-5 xl:flex-row xl:items-start xl:justify-between">
-          <div class="max-w-2xl">
-            <p class="text-[11px] font-semibold uppercase tracking-[0.24em] text-primary/80">{{ t('rules.workspaceEyebrow') }}</p>
-            <h2 class="mt-3 text-3xl font-semibold tracking-[-0.04em] text-text">
-              {{ t('rules.workspaceTitle') }}
-            </h2>
-            <p class="mt-3 text-sm leading-6 text-muted">
-              {{ t('rules.workspaceDescription') }}
-            </p>
-          </div>
-        </div>
-
-        <div class="mt-5 grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-          <div
-            v-for="item in stats"
-            :key="item.label"
-            class="rounded-[1.2rem] border border-border/80 bg-surface/82 px-4 py-4"
-          >
-            <p class="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted">{{ item.label }}</p>
-            <p class="mt-3 text-2xl font-semibold tracking-[-0.03em] text-text">{{ item.value }}</p>
-          </div>
-        </div>
-
-        <div class="mt-5">
-          <FilterBar>
-            <div class="grid flex-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
-              <AppInput
-                v-model="filters.keyword"
-                type="text"
-                :placeholder="t('rules.searchPlaceholder')"
-                class="flex-1"
-              />
-
-              <AppSelect
-                :model-value="filters.type ?? ''"
-                :options="typeOptions"
-                @update:model-value="onTypeModelChange"
-              />
-
-              <AppSelect
-                :model-value="filters.enabled === undefined ? '' : String(filters.enabled)"
-                :options="enabledOptions"
-                @update:model-value="onEnabledModelChange"
-              />
-            </div>
-
-            <div class="flex flex-wrap gap-4">
-              <AppButton @click="fetchRules">{{ t('common.search') }}</AppButton>
-              <AppButton
-                variant="secondary"
-                class="border-primary/45 bg-primary/12 text-primary hover:bg-primary/16"
-                :disabled="!canWriteRules"
-                :title="!canWriteRules ? t('rules.writeForbidden') : ''"
-                @click="openCreateRuleEditor"
-              >
-                {{ t('common.create') }}
-              </AppButton>
-            </div>
-          </FilterBar>
-        </div>
+    <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div
+        v-for="item in stats"
+        :key="item.label"
+        class="border border-border/80 bg-surface/58 px-4 py-3"
+      >
+        <p class="truncate text-[11px] font-semibold uppercase text-muted">{{ item.label }}</p>
+        <p class="mt-2 font-mono text-xl font-semibold text-text">{{ item.value }}</p>
       </div>
-    </AppCard>
+    </div>
 
-    <div class="items-start gap-5 xl:grid xl:grid-cols-[296px_minmax(0,1fr)] 2xl:grid-cols-[312px_minmax(0,1fr)]">
-      <AppCard class="self-start overflow-hidden rounded-[1.75rem] border-border/80 bg-[linear-gradient(180deg,hsl(var(--surface)/0.96),hsl(var(--surface-muted)/0.78))] shadow-[0_18px_48px_rgba(15,23,42,0.08)] xl:sticky xl:top-24">
-        <div class="border-b border-border/80 px-5 py-4">
-          <div class="flex items-start justify-between gap-3">
-            <div>
-              <p class="text-[11px] font-semibold uppercase tracking-[0.22em] text-primary/80">{{ t('rules.railEyebrow') }}</p>
-              <h3 class="mt-2 text-lg font-semibold tracking-[-0.02em] text-text">{{ t('rules.rulesList') }}</h3>
-              <p class="mt-1 text-sm leading-6 text-muted">{{ t('rules.rulesLoadedFrom') }}</p>
-            </div>
-            <span class="inline-flex shrink-0 whitespace-nowrap rounded-full border border-border/80 bg-surface/82 px-3 py-1 text-xs font-medium text-muted">
-              {{ t('common.itemsCount', { count: rules.length }) }}
-            </span>
-          </div>
-          <div class="mt-4">
-            <AppButton block :disabled="!canWriteRules" :title="!canWriteRules ? t('rules.writeForbidden') : ''" @click="openCreateRuleEditor">
+    <section class="ui-panel p-4">
+      <FilterBar>
+        <div class="grid flex-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
+          <AppInput
+            v-model="filters.keyword"
+            type="text"
+            :placeholder="t('rules.searchPlaceholder')"
+            class="flex-1"
+          />
+
+          <AppSelect
+            :model-value="filters.type ?? ''"
+            :options="typeOptions"
+            @update:model-value="onTypeModelChange"
+          />
+
+          <AppSelect
+            :model-value="filters.enabled === undefined ? '' : String(filters.enabled)"
+            :options="enabledOptions"
+            @update:model-value="onEnabledModelChange"
+          />
+        </div>
+
+        <div class="flex flex-wrap gap-2">
+          <AppButton @click="fetchRules">{{ t('common.search') }}</AppButton>
+          <AppButton
+            variant="secondary"
+            :disabled="!canWriteRules"
+            :title="!canWriteRules ? t('rules.writeForbidden') : ''"
+            @click="openCreateRuleEditor"
+          >
+            {{ t('common.create') }}
+          </AppButton>
+        </div>
+      </FilterBar>
+    </section>
+
+    <div class="items-start gap-4 xl:grid xl:grid-cols-[320px_minmax(0,1fr)]">
+      <section class="ui-panel self-start overflow-hidden xl:sticky xl:top-24">
+        <div class="flex items-center justify-between gap-3 border-b border-border/80 px-4 py-3">
+          <h2 class="text-sm font-semibold uppercase text-text">{{ t('rules.rulesList') }}</h2>
+          <div class="flex items-center gap-2">
+            <span class="font-mono text-xs text-muted">{{ rules.length }}</span>
+            <AppButton
+              size="sm"
+              :disabled="!canWriteRules"
+              :title="!canWriteRules ? t('rules.writeForbidden') : ''"
+              @click="openCreateRuleEditor"
+            >
               {{ t('common.create') }}
             </AppButton>
           </div>
         </div>
 
-        <div class="max-h-[calc(100vh-15rem)] overflow-y-auto px-3 py-3">
-
+        <div class="max-h-[calc(100vh-15rem)] overflow-y-auto px-2 py-2">
           <AppLoadingState v-if="loading" :label="t('rules.loadingRules')" />
 
           <AppEmptyState
@@ -263,7 +261,7 @@ watch(
             <article
               v-for="item in rules"
               :key="item.id"
-              class="cursor-pointer rounded-[0.95rem] border-l-2 px-3 py-2.5 transition-[border-color,background-color,color] duration-200"
+              class="cursor-pointer border-l-2 px-3 py-2.5 transition-colors duration-200"
               :class="
                 selectedRule?.id === item.id
                   ? 'border-l-primary bg-primary/8'
@@ -302,27 +300,26 @@ watch(
                   "
                 />
                 <span>{{ alertSeverityLabels[item.severity] }}</span>
+                <span class="text-border-strong">/</span>
+                <span>#{{ item.id }}</span>
               </div>
             </article>
           </div>
         </div>
-      </AppCard>
+      </section>
 
-      <AppCard
-        :padded="false"
-        class="self-start overflow-hidden rounded-[1.9rem] border-border/80 bg-[linear-gradient(180deg,hsl(var(--surface)/0.97),hsl(var(--surface-muted)/0.72))] shadow-[0_24px_56px_rgba(15,23,42,0.09)]"
-      >
-        <div class="border-b border-border/80 px-5 py-4 sm:px-6">
+      <section class="ui-panel self-start overflow-hidden">
+        <div class="border-b border-border/80 px-4 py-3">
           <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-            <div>
-              <p class="text-[11px] font-semibold uppercase tracking-[0.22em] text-primary/80">{{ t('rules.focusedEyebrow') }}</p>
-              <p class="mt-2 text-sm leading-6 text-muted">
-                {{ t('rules.focusedDescription') }}
-              </p>
-            </div>
+            <h2 class="truncate text-sm font-semibold uppercase text-text">
+              {{ selectedRule ? selectedRule.name : t('rules.ruleDetail') }}
+            </h2>
             <div class="flex flex-wrap items-center gap-2">
-              <span class="rounded-full border border-border/80 bg-surface/82 px-3 py-1 text-xs font-medium text-muted">
-                {{ selectedRule ? selectedRule.name : t('rules.ruleDetail') }}
+              <span class="border border-border/80 bg-surface/82 px-2.5 py-1 text-xs font-medium text-muted">
+                {{ selectedRule ? alertRuleTypeLabels[selectedRule.type] : '--' }}
+              </span>
+              <span v-if="selectedRule" class="border border-border/80 bg-surface/82 px-2.5 py-1 text-xs font-medium text-muted">
+                {{ alertSeverityLabels[selectedRule.severity] }}
               </span>
               <AppButton
                 v-if="selectedRule"
@@ -338,10 +335,10 @@ watch(
           </div>
         </div>
 
-        <div class="px-5 py-5 sm:px-6 sm:py-6">
+        <div class="px-4 py-4">
           <RouterView />
         </div>
-      </AppCard>
+      </section>
     </div>
   </section>
 </template>
