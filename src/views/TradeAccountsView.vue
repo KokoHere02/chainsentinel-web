@@ -15,6 +15,7 @@ import {
   updateTradeAccount,
 } from '../api'
 import { useAppStore } from '../stores/app'
+import { formatDateTime as formatDateTimeValue } from '../utils/formatters'
 
 import type { TradeAccount, TradeAccountPayload, TradeAccountWsStatus } from '../types/domain'
 
@@ -46,7 +47,7 @@ const form = reactive({
   remark: '',
 })
 
-const providerOptions = [{ label: t('trade.providerOkx'), value: 'OKX' }]
+const providerOptions = computed(() => [{ label: t('trade.providerOkx'), value: 'OKX' }])
 const enabledOptions = computed(() => [
   { label: t('common.total'), value: '' },
   { label: t('trade.enabled'), value: 'true' },
@@ -56,6 +57,8 @@ const envOptions = computed(() => [
   { label: t('trade.envSimulated'), value: 'SIMULATED' },
   { label: t('trade.envLive'), value: 'LIVE' },
 ])
+const providerFilterOptions = computed(() => [{ label: t('common.total'), value: '' }, ...providerOptions.value])
+
 const wsStatusMap = computed(() => {
   const map = new Map<number, TradeAccountWsStatus>()
   wsStatuses.value.forEach((item) => map.set(item.accountId, item))
@@ -64,49 +67,43 @@ const wsStatusMap = computed(() => {
 const filteredAccounts = computed(() => {
   const q = keyword.value.trim().toLowerCase()
   return accounts.value.filter((item) => {
-    if (enabledFilter.value) {
-      const enabled = enabledFilter.value === 'true'
-      if (item.enabled !== enabled) return false
-    }
-
+    if (enabledFilter.value && item.enabled !== (enabledFilter.value === 'true')) return false
     if (providerFilter.value && item.provider !== providerFilter.value) return false
     if (!q) return true
 
-    return [item.name, item.provider, item.envType, item.remark]
+    return [item.name, item.provider, item.envType, item.remark, item.apiKeyMasked]
       .filter(Boolean)
       .some((value) => String(value).toLowerCase().includes(q))
   })
 })
-
-const connectedCount = computed(() => wsStatuses.value.filter((item) => item.connected && item.enabled).length)
-const enabledCount = computed(() => accounts.value.filter((item) => item.enabled).length)
-const disabledCount = computed(() => Math.max(0, accounts.value.length - enabledCount.value))
-const selectedEditingAccount = computed(() =>
+const selectedAccount = computed(() =>
   editingId.value ? accounts.value.find((item) => item.id === editingId.value) ?? null : null,
 )
+const selectedWsStatus = computed(() =>
+  selectedAccount.value ? wsStatusMap.value.get(selectedAccount.value.id) ?? null : null,
+)
+const connectedCount = computed(() => wsStatuses.value.filter((item) => item.enabled && item.connected).length)
+const enabledCount = computed(() => accounts.value.filter((item) => item.enabled).length)
+const disabledCount = computed(() => Math.max(0, accounts.value.length - enabledCount.value))
 const wsCoverageText = computed(() => (enabledCount.value === 0 ? '--' : `${connectedCount.value}/${enabledCount.value}`))
 const formTitle = computed(() => (editingId.value ? t('trade.editAccount') : t('trade.createAccount')))
 const formDescription = computed(() =>
-  selectedEditingAccount.value
-    ? `${selectedEditingAccount.value.name} / ${selectedEditingAccount.value.provider} / #${selectedEditingAccount.value.id}`
+  selectedAccount.value
+    ? `${selectedAccount.value.name} / ${selectedAccount.value.provider} / #${selectedAccount.value.id}`
     : t('trade.accountsDescription'),
 )
 const credentialHint = computed(() =>
   editingId.value ? t('trade.credentialsEditHint') : t('trade.credentialsCreateHint'),
 )
+const accountMetrics = computed(() => [
+  { label: t('trade.totalAccounts'), value: accounts.value.length, tone: 'border-border/70 bg-surface text-muted' },
+  { label: t('trade.enabledAccounts'), value: enabledCount.value, tone: 'border-emerald-500/20 bg-emerald-500/5 text-emerald-700 dark:text-emerald-300' },
+  { label: t('trade.disabled'), value: disabledCount.value, tone: 'border-border/70 bg-surface text-muted' },
+  { label: t('trade.connectedAccounts'), value: wsCoverageText.value, tone: 'border-sky-500/20 bg-sky-500/5 text-sky-700 dark:text-sky-300' },
+])
 
 function formatDateTime(value?: string | null) {
-  if (!value) return '--'
-  const date = new Date(value)
-  if (Number.isNaN(date.getTime())) return value
-  return new Intl.DateTimeFormat(locale.value === 'zh-CN' ? 'zh-CN' : 'en-US', {
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-  }).format(date)
+  return formatDateTimeValue(value, { locale: locale.value, hour12: false })
 }
 
 function resetForm() {
@@ -286,10 +283,18 @@ async function handleDelete(item: TradeAccount) {
   })
 }
 
-function getWsTone(item?: TradeAccountWsStatus) {
+function clearFilters() {
+  keyword.value = ''
+  enabledFilter.value = ''
+  providerFilter.value = ''
+  void fetchAccounts()
+}
+
+function getWsTone(item?: TradeAccountWsStatus | null) {
   if (!item) return 'border-border/60 bg-surface/70 text-muted'
   if (item.connected && item.loggedIn) return 'border-emerald-500/25 bg-emerald-500/10 text-emerald-600'
-  return 'border-amber-500/25 bg-amber-500/10 text-amber-600'
+  if (item.connected) return 'border-amber-500/25 bg-amber-500/10 text-amber-600'
+  return 'border-rose-500/20 bg-rose-500/10 text-rose-600'
 }
 
 function getEnvTone(envType: TradeAccount['envType']) {
@@ -304,7 +309,7 @@ function getEnabledTone(enabled?: boolean) {
     : 'border-rose-500/20 bg-rose-500/10 text-rose-700 dark:text-rose-300'
 }
 
-function getConnectivityLabel(item?: TradeAccountWsStatus) {
+function getConnectivityLabel(item?: TradeAccountWsStatus | null) {
   if (!item) return '--'
   if (item.connected && item.loggedIn) return `${t('trade.connected')} / login`
   if (item.connected) return `${t('trade.connected')} / ws`
@@ -317,127 +322,159 @@ onMounted(() => {
 </script>
 
 <template>
-  <section class="space-y-8 pb-10">
-    <AppCard class="overflow-hidden border-border/80 bg-surface/96 shadow-[0_8px_20px_rgba(15,23,42,0.05)]">
-      <div class="p-5 sm:p-6">
-        <div class="flex flex-col gap-5 xl:flex-row xl:items-end xl:justify-between">
-          <div class="max-w-2xl">
-            <p class="text-[11px] font-semibold uppercase tracking-[0.24em] text-primary/80">{{ t('trade.accountEyebrow') }}</p>
-            <h2 class="mt-2 text-2xl font-semibold tracking-[-0.04em] text-text sm:text-3xl">{{ t('trade.accountsTitle') }}</h2>
-            <p class="mt-2 text-sm leading-6 text-muted">{{ t('trade.accountsDescription') }}</p>
-          </div>
-
-          <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-            <div class="rounded-[0.95rem] border border-border/70 bg-surface px-4 py-3">
-              <p class="text-[10px] font-semibold uppercase tracking-[0.18em] text-muted">{{ t('trade.totalAccounts') }}</p>
-              <p class="mt-2 text-2xl font-semibold tracking-[-0.04em] text-text">{{ accounts.length }}</p>
-            </div>
-            <div class="rounded-[0.95rem] border border-border/70 bg-surface px-4 py-3">
-              <p class="text-[10px] font-semibold uppercase tracking-[0.18em] text-emerald-700/80 dark:text-emerald-300/80">{{ t('trade.connectedAccounts') }}</p>
-              <p class="mt-2 text-2xl font-semibold tracking-[-0.04em] text-text">{{ wsCoverageText }}</p>
-            </div>
-            <div class="rounded-[0.95rem] border border-border/70 bg-surface px-4 py-3">
-              <p class="text-[10px] font-semibold uppercase tracking-[0.18em] text-muted">{{ t('trade.enabledAccounts') }}</p>
-              <p class="mt-2 text-2xl font-semibold tracking-[-0.04em] text-text">{{ enabledCount }}</p>
-            </div>
-            <div class="rounded-[0.95rem] border border-border/70 bg-surface px-4 py-3">
-              <p class="text-[10px] font-semibold uppercase tracking-[0.18em] text-muted">{{ t('trade.disabled') }}</p>
-              <p class="mt-2 text-2xl font-semibold tracking-[-0.04em] text-text">{{ disabledCount }}</p>
-            </div>
-          </div>
-        </div>
+  <section class="space-y-5 pb-10">
+    <div class="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
+      <div>
+        <p class="text-[11px] font-semibold uppercase tracking-[0.18em] text-primary/80">{{ t('trade.accountEyebrow') }}</p>
+        <h2 class="mt-2 text-2xl font-semibold tracking-[-0.02em] text-text">{{ t('trade.accountsTitle') }}</h2>
+        <p class="mt-2 max-w-3xl text-sm leading-6 text-muted">{{ t('trade.accountsDescription') }}</p>
       </div>
-    </AppCard>
+      <div class="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:justify-end">
+        <span
+          v-for="metric in accountMetrics"
+          :key="metric.label"
+          class="rounded-full border px-3 py-1 text-xs font-medium"
+          :class="metric.tone"
+        >
+          {{ metric.label }}: <span class="text-text">{{ metric.value }}</span>
+        </span>
+      </div>
+    </div>
 
-    <div class="space-y-6">
-      <AppCard class="border-border/80 bg-surface shadow-[0_6px_16px_rgba(15,23,42,0.04)]">
-        <div class="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-          <div class="min-w-0 flex-1">
-            <div class="grid gap-3 lg:grid-cols-[minmax(0,1.4fr)_180px_180px]">
+    <div class="grid gap-6 xl:grid-cols-[320px_minmax(0,1fr)] xl:items-start">
+      <div class="space-y-6 xl:sticky xl:top-24">
+        <AppCard class="overflow-hidden">
+          <div class="space-y-4">
+            <div class="flex items-center justify-between gap-3">
+              <p class="text-[11px] uppercase tracking-[0.18em] text-muted">{{ t('common.search') }}</p>
+              <span class="rounded-full border border-border/70 bg-surface-muted/60 px-3 py-1 text-[11px] font-medium text-muted">
+                {{ filteredAccounts.length }} / {{ accounts.length }}
+              </span>
+            </div>
+
+            <div class="space-y-3">
               <AppInput v-model="keyword" :placeholder="t('trade.searchPlaceholder')" />
               <AppSelect v-model="enabledFilter" :options="enabledOptions" />
-              <AppSelect v-model="providerFilter" :options="[{ label: t('common.total'), value: '' }, ...providerOptions]" />
+              <AppSelect v-model="providerFilter" :options="providerFilterOptions" />
+            </div>
+
+            <div class="grid gap-2 sm:grid-cols-3 xl:grid-cols-1">
+              <AppButton :disabled="loading" @click="fetchAccounts">{{ t('common.search') }}</AppButton>
+              <AppButton variant="secondary" :disabled="loading" @click="clearFilters">{{ t('common.clear') }}</AppButton>
+              <AppButton variant="accent" @click="openCreateDrawer">{{ t('trade.createAccount') }}</AppButton>
             </div>
           </div>
-          <div class="flex flex-wrap items-center gap-3">
-            <span class="rounded-full border border-border/70 bg-surface-muted/50 px-3 py-1 text-[11px] font-semibold text-muted">
-              {{ filteredAccounts.length }} {{ t('common.items') }}
-            </span>
-            <AppButton :disabled="loading" @click="fetchAccounts">{{ t('trade.refreshData') }}</AppButton>
-            <AppButton variant="secondary" @click="openCreateDrawer">{{ t('trade.createAccount') }}</AppButton>
-          </div>
-        </div>
-      </AppCard>
+        </AppCard>
 
-      <div v-if="loading" class="py-12">
-        <AppLoadingState />
+        <AppCard class="overflow-hidden">
+          <div class="flex items-start justify-between gap-3">
+            <div>
+              <p class="text-[11px] uppercase tracking-[0.18em] text-muted">{{ t('trade.currentWsState') }}</p>
+              <h3 class="mt-2 text-lg font-semibold text-text">
+                {{ selectedAccount?.name || t('trade.selectedAccount') }}
+              </h3>
+            </div>
+            <span class="rounded-full border px-2.5 py-1 text-[11px] font-medium" :class="getWsTone(selectedWsStatus)">
+              {{ getConnectivityLabel(selectedWsStatus) }}
+            </span>
+          </div>
+
+          <div class="mt-4 grid gap-3">
+            <div class="rounded-[1rem] border border-border/60 bg-surface/70 px-4 py-3">
+              <p class="text-[10px] uppercase tracking-[0.18em] text-muted">{{ t('trade.wsOrderSubscription') }}</p>
+              <p class="mt-2 text-sm font-medium text-text">
+                {{ selectedWsStatus?.orderSubscribed ? t('trade.yes') : t('trade.no') }}
+              </p>
+            </div>
+            <div class="rounded-[1rem] border border-border/60 bg-surface/70 px-4 py-3">
+              <p class="text-[10px] uppercase tracking-[0.18em] text-muted">{{ t('trade.wsAssetSubscription') }}</p>
+              <p class="mt-2 text-sm font-medium text-text">
+                {{ selectedWsStatus?.assetSubscribed ? t('trade.yes') : t('trade.no') }}
+              </p>
+            </div>
+            <div class="rounded-[1rem] border border-border/60 bg-surface/70 px-4 py-3">
+              <p class="text-[10px] uppercase tracking-[0.18em] text-muted">{{ t('trade.snapshotTime') }}</p>
+              <p class="mt-2 text-sm font-medium text-text">{{ formatDateTime(selectedWsStatus?.lastMessageAt) }}</p>
+            </div>
+          </div>
+        </AppCard>
       </div>
 
-      <AppEmptyState v-else-if="filteredAccounts.length === 0" :title="t('trade.noAccounts')" />
-
-      <div v-else class="overflow-hidden rounded-[1rem] border border-border/80 bg-surface shadow-[0_6px_16px_rgba(15,23,42,0.04)]">
-        <div class="hidden border-b border-border/70 bg-surface-muted/55 px-4 py-2.5 text-[10px] font-semibold uppercase tracking-[0.16em] text-muted lg:grid lg:grid-cols-[minmax(180px,1.2fr)_110px_110px_110px_130px_170px_290px] lg:gap-3">
-          <span>{{ t('trade.name') }}</span>
-          <span>{{ t('trade.providerFilter') }}</span>
-          <span>{{ t('trade.envType') }}</span>
-          <span>{{ t('trade.enabled') }}</span>
-          <span>{{ t('trade.wsStatus') }}</span>
-          <span>{{ t('trade.snapshotTime') }}</span>
-          <span class="text-right">{{ t('alerts.action') }}</span>
+      <div class="min-w-0 space-y-6">
+        <div v-if="loading" class="py-12">
+          <AppLoadingState />
         </div>
 
-        <button
-          v-for="item in filteredAccounts"
-          :key="item.id"
-          type="button"
-          class="group block w-full border-b border-border/60 px-4 py-3 text-left transition-colors duration-200 last:border-b-0 hover:bg-surface-muted/28"
-          :class="editingId === item.id && drawerOpen ? 'bg-primary/5' : ''"
-          @click="startEdit(item)"
-        >
-          <div class="grid gap-3 lg:grid-cols-[minmax(180px,1.2fr)_110px_110px_110px_130px_170px_290px] lg:items-center lg:gap-3">
-            <div class="min-w-0">
-              <div class="flex items-center gap-2">
-                <p class="truncate text-sm font-semibold text-text">{{ item.name }}</p>
-                <span class="rounded-full border border-border/70 bg-surface/86 px-2 py-0.5 text-[10px] font-semibold text-muted">#{{ item.id }}</span>
-              </div>
-              <p class="mt-1 truncate text-xs text-muted">{{ item.apiKeyMasked || '--' }}</p>
-            </div>
+        <AppEmptyState v-else-if="filteredAccounts.length === 0" :title="t('trade.noAccounts')" />
 
-            <div class="text-sm text-text">{{ item.provider }}</div>
-
-            <div>
-              <span class="rounded-full border px-2 py-0.5 text-[10px] font-semibold" :class="getEnvTone(item.envType)">
-                {{ item.envType === 'LIVE' ? t('trade.envLive') : t('trade.envSimulated') }}
-              </span>
-            </div>
-
-            <div>
-              <span class="rounded-full border px-2 py-0.5 text-[10px] font-semibold" :class="getEnabledTone(item.enabled)">
-                {{ item.enabled ? t('trade.enabled') : t('trade.disabled') }}
-              </span>
-            </div>
-
-            <div>
-              <span class="rounded-full border px-2 py-0.5 text-[10px] font-semibold" :class="getWsTone(wsStatusMap.get(item.id))">
-                {{ getConnectivityLabel(wsStatusMap.get(item.id)) }}
-              </span>
-            </div>
-
-            <div class="text-sm text-text">{{ formatDateTime(wsStatusMap.get(item.id)?.lastMessageAt) }}</div>
-
-            <div class="grid gap-2 sm:grid-cols-3 lg:grid-cols-3" @click.stop>
-              <AppButton size="sm" variant="secondary" :disabled="testingId === item.id" @click="handleConnectivity(item)">
-                {{ testingId === item.id ? t('common.loading') : t('trade.testConnectivity') }}
-              </AppButton>
-              <AppButton size="sm" variant="secondary" :disabled="togglingId === item.id" @click="handleToggle(item)">
-                {{ togglingId === item.id ? t('common.updating') : item.enabled ? t('trade.disabled') : t('trade.enabled') }}
-              </AppButton>
-              <AppButton size="sm" variant="danger" :disabled="deletingId === item.id" @click="handleDelete(item)">
-                {{ deletingId === item.id ? t('common.deleting') : t('trade.deleteAccount') }}
-              </AppButton>
-            </div>
+        <AppCard v-else :padded="false" class="overflow-hidden">
+          <div class="overflow-x-auto">
+            <table class="w-full min-w-[1060px] table-fixed text-left">
+              <thead class="sticky top-0 z-[1]">
+                <tr class="border-b border-border/70 bg-surface text-[11px] uppercase tracking-wide text-muted shadow-[0_1px_0_rgba(148,163,184,0.14)]">
+                  <th class="px-4 py-3">{{ t('trade.name') }}</th>
+                  <th class="px-4 py-3">{{ t('trade.providerFilter') }}</th>
+                  <th class="px-4 py-3">{{ t('trade.envType') }}</th>
+                  <th class="px-4 py-3">{{ t('trade.enabled') }}</th>
+                  <th class="px-4 py-3">{{ t('trade.wsStatus') }}</th>
+                  <th class="px-4 py-3 text-right">{{ t('trade.snapshotTime') }}</th>
+                  <th class="px-4 py-3 text-right">{{ t('common.edit') }}</th>
+                </tr>
+              </thead>
+              <tbody class="text-sm">
+                <tr
+                  v-for="item in filteredAccounts"
+                  :key="item.id"
+                  class="cursor-pointer border-b border-border/50 transition-colors duration-200 last:border-0 hover:bg-surface-muted/35"
+                  :class="editingId === item.id && drawerOpen ? 'bg-primary/5' : ''"
+                  @click="startEdit(item)"
+                >
+                  <td class="px-4 py-4">
+                    <div class="min-w-0">
+                      <div class="flex min-w-0 items-center gap-2">
+                        <p class="truncate font-semibold text-text">{{ item.name }}</p>
+                        <span class="rounded-full border border-border/70 bg-surface/86 px-2 py-0.5 text-[10px] font-semibold text-muted">
+                          #{{ item.id }}
+                        </span>
+                      </div>
+                      <p class="mt-1 truncate text-xs text-muted">{{ item.apiKeyMasked || '--' }}</p>
+                    </div>
+                  </td>
+                  <td class="px-4 py-4 text-text">{{ item.provider }}</td>
+                  <td class="px-4 py-4">
+                    <span class="rounded-full border px-2.5 py-1 text-[11px] font-medium" :class="getEnvTone(item.envType)">
+                      {{ item.envType === 'LIVE' ? t('trade.envLive') : t('trade.envSimulated') }}
+                    </span>
+                  </td>
+                  <td class="px-4 py-4">
+                    <span class="rounded-full border px-2.5 py-1 text-[11px] font-medium" :class="getEnabledTone(item.enabled)">
+                      {{ item.enabled ? t('trade.enabled') : t('trade.disabled') }}
+                    </span>
+                  </td>
+                  <td class="px-4 py-4">
+                    <span class="rounded-full border px-2.5 py-1 text-[11px] font-medium" :class="getWsTone(wsStatusMap.get(item.id))">
+                      {{ getConnectivityLabel(wsStatusMap.get(item.id)) }}
+                    </span>
+                  </td>
+                  <td class="px-4 py-4 text-right text-muted">{{ formatDateTime(wsStatusMap.get(item.id)?.lastMessageAt) }}</td>
+                  <td class="px-4 py-4">
+                    <div class="flex justify-end gap-2" @click.stop>
+                      <AppButton size="sm" variant="secondary" :disabled="testingId === item.id" @click="handleConnectivity(item)">
+                        {{ testingId === item.id ? t('common.loading') : t('trade.testConnectivity') }}
+                      </AppButton>
+                      <AppButton size="sm" variant="secondary" :disabled="togglingId === item.id" @click="handleToggle(item)">
+                        {{ togglingId === item.id ? t('common.updating') : item.enabled ? t('trade.disabled') : t('trade.enabled') }}
+                      </AppButton>
+                      <AppButton size="sm" variant="danger" :disabled="deletingId === item.id" @click="handleDelete(item)">
+                        {{ deletingId === item.id ? t('common.deleting') : t('trade.deleteAccount') }}
+                      </AppButton>
+                    </div>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
           </div>
-        </button>
+        </AppCard>
       </div>
     </div>
 
@@ -467,97 +504,91 @@ onMounted(() => {
       >
         <aside
           v-if="drawerOpen"
-          class="pointer-events-auto absolute inset-x-0 bottom-0 top-0 flex w-full flex-col border-l border-border/80 bg-surface p-4 shadow-soft sm:inset-auto sm:left-1/2 sm:top-1/2 sm:h-[min(84vh,760px)] sm:w-[min(680px,calc(100vw-2rem))] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-[1.2rem] sm:border"
+          class="pointer-events-auto absolute inset-x-0 bottom-0 top-0 flex w-full flex-col border-l border-border/80 bg-surface p-4 shadow-soft sm:inset-auto sm:left-1/2 sm:top-1/2 sm:h-[min(84vh,760px)] sm:w-[min(720px,calc(100vw-2rem))] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-[1.2rem] sm:border"
         >
           <div class="flex h-full min-h-0 flex-col">
-            <div class="flex items-center justify-between gap-3">
-              <div>
+            <div class="flex items-start justify-between gap-3">
+              <div class="min-w-0">
                 <p class="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted">{{ formTitle }}</p>
-                <p class="mt-1 text-xs text-muted">{{ formDescription }}</p>
+                <p class="mt-1 truncate text-xs text-muted">{{ formDescription }}</p>
               </div>
-              <AppButton variant="secondary" size="sm" @click="closeDrawer">{{ t('common.cancel') }}</AppButton>
+              <AppButton variant="secondary" size="sm" @click="closeDrawer">{{ t('common.close') }}</AppButton>
             </div>
 
             <div class="mt-4 min-h-0 flex-1 overflow-y-auto pr-1">
-              <div class="space-y-3">
+              <div class="space-y-4">
                 <section class="rounded-[1rem] border border-border/70 bg-surface-muted/40 p-4">
-                  <div class="mb-3">
+                  <div class="mb-4">
                     <p class="text-[11px] font-semibold uppercase tracking-[0.18em] text-primary/80">{{ t('trade.accountEyebrow') }}</p>
                     <h4 class="mt-1 text-base font-semibold text-text">{{ t('trade.basicInfoTitle') }}</h4>
                     <p class="mt-1 text-xs text-muted">{{ t('trade.basicInfoHint') }}</p>
                   </div>
 
-                  <div class="grid gap-3">
-                    <div class="grid gap-2 sm:grid-cols-[140px_minmax(0,1fr)] sm:items-center">
-                      <p class="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted">{{ t('trade.name') }}</p>
+                  <div class="grid gap-3 sm:grid-cols-2">
+                    <label class="grid gap-2 sm:col-span-2">
+                      <span class="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted">{{ t('trade.name') }}</span>
                       <AppInput v-model="form.name" :placeholder="t('trade.name')" />
+                    </label>
+                    <label class="grid gap-2">
+                      <span class="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted">{{ t('trade.providerFilter') }}</span>
+                      <AppSelect v-model="form.provider" :options="providerOptions" />
+                    </label>
+                    <label class="grid gap-2">
+                      <span class="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted">{{ t('trade.envType') }}</span>
+                      <AppSelect v-model="form.envType" :options="envOptions" />
+                    </label>
+                    <label class="grid gap-2">
+                      <span class="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted">{{ t('trade.accountType') }}</span>
+                      <AppSelect v-model="form.accountType" :options="[{ label: t('trade.accountTypeApiKey'), value: 'API_KEY' }]" />
+                    </label>
+                    <div class="grid gap-2">
+                      <span class="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted">{{ t('trade.enabled') }}</span>
+                      <button
+                        type="button"
+                        class="flex h-[44px] w-full cursor-pointer items-center justify-between rounded-xl border px-3 text-sm font-medium transition-colors duration-200"
+                        :class="getEnabledTone(form.enabled)"
+                        @click="form.enabled = !form.enabled"
+                      >
+                        <span>{{ form.enabled ? t('trade.enabled') : t('trade.disabled') }}</span>
+                        <span class="text-xs opacity-80">{{ form.enabled ? t('trade.switchOn') : t('trade.switchOff') }}</span>
+                      </button>
                     </div>
-                    <div class="grid gap-3 sm:grid-cols-2">
-                      <div class="grid gap-2">
-                        <p class="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted">{{ t('trade.providerFilter') }}</p>
-                        <AppSelect v-model="form.provider" :options="providerOptions" />
-                      </div>
-                      <div class="grid gap-2">
-                        <p class="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted">{{ t('trade.envType') }}</p>
-                        <AppSelect v-model="form.envType" :options="envOptions" />
-                      </div>
-                    </div>
-                    <div class="grid gap-3 sm:grid-cols-2">
-                      <div class="grid gap-2">
-                        <p class="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted">{{ t('trade.accountType') }}</p>
-                        <AppSelect v-model="form.accountType" :options="[{ label: t('trade.accountTypeApiKey'), value: 'API_KEY' }]" />
-                      </div>
-                      <div class="grid gap-2">
-                        <p class="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted">{{ t('trade.enabled') }}</p>
-                        <button
-                          type="button"
-                          class="flex h-[44px] w-full items-center justify-between rounded-[0.8rem] border px-3 text-sm font-medium transition-colors"
-                          :class="getEnabledTone(form.enabled)"
-                          @click="form.enabled = !form.enabled"
-                        >
-                          <span>{{ form.enabled ? t('trade.enabled') : t('trade.disabled') }}</span>
-                          <span class="text-xs opacity-80">{{ form.enabled ? t('trade.switchOn') : t('trade.switchOff') }}</span>
-                        </button>
-                      </div>
-                    </div>
-                    <div class="grid gap-2 sm:grid-cols-[140px_minmax(0,1fr)] sm:items-center">
-                      <p class="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted">{{ t('trade.remark') }}</p>
+                    <label class="grid gap-2 sm:col-span-2">
+                      <span class="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted">{{ t('trade.remark') }}</span>
                       <AppInput v-model="form.remark" :placeholder="t('trade.remark')" />
-                    </div>
+                    </label>
                   </div>
                 </section>
 
                 <section class="rounded-[1rem] border border-border/70 bg-surface-muted/40 p-4">
-                  <div class="mb-3">
+                  <div class="mb-4">
                     <p class="text-[11px] font-semibold uppercase tracking-[0.18em] text-primary/80">{{ t('trade.credentialsEyebrow') }}</p>
                     <h4 class="mt-1 text-base font-semibold text-text">{{ t('trade.credentialsTitle') }}</h4>
                     <p class="mt-1 text-xs text-muted">{{ credentialHint }}</p>
                   </div>
 
                   <div class="grid gap-3">
-                    <div class="grid gap-2 sm:grid-cols-[140px_minmax(0,1fr)] sm:items-center">
-                      <p class="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted">{{ t('trade.apiKey') }}</p>
+                    <label class="grid gap-2">
+                      <span class="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted">{{ t('trade.apiKey') }}</span>
                       <AppInput v-model="form.apiKey" :placeholder="t('trade.apiKey')" />
-                    </div>
-                    <div class="grid gap-2 sm:grid-cols-[140px_minmax(0,1fr)] sm:items-center">
-                      <p class="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted">{{ t('trade.apiSecret') }}</p>
+                    </label>
+                    <label class="grid gap-2">
+                      <span class="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted">{{ t('trade.apiSecret') }}</span>
                       <AppInput v-model="form.apiSecret" type="password" :placeholder="t('trade.apiSecret')" />
-                    </div>
-                    <div class="grid gap-2 sm:grid-cols-[140px_minmax(0,1fr)] sm:items-center">
-                      <p class="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted">{{ t('trade.passphrase') }}</p>
+                    </label>
+                    <label class="grid gap-2">
+                      <span class="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted">{{ t('trade.passphrase') }}</span>
                       <AppInput v-model="form.passphrase" type="password" :placeholder="t('trade.passphrase')" />
-                    </div>
+                    </label>
                   </div>
                 </section>
               </div>
             </div>
 
             <div class="mt-4 border-t border-border/70 pt-3">
-              <div class="flex items-center justify-between gap-3">
-                <p class="text-xs text-muted">
-                  {{ editingId ? t('trade.editAccount') : t('trade.createAccount') }}
-                </p>
-                <div class="flex gap-2">
+              <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <p class="text-xs text-muted">{{ formTitle }}</p>
+                <div class="flex gap-2 sm:justify-end">
                   <AppButton variant="secondary" :disabled="saving" @click="closeDrawer">{{ t('common.cancel') }}</AppButton>
                   <AppButton :disabled="saving" @click="handleSubmit">{{ saving ? t('common.saving') : t('trade.saveAccount') }}</AppButton>
                 </div>
