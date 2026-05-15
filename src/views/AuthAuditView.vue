@@ -3,8 +3,9 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { AppButton, AppCard, AppEmptyState, AppInput, AppLoadingState, AppSelect, PaginationBar } from '../components/ui'
-import { useAppStore } from '../stores/app'
 import { executeApi, getAuthAudit } from '../api'
+import { useAppStore } from '../stores/app'
+import { formatDateTime as formatDateTimeValue } from '../utils/formatters'
 
 import type { AuthAuditItem } from '../types/domain'
 
@@ -18,8 +19,9 @@ const startTime = ref('')
 const endTime = ref('')
 const resultFilter = ref('')
 const page = ref(1)
-const pageSize = 8
+const pageSize = 10
 const records = ref<AuthAuditItem[]>([])
+const copiedTraceId = ref('')
 
 const limitOptions = [
   { label: '20', value: '20' },
@@ -41,49 +43,31 @@ const filteredRecords = computed(() => {
   return records.value.filter((item) => {
     const matchedKeyword =
       !q ||
-      [item.action, item.result, item.reason, item.requestPath, item.traceId]
+      [item.action, item.result, item.reason, item.requestPath, item.traceId, item.requestIp, item.requestMethod]
         .filter(Boolean)
         .some((value) => String(value).toLowerCase().includes(q))
 
-    if (!matchedKeyword) {
-      return false
-    }
+    if (!matchedKeyword) return false
 
     if (resultFilter.value) {
       const normalizedResult = (item.result || '').toUpperCase()
-      if (resultFilter.value === 'SUCCESS' && normalizedResult !== 'SUCCESS') {
-        return false
-      }
-      if (resultFilter.value === 'FAILED' && normalizedResult === 'SUCCESS') {
-        return false
-      }
+      if (resultFilter.value === 'SUCCESS' && normalizedResult !== 'SUCCESS') return false
+      if (resultFilter.value === 'FAILED' && normalizedResult === 'SUCCESS') return false
     }
 
-    if (!start && !end) {
-      return true
-    }
+    if (!start && !end) return true
 
     const current = item.createdAt ? new Date(item.createdAt).getTime() : NaN
-    if (Number.isNaN(current)) {
-      return false
-    }
-
-    if (start && current < start) {
-      return false
-    }
-
-    if (end && current > end) {
-      return false
-    }
+    if (Number.isNaN(current)) return false
+    if (start && current < start) return false
+    if (end && current > end) return false
 
     return true
   })
 })
-
 const successRecords = computed(() =>
   records.value.filter((item) => item.result?.toUpperCase() === 'SUCCESS').length,
 )
-
 const failedRecords = computed(() => records.value.length - successRecords.value)
 const totalPages = computed(() => Math.max(1, Math.ceil(filteredRecords.value.length / pageSize)))
 const pagedRecords = computed(() => {
@@ -99,20 +83,9 @@ const pageSummary = computed(() =>
     total: filteredRecords.value.length,
   }),
 )
-const copiedTraceId = ref('')
 
 function formatDateTime(value?: string) {
-  if (!value) return '--'
-  const date = new Date(value)
-  if (Number.isNaN(date.getTime())) return value
-  return new Intl.DateTimeFormat(locale.value === 'zh-CN' ? 'zh-CN' : 'en-US', {
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-  }).format(date)
+  return formatDateTimeValue(value, { locale: locale.value, hour12: false })
 }
 
 function getResultClass(result?: string) {
@@ -121,23 +94,12 @@ function getResultClass(result?: string) {
     : 'border-rose-500/25 bg-rose-500/10 text-rose-600'
 }
 
-function getResultPanelClass(result?: string) {
-  return result?.toUpperCase() === 'SUCCESS'
-    ? 'border-emerald-500/18 bg-[linear-gradient(180deg,rgba(16,185,129,0.06),rgba(255,255,255,0))]'
-    : 'border-rose-500/18 bg-[linear-gradient(180deg,rgba(244,63,94,0.06),rgba(255,255,255,0))]'
-}
-
 function getMethodClass(method?: string) {
   const normalized = String(method || '').toUpperCase()
   if (normalized === 'POST') return 'border-sky-500/25 bg-sky-500/10 text-sky-600'
   if (normalized === 'PATCH' || normalized === 'PUT') return 'border-amber-500/25 bg-amber-500/10 text-amber-600'
   if (normalized === 'DELETE') return 'border-rose-500/25 bg-rose-500/10 text-rose-600'
   return 'border-border/70 bg-surface text-muted'
-}
-
-function getActionInitial(action?: string) {
-  const value = String(action || '').trim()
-  return value ? value.slice(0, 1).toUpperCase() : '?'
 }
 
 async function copyTraceId(value?: string) {
@@ -163,6 +125,14 @@ async function fetchAudit() {
       loading.value = false
     },
   })
+}
+
+function clearFilters() {
+  keyword.value = ''
+  resultFilter.value = ''
+  startTime.value = ''
+  endTime.value = ''
+  page.value = 1
 }
 
 function exportAudit() {
@@ -224,172 +194,162 @@ onMounted(() => {
 </script>
 
 <template>
-  <section class="space-y-6 pb-10">
-    <AppCard class="overflow-hidden">
-      <div class="relative">
-        <div class="pointer-events-none absolute inset-y-0 right-0 hidden w-1/3 bg-[radial-gradient(circle_at_center,hsl(var(--primary)/0.16),transparent_70%)] lg:block"></div>
-        <div class="relative flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
-          <div class="max-w-3xl">
-            <p class="text-[11px] font-semibold uppercase tracking-[0.24em] text-primary/80">
-              {{ t('authAudit.eyebrow') }}
-            </p>
-            <h2 class="mt-3 text-3xl font-semibold tracking-[-0.04em] text-text">
-              {{ t('authAudit.title') }}
-            </h2>
-            <p class="mt-3 text-sm leading-7 text-muted">
-              {{ t('authAudit.description') }}
-            </p>
-          </div>
-
-          <div class="grid gap-3 sm:grid-cols-3">
-            <div class="rounded-[1.35rem] border border-border/70 bg-surface-muted/70 px-4 py-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]">
-              <p class="text-[11px] uppercase tracking-[0.18em] text-muted">{{ t('authAudit.totalRecords') }}</p>
-              <p class="mt-3 text-2xl font-semibold text-text">{{ records.length }}</p>
-            </div>
-            <div class="rounded-[1.35rem] border border-emerald-500/15 bg-emerald-500/5 px-4 py-4">
-              <p class="text-[11px] uppercase tracking-[0.18em] text-emerald-600/80">{{ t('authAudit.successRecords') }}</p>
-              <p class="mt-3 text-2xl font-semibold text-text">{{ successRecords }}</p>
-            </div>
-            <div class="rounded-[1.35rem] border border-rose-500/15 bg-rose-500/5 px-4 py-4">
-              <p class="text-[11px] uppercase tracking-[0.18em] text-rose-600/80">{{ t('authAudit.failedRecords') }}</p>
-              <p class="mt-3 text-2xl font-semibold text-text">{{ failedRecords }}</p>
-            </div>
-          </div>
-        </div>
+  <section class="space-y-5 pb-10">
+    <div class="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
+      <div>
+        <p class="text-[11px] font-semibold uppercase tracking-[0.18em] text-primary/80">
+          {{ t('authAudit.eyebrow') }}
+        </p>
+        <h2 class="mt-2 text-2xl font-semibold tracking-[-0.02em] text-text">
+          {{ t('authAudit.title') }}
+        </h2>
       </div>
-    </AppCard>
+      <div class="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:justify-end">
+        <span class="rounded-full border border-border/70 bg-surface px-3 py-1 text-xs font-medium text-muted">
+          {{ t('authAudit.totalRecords') }}: <span class="text-text">{{ records.length }}</span>
+        </span>
+        <span class="rounded-full border border-emerald-500/20 bg-emerald-500/5 px-3 py-1 text-xs font-medium text-emerald-700 dark:text-emerald-300">
+          {{ t('authAudit.successRecords') }}: <span class="text-text">{{ successRecords }}</span>
+        </span>
+        <span class="rounded-full border border-rose-500/20 bg-rose-500/5 px-3 py-1 text-xs font-medium text-rose-700 dark:text-rose-300">
+          {{ t('authAudit.failedRecords') }}: <span class="text-text">{{ failedRecords }}</span>
+        </span>
+      </div>
+    </div>
 
-    <div class="grid gap-6 xl:grid-cols-[320px_minmax(0,1fr)] xl:items-start">
-      <div class="space-y-6 xl:sticky xl:top-24">
-        <AppCard class="overflow-hidden">
-          <div class="space-y-4">
-            <div>
-              <p class="text-[11px] uppercase tracking-[0.18em] text-muted">{{ t('common.search') }}</p>
-              <p class="mt-2 text-sm leading-6 text-muted">{{ t('authAudit.description') }}</p>
+    <AppCard :padded="false" class="overflow-hidden">
+      <div class="border-b border-border/70 px-4 py-4 sm:px-5">
+        <div class="space-y-4">
+          <div class="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
+            <div class="min-w-0">
+              <p class="text-sm font-semibold text-text">{{ t('authAudit.totalRecords') }}</p>
+              <p class="mt-1 text-xs text-muted">{{ pageSummary }}</p>
             </div>
 
-            <div class="space-y-3">
-              <AppInput v-model="keyword" :placeholder="t('authAudit.searchPlaceholder')" />
-              <AppSelect v-model="resultFilter" :options="resultOptions" />
-              <AppSelect v-model="limit" :options="limitOptions" />
-              <AppInput v-model="startTime" type="datetime-local" :placeholder="t('authAudit.startTime')" />
-              <AppInput v-model="endTime" type="datetime-local" :placeholder="t('authAudit.endTime')" />
-            </div>
-
-            <div class="grid gap-2 sm:grid-cols-2 xl:grid-cols-1">
-              <AppButton :disabled="loading" @click="fetchAudit">{{ t('authAudit.refresh') }}</AppButton>
-              <AppButton variant="secondary" :disabled="filteredRecords.length === 0" @click="exportAudit">
+            <div class="flex flex-wrap gap-2 xl:justify-end">
+              <AppButton class="shrink-0 whitespace-nowrap" size="sm" variant="secondary" :disabled="loading" @click="fetchAudit">
+                {{ t('authAudit.refresh') }}
+              </AppButton>
+              <AppButton
+                class="shrink-0 whitespace-nowrap"
+                size="sm"
+                variant="secondary"
+                :disabled="!keyword && !resultFilter && !startTime && !endTime"
+                @click="clearFilters"
+              >
+                {{ t('common.clear') }}
+              </AppButton>
+              <AppButton class="shrink-0 whitespace-nowrap" size="sm" :disabled="filteredRecords.length === 0" @click="exportAudit">
                 {{ t('authAudit.export') }}
               </AppButton>
             </div>
           </div>
-        </AppCard>
-      </div>
 
-      <div class="space-y-4">
-        <AppCard class="overflow-hidden">
-          <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-            <div>
-              <p class="text-[11px] uppercase tracking-[0.18em] text-muted">{{ t('authAudit.totalRecords') }}</p>
-              <p class="mt-2 text-base font-semibold text-text">{{ filteredRecords.length }}</p>
-            </div>
-            <div class="flex flex-wrap items-center gap-2">
-              <span class="rounded-full border border-border/70 bg-surface-muted/60 px-3 py-1 text-[11px] font-medium text-muted">
-                {{ t('authAudit.successRecords') }}: {{ successRecords }}
-              </span>
-              <span class="rounded-full border border-border/70 bg-surface-muted/60 px-3 py-1 text-[11px] font-medium text-muted">
-                {{ t('authAudit.failedRecords') }}: {{ failedRecords }}
-              </span>
-            </div>
-          </div>
-        </AppCard>
+          <div class="rounded-xl border border-border/70 bg-background/45 p-4">
+            <div class="space-y-3">
+              <label class="grid max-w-[520px] gap-1.5">
+                <span class="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted">{{ t('common.search') }}</span>
+                <AppInput v-model="keyword" :placeholder="t('authAudit.searchPlaceholder')" />
+              </label>
 
-        <div class="xl:max-h-[calc(100vh-13rem)] xl:overflow-y-auto xl:pr-1">
-          <div v-if="loading" class="py-10">
-            <AppLoadingState />
-          </div>
-
-          <AppEmptyState v-else-if="filteredRecords.length === 0" :title="t('authAudit.empty')" />
-
-          <div v-else class="space-y-3">
-            <AppCard
-              v-for="(item, index) in pagedRecords"
-              :key="`${item.traceId || item.action}-${index}`"
-              :padded="false"
-              class="overflow-hidden"
-            >
-              <div
-                class="relative border p-5 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_18px_30px_rgba(15,23,42,0.06)]"
-                :class="getResultPanelClass(item.result)"
-              >
-                <div class="absolute inset-y-0 left-0 w-1" :class="item.result?.toUpperCase() === 'SUCCESS' ? 'bg-emerald-500/70' : 'bg-rose-500/70'"></div>
-
-                <div class="flex flex-col gap-4">
-                  <div class="flex flex-col gap-3 xl:flex-row xl:items-start xl:justify-between">
-                    <div class="min-w-0">
-                      <div class="flex flex-wrap items-center gap-2">
-                        <div class="flex h-7 w-7 items-center justify-center rounded-lg border border-primary/18 bg-primary/8 text-[11px] font-bold text-primary">
-                          {{ getActionInitial(item.action) }}
-                        </div>
-                        <span class="rounded-full border px-2.5 py-1 text-[11px] font-medium" :class="getMethodClass(item.requestMethod)">
-                          {{ item.requestMethod || '--' }}
-                        </span>
-                        <span class="rounded-full border px-2.5 py-1 text-[11px] font-medium" :class="getResultClass(item.result)">
-                          {{ item.result || '--' }}
-                        </span>
-                        <span class="text-[11px] font-medium uppercase tracking-[0.18em] text-muted">
-                          {{ formatDateTime(item.createdAt) }}
-                        </span>
-                      </div>
-
-                      <p class="mt-3 text-lg font-semibold tracking-[-0.02em] text-text">
-                        {{ item.action || '--' }}
-                      </p>
-                      <p class="mt-1 break-all text-sm text-muted">
-                        {{ item.requestPath || '--' }}
-                      </p>
-                    </div>
-
-                    <div class="grid gap-2 sm:grid-cols-2 xl:min-w-[21rem] xl:grid-cols-1">
-                      <div class="rounded-[1rem] border border-border/60 bg-surface/70 px-3 py-3">
-                        <p class="text-[10px] uppercase tracking-[0.18em] text-muted">{{ t('authAudit.requestIp') }}</p>
-                        <p class="mt-2 font-mono text-xs text-text">{{ item.requestIp || '--' }}</p>
-                      </div>
-                      <div class="rounded-[1rem] border border-border/60 bg-surface/70 px-3 py-3">
-                        <div class="flex items-center justify-between gap-3">
-                          <p class="text-[10px] uppercase tracking-[0.18em] text-muted">{{ t('authAudit.traceId') }}</p>
-                          <button
-                            v-if="item.traceId"
-                            type="button"
-                            class="text-[10px] font-medium text-primary transition-colors hover:text-primary/80"
-                            @click="copyTraceId(item.traceId)"
-                          >
-                            {{ copiedTraceId === item.traceId ? t('common.copied') : t('common.copy') }}
-                          </button>
-                        </div>
-                        <p class="mt-2 break-all font-mono text-xs text-text">{{ item.traceId || '--' }}</p>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div v-if="item.reason" class="rounded-[1rem] border border-rose-500/15 bg-rose-500/5 px-4 py-3">
-                    <p class="text-[10px] uppercase tracking-[0.18em] text-rose-600/70">{{ t('authAudit.reason') }}</p>
-                    <p class="mt-2 text-sm leading-6 text-text">{{ item.reason }}</p>
-                  </div>
-                </div>
+              <div class="grid max-w-[900px] gap-3 sm:grid-cols-2 xl:grid-cols-[180px_140px_220px_220px]">
+                <label class="grid gap-1.5">
+                  <span class="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted">{{ t('authAudit.result') }}</span>
+                  <AppSelect v-model="resultFilter" :options="resultOptions" />
+                </label>
+                <label class="grid gap-1.5">
+                  <span class="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted">{{ t('authAudit.limit') }}</span>
+                  <AppSelect v-model="limit" :options="limitOptions" />
+                </label>
+                <label class="grid gap-1.5">
+                  <span class="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted">{{ t('authAudit.startTime') }}</span>
+                  <AppInput v-model="startTime" type="datetime-local" :placeholder="t('authAudit.startTime')" />
+                </label>
+                <label class="grid gap-1.5">
+                  <span class="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted">{{ t('authAudit.endTime') }}</span>
+                  <AppInput v-model="endTime" type="datetime-local" :placeholder="t('authAudit.endTime')" />
+                </label>
               </div>
-            </AppCard>
-
-            <PaginationBar
-              :summary="pageSummary"
-              :prev-disabled="!canGoPrevious"
-              :next-disabled="!canGoNext"
-              @previous="previousPage"
-              @next="nextPage"
-            />
+            </div>
           </div>
         </div>
       </div>
-    </div>
+
+      <div v-if="loading" class="py-12">
+        <AppLoadingState />
+      </div>
+
+      <AppEmptyState v-else-if="filteredRecords.length === 0" class="py-12" :title="t('authAudit.empty')" />
+
+      <template v-else>
+        <div class="overflow-x-auto">
+          <table class="w-full min-w-[1180px] table-fixed text-left">
+            <thead class="sticky top-0 z-[1]">
+              <tr class="border-b border-border/70 bg-surface text-[11px] uppercase tracking-wide text-muted shadow-[0_1px_0_rgba(148,163,184,0.14)]">
+                <th class="w-[220px] px-4 py-3">{{ t('authAudit.action') }}</th>
+                <th class="w-[120px] px-4 py-3">{{ t('authAudit.result') }}</th>
+                <th class="w-[110px] px-4 py-3">{{ t('authAudit.requestMethod') }}</th>
+                <th class="px-4 py-3">{{ t('authAudit.requestPath') }}</th>
+                <th class="w-[150px] px-4 py-3">{{ t('authAudit.requestIp') }}</th>
+                <th class="w-[210px] px-4 py-3">{{ t('authAudit.createdAt') }}</th>
+                <th class="w-[260px] px-4 py-3 text-right">{{ t('authAudit.traceId') }}</th>
+              </tr>
+            </thead>
+            <tbody class="text-sm">
+              <tr
+                v-for="(item, index) in pagedRecords"
+                :key="`${item.traceId || item.action}-${index}`"
+                class="border-b border-border/50 transition-colors duration-200 last:border-0 hover:bg-surface-muted/35"
+              >
+                <td class="px-4 py-4 align-top">
+                  <div class="min-w-0">
+                    <p class="truncate font-semibold text-text">{{ item.action || '--' }}</p>
+                    <p v-if="item.reason" class="mt-1 truncate text-xs text-rose-600">{{ item.reason }}</p>
+                  </div>
+                </td>
+                <td class="px-4 py-4 align-top">
+                  <span class="rounded-full border px-2.5 py-1 text-[11px] font-medium" :class="getResultClass(item.result)">
+                    {{ item.result || '--' }}
+                  </span>
+                </td>
+                <td class="px-4 py-4 align-top">
+                  <span class="rounded-full border px-2.5 py-1 text-[11px] font-medium" :class="getMethodClass(item.requestMethod)">
+                    {{ item.requestMethod || '--' }}
+                  </span>
+                </td>
+                <td class="px-4 py-4 align-top">
+                  <p class="break-all font-mono text-xs leading-5 text-text">{{ item.requestPath || '--' }}</p>
+                </td>
+                <td class="px-4 py-4 align-top font-mono text-xs text-muted">{{ item.requestIp || '--' }}</td>
+                <td class="px-4 py-4 align-top text-muted">{{ formatDateTime(item.createdAt) }}</td>
+                <td class="px-4 py-4 align-top">
+                  <div class="flex justify-end gap-2">
+                    <p class="max-w-[190px] truncate font-mono text-xs text-muted">{{ item.traceId || '--' }}</p>
+                    <button
+                      v-if="item.traceId"
+                      type="button"
+                      class="shrink-0 cursor-pointer text-xs font-medium text-primary transition-colors duration-200 hover:text-primary/80"
+                      @click="copyTraceId(item.traceId)"
+                    >
+                      {{ copiedTraceId === item.traceId ? t('common.copied') : t('common.copy') }}
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="border-t border-border/70 px-4 py-3 sm:px-5">
+          <PaginationBar
+            :summary="pageSummary"
+            :prev-disabled="!canGoPrevious"
+            :next-disabled="!canGoNext"
+            @previous="previousPage"
+            @next="nextPage"
+          />
+        </div>
+      </template>
+    </AppCard>
   </section>
 </template>
